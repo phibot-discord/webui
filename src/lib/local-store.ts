@@ -12,3 +12,9 @@ export function writeLocal(key: string, value: string): void {
 		window.localStorage.setItem(key, value);
 	} catch {}
 }
+
+export function removeLocal(key: string): void {
+	try {
+		window.localStorage.removeItem(key);
+	} catch {}
+}

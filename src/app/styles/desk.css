@@ -876,7 +876,6 @@
 }
 
 .stats-chip[data-source="r2"] .stats-source,
-.stats-chip[data-source="kv"] .stats-source,
 .stats-chip[data-source="browser"] .stats-source {
 	border-color: var(--primary);
 	background: var(--primary-soft);

@@ -3,7 +3,6 @@ import { avatarImage, rememberDiscordAvatar } from "@/server/avatar";
 import { runInBackground } from "@/server/background";
 import { withDiscordUid } from "@/server/logger";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The signed-in user's avatar, served from here (`?v=` only versions it) */

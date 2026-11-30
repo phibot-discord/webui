@@ -388,7 +388,7 @@ export async function hydrateSongInfo(
 
 /** Info files skip r2's 15 min "known missing" memo, so a retry after a 404 really asks R2 again */
 export function infoFetchOpts(key: string) {
-	return { cache: "no-store", negative: key === INFO_STATE_KEY } as const;
+	return { negative: key === INFO_STATE_KEY } as const;
 }
 
 async function readKvInfoFile(): Promise<InfoFileCache | undefined> {
@@ -427,10 +427,7 @@ export async function applyKvLevels(
 		const getNotes =
 			deps.getNotes ??
 			(r2Ready()
-				? () =>
-						fetchR2Object(`${INFO_PREFIX}/notesInfo.json`, {
-							cache: "no-store",
-						})
+				? () => fetchR2Object(`${INFO_PREFIX}/notesInfo.json`)
 				: undefined);
 		if (!getNotes) return;
 		const notes = await getNotes();

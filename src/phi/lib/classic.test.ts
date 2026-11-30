@@ -322,6 +322,26 @@ test("a long player name shrinks and moves right of the RKS box; a short one is 
 	);
 });
 
+function dataLineOf(data: string) {
+	const html = compile(
+		"b19/b19",
+		b19({ gameuser: { ...b19().gameuser, data } }),
+	);
+	return /<div class="dataBox clip-box">[\s\S]*?<p>([^<]*)<\/p>/.exec(
+		html,
+	)?.[1];
+}
+
+test("a data line that overflows the data box loses its KiB part", () => {
+	assert.equal(dataLineOf("4GiB 37MiB 512KiB"), "4GiB 37MiB");
+	assert.equal(dataLineOf("1TiB 4GiB 37MiB 512KiB"), "1TiB 4GiB 37MiB");
+	assert.equal(dataLineOf("37MiB 512KiB"), "37MiB 512KiB");
+	assert.equal(dataLineOf("4GiB 512KiB"), "4GiB 512KiB");
+	assert.equal(dataLineOf("4GiB 37MiB"), "4GiB 37MiB");
+	assert.equal(dataLineOf("512KiB"), "512KiB");
+	assert.equal(dataLineOf("1MiB"), "1MiB");
+});
+
 test("the player's rich text loses filter styles before it is drawn", () => {
 	const name = '<span style="color:red;filter:blur(2px)">A</span>&ensp;B<br>C';
 	const card = compile(

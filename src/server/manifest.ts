@@ -23,11 +23,7 @@ export function jsonLoader<T>(
 
 	async function read(at: string): Promise<T | undefined> {
 		// manifests change in place whatever they are called: always the API's current copy
-		const buf = await fetchR2Object(at, {
-			cache: "no-store",
-			negative: false,
-			fresh: true,
-		});
+		const buf = await fetchR2Object(at, { negative: false, fresh: true });
 		if (!buf?.byteLength) return undefined;
 		const hash = createHash("sha1").update(buf).digest("hex");
 		// an unchanged body keeps its parsed value, so memos keyed on it stay warm

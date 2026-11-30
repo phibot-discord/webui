@@ -38,7 +38,7 @@ export class ChartPlayer {
 	private readonly renderer: ChartRenderer;
 	private readonly audio: AudioEngine;
 	private readonly observer: ResizeObserver;
-	private readonly seen: IntersectionObserver | null;
+	private readonly seen: IntersectionObserver;
 	private chart: CompiledChart | null = null;
 	private frame: FrameBuilder | null = null;
 	private areas: AreaBuilder | null = null;
@@ -72,16 +72,13 @@ export class ChartPlayer {
 		this.audio = new AudioEngine();
 		this.observer = new ResizeObserver(() => this.fit());
 		this.observer.observe(canvas);
-		this.seen =
-			typeof IntersectionObserver === "function"
-				? new IntersectionObserver((entries) => {
-						const visible = entries.some((e) => e.isIntersecting);
-						if (visible === this.visible) return;
-						this.visible = visible;
-						if (visible) this.request();
-					})
-				: null;
-		this.seen?.observe(canvas);
+		this.seen = new IntersectionObserver((entries) => {
+			const visible = entries.some((e) => e.isIntersecting);
+			if (visible === this.visible) return;
+			this.visible = visible;
+			if (visible) this.request();
+		});
+		this.seen.observe(canvas);
 		this.fit();
 	}
 
@@ -438,7 +435,7 @@ export class ChartPlayer {
 		if (this.raf) cancelAnimationFrame(this.raf);
 		this.raf = 0;
 		this.observer.disconnect();
-		this.seen?.disconnect();
+		this.seen.disconnect();
 		this.audio.close();
 		this.renderer.dispose();
 	}

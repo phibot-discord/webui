@@ -53,7 +53,10 @@ export function parseNotesPatch(
 		if (!isStyledKind(kind) || match === undefined) return BAD;
 		patch.cardStyle = { kind, style: match };
 	}
-	if (isB30AvgKind(b.b30AvgKind)) patch.b30AvgKind = b.b30AvgKind;
+	if (isB30AvgKind(b.b30AvgKind)) {
+		patch.b30AvgKind = b.b30AvgKind;
+		if (b.b30AvgKind !== "none") patch.allowApiUsage = true;
+	}
 	if (isRankScope(b.rankScope)) patch.rankScope = b.rankScope;
 	if (isRankBandShow(b.rankBandShow)) patch.rankBandShow = b.rankBandShow;
 	if (typeof b.peerWait === "boolean") patch.peerWait = b.peerWait;

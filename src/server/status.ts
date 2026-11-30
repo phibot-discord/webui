@@ -4,19 +4,12 @@ import { outgoingFetch } from "@/server/outgoing";
 
 const STATUS_URL =
 	process.env.STATUS_API_URL?.trim() || "https://api.phibot.dev/uptime";
-const STATUS_MEMO_MS = 30_000;
 const STATUS_TIMEOUT_MS = 8000;
 
 type StatusFetch = (
 	url: string,
 	init: { signal: AbortSignal },
 ) => Promise<Response>;
-
-let memo: { data: StatusData; at: number } | undefined;
-
-export function resetStatusMemoForTest(): void {
-	memo = undefined;
-}
 
 function isStatusData(v: unknown): v is StatusData {
 	const d = v as StatusData | null;
@@ -42,7 +35,6 @@ export async function loadStatus(
 	fetchImpl: StatusFetch = outgoingFetch,
 	timeoutMs = STATUS_TIMEOUT_MS,
 ): Promise<StatusData | null> {
-	if (memo && Date.now() - memo.at < STATUS_MEMO_MS) return memo.data;
 	try {
 		const res = await fetchImpl(STATUS_URL, {
 			signal: AbortSignal.timeout(timeoutMs),
@@ -57,7 +49,6 @@ export async function loadStatus(
 				(a, b) => STATUS_TARGETS.indexOf(a.id) - STATUS_TARGETS.indexOf(b.id),
 			);
 		if (body.phira && !Array.isArray(body.phira.series30d)) delete body.phira;
-		memo = { data: body, at: Date.now() };
 		return body;
 	} catch (err) {
 		logger.warn(

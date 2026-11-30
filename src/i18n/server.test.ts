@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { localePath } from "@/lib/locale-path";
+import { safeNext } from "@/lib/safe-next";
 import {
 	cookieLocale,
+	localeHref,
 	localeSetCookie,
 	setRequestLocaleForTest,
 	signInHref,
@@ -36,6 +39,47 @@ test("a sign-in link the visitor clicks is marked, a redirect is not", async () 
 			await signInLink("/versions"),
 			"/zh?next=%2Fzh%2Fversions&asked=1",
 		);
+	} finally {
+		setRequestLocaleForTest();
+	}
+});
+
+async function landing(path: string): Promise<string> {
+	const next = new URL(await signInHref(path), "http://n").searchParams.get(
+		"next",
+	);
+	return localeHref(safeNext(next));
+}
+
+test("a signed-out /me visit is sent to sign-in and comes back to the same page", async () => {
+	for (const locale of ["en", "zh", "ja"] as const) {
+		setRequestLocaleForTest(locale);
+		try {
+			const href = await signInHref("/me/manual");
+			assert.equal(new URL(href, "http://n").pathname, localePath("/", locale));
+			for (const path of ["/me", "/me/manual", "/me/b30", "/me/fc30"]) {
+				assert.equal(await landing(path), localePath(path, locale), path);
+			}
+		} finally {
+			setRequestLocaleForTest();
+		}
+	}
+});
+
+test("a /me segment that is not a card kind never leaves the site", async () => {
+	setRequestLocaleForTest("zh");
+	try {
+		for (const kind of [
+			"..//evil.example",
+			"x\\y",
+			"a\tb",
+			"%2F%2Fevil.example",
+			"/evil.example",
+		]) {
+			const to = await landing(`/me/${kind}`);
+			assert.equal(new URL(to, "http://n").origin, "http://n", kind);
+			assert.ok(!to.startsWith("//"), kind);
+		}
 	} finally {
 		setRequestLocaleForTest();
 	}

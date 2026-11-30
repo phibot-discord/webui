@@ -8,16 +8,9 @@ export type SearchableSong = {
 	aliases?: readonly string[];
 };
 
-export type MatchKind = "title" | "alias" | "id" | "composer";
+type MatchKind = "title" | "alias" | "id" | "composer";
 
 type MatchTier = 0 | 1 | 2 | 3 | 4;
-export const MATCH_TIERS = [
-	"exact",
-	"prefix",
-	"contains",
-	"composer",
-	"fuzzy",
-] as const;
 
 export type SongMatch<T extends SearchableSong = SearchableSong> = {
 	song: T;

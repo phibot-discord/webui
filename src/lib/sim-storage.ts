@@ -1,3 +1,4 @@
+import { readLocal } from "@/lib/local-store";
 import { LEVEL } from "@/phi/lib/const";
 import { parseAcc, roundAcc } from "@/phi/lib/manual-score";
 import {
@@ -73,7 +74,9 @@ export function parseSimBase(v: unknown): SimBase | undefined {
 }
 
 /** Anything unreadable reads as nothing stored: the page then starts from the server's save */
-export function parseSimStored(raw: string | null): SimStored | undefined {
+export function parseSimStored(
+	raw: string | null | undefined,
+): SimStored | undefined {
 	if (!raw) return;
 	let data: unknown;
 	try {
@@ -116,11 +119,7 @@ export function startFrom(
 }
 
 export function readSim(userId: string): SimStored | undefined {
-	try {
-		return parseSimStored(localStorage.getItem(storageKey(userId)));
-	} catch {
-		return;
-	}
+	return parseSimStored(readLocal(storageKey(userId)));
 }
 
 /** False when the browser refuses (private mode, quota): the simulation then only lives until the page closes */

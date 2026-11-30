@@ -17,13 +17,13 @@ import {
 } from "@/lib/save-refresh";
 import { BYPASS_CACHE_COOLDOWN_MS } from "@/server/cooldown";
 
-export function BypassCacheButton({ cooldownMs }: { cooldownMs: number }) {
+export function BypassCacheButton() {
 	const { m } = useI18n();
 	const router = useRouter();
 	const hintId = useId();
 	const [pending, setPending] = useState(false);
 	const { remaining, cooling, message, showError, clearError } =
-		useActionCooldown(cooldownMs, getBypassUntil);
+		useActionCooldown(0, getBypassUntil);
 
 	const wait = m.refresh.wait.replaceAll(
 		"{seconds}",

@@ -678,7 +678,6 @@ test("a revision none of whose files download is never taken", async () => {
 test("info files are fetched without the known-missing memo; the sync state keeps it", () => {
 	assert.equal(infoFetchOpts("info/tips.txt").negative, false);
 	assert.equal(infoFetchOpts(INFO_STATE_KEY).negative, true);
-	assert.equal(infoFetchOpts("info/info.csv").cache, "no-store");
 });
 
 test("a partial set the last complete set was remounted over is mounted again", async () => {

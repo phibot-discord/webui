@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
 import { Heart } from "@/components/icons";
 import Link from "@/components/LocaleLink";
 import { useI18n } from "@/i18n/provider";
-import { adoptStoredRefresh, markRefresh } from "@/lib/asset-refresh";
+import { markRefresh } from "@/lib/asset-refresh";
 import { CHANGELOG_EVENT } from "@/lib/changelog";
 import { AUTHOR_URL, REPO_URL } from "@/lib/site";
 
@@ -12,7 +11,6 @@ const COMMIT = process.env.NEXT_PUBLIC_COMMIT_SHA ?? "";
 
 export function SiteFooter() {
 	const { m } = useI18n();
-	useEffect(() => adoptStoredRefresh(), []);
 	return (
 		<footer className="site-foot">
 			<div className="site-foot-inner">

@@ -40,9 +40,6 @@ export const fCompute = {
 		const tar = 900000 * (1 - 0.35 / maxc) + 100000;
 		return Math.abs(score - tar) <= 2;
 	},
-	randArray<T>(arr: T[]): T[] {
-		return [...arr].sort(() => Math.random() - 0.5);
-	},
 	range(value: number, span: number[]) {
 		const a = span[0] ?? 0;
 		const b = span[span.length - 1] ?? a;
@@ -61,7 +58,7 @@ export const fCompute = {
 	getBackground(saveBackground: string) {
 		return backgroundOf(saveBackground);
 	},
-	convertRichText(richText?: string, onlyText = false) {
+	convertRichText(richText?: string) {
 		if (!richText) return richText;
 		let out = richText
 			.slice(0, 2000)
@@ -86,7 +83,7 @@ export const fCompute = {
 		) => {
 			if (count >= max) return whole;
 			count++;
-			return onlyText ? inner : `${open}${inner}${close}`;
+			return `${open}${inner}${close}`;
 		};
 		while (count < max && count !== last) {
 			last = count;
@@ -107,11 +104,6 @@ export const fCompute = {
 			);
 		}
 		return out.replace(/\n\r?/g, "<br>");
-	},
-	suggest(rks: number, difficulty: number, count?: number) {
-		const ans = 45 * Math.sqrt(rks / difficulty) + 55;
-		if (ans >= 100) return count !== undefined ? "无法推分" : -1;
-		return count !== undefined ? `${ans.toFixed(count)}%` : ans;
 	},
 	formatDate(date?: Date | string | number, formater = "YYYY/MM/DD hh:mm:ss") {
 		const d = date ? new Date(date) : new Date();

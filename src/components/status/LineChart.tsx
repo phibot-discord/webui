@@ -13,6 +13,7 @@ export type ChartSeries = {
 };
 
 const PAD = { l: 48, t: 10, b: 26 };
+const HEIGHT = 168;
 
 function lastIndex(values: (number | null)[]) {
 	for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
@@ -26,7 +27,6 @@ export function LineChart({
 	max,
 	format,
 	formatTime,
-	height = 168,
 	area = false,
 	endLabels = false,
 }: {
@@ -36,7 +36,6 @@ export function LineChart({
 	max?: number;
 	format: (v: number) => string;
 	formatTime: (t: number) => string;
-	height?: number;
 	area?: boolean;
 	endLabels?: boolean;
 }) {
@@ -46,7 +45,7 @@ export function LineChart({
 	const n = times.length;
 	const padR = endLabels ? 84 : 14;
 	const plotW = Math.max(0, width - PAD.l - padR);
-	const plotH = height - PAD.t - PAD.b;
+	const plotH = HEIGHT - PAD.t - PAD.b;
 	const peak = Math.max(
 		0,
 		...series.flatMap((s) => s.values.filter((v): v is number => v != null)),
@@ -103,7 +102,7 @@ export function LineChart({
 					))}
 				</ul>
 			) : null}
-			<div ref={ref} className="line-chart-plot" style={{ height }}>
+			<div ref={ref} className="line-chart-plot" style={{ height: HEIGHT }}>
 				<ChartScrub
 					label={label}
 					count={n}
@@ -112,7 +111,7 @@ export function LineChart({
 					readout={readout}
 				/>
 				{width > 0 ? (
-					<svg width={width} height={height} aria-hidden="true">
+					<svg width={width} height={HEIGHT} aria-hidden="true">
 						{ticks.map((t) => (
 							<g key={t}>
 								<line
@@ -139,7 +138,7 @@ export function LineChart({
 										key={`x${i}`}
 										className="chart-tick"
 										x={x(i)}
-										y={height - 6}
+										y={HEIGHT - 6}
 										textAnchor={k === 0 ? "start" : k === 2 ? "end" : "middle"}
 									>
 										{formatTime(times[i] ?? 0)}
@@ -207,7 +206,7 @@ export function LineChart({
 							x={PAD.l - 6}
 							y={0}
 							width={plotW + 12}
-							height={height}
+							height={HEIGHT}
 							fill="transparent"
 							onPointerMove={pick}
 							onPointerLeave={() => setActive(null)}

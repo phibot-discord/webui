@@ -24,7 +24,6 @@ import {
 	GEOMETRY,
 	kickerHeight,
 	kindChipW,
-	modeChips,
 	nameLines,
 	peerAverage,
 	portraitCopy,
@@ -594,16 +593,6 @@ test("buildChips fits mode labels to the kicker room and drops empty ones", () =
 	assert.deepEqual(buildChips(undefined, title), []);
 });
 
-test("modeChips drops the x30 / fc30 mode labels: the title names the mode", () => {
-	assert.deepEqual(modeChips(["FC30", "ACC 限制为 99%", "性30", 5]), [
-		"ACC 限制为 99%",
-		"5",
-	]);
-	assert.deepEqual(modeChips(["x30", " "]), []);
-	assert.deepEqual(modeChips(["CT30", "越30", "4 above RKS"]), ["4 above RKS"]);
-	assert.deepEqual(modeChips(null), []);
-});
-
 const badge = (extra: Record<string, unknown> = {}) => ({
 	pos: "#3,611",
 	of: "/ 70,388",
@@ -746,7 +735,7 @@ test("buildView: header for a normal save", () => {
 			},
 			Date: "2026/09/21 09:54:58",
 			rksStddev: 0.2283,
-			spInfo: [],
+			chips: [],
 			phi: [chart(0, { accAvg: "Avg: 99%" })],
 			b19_list: [chart(1)],
 			stats: [{ title: "EZ", cleared: 1, fc: 1, phi: 1 }],
@@ -817,7 +806,7 @@ test("buildView hides manual-mode noise, record stats and empty lists", () => {
 			},
 			hideRecordStats: true,
 			stats: [{ title: "EZ" }],
-			spInfo: ["1 Good Mode"],
+			spInfo: ["性30"],
 			b19_list: [],
 			rksStddev: 1.16,
 		},
@@ -919,7 +908,7 @@ test("estimateHeight matches the measured layout; compact only rescues 2x paint"
 	).pv;
 	const withChip = (label: string) =>
 		buildView(
-			{ ...b30Save(2, (i) => `Song ${i}`), spInfo: [label] },
+			{ ...b30Save(2, (i) => `Song ${i}`), chips: [label] },
 			ctx("fc30"),
 		).pv;
 	const own = withChip("Full Combo Mode · Only full-combo charts on this card");
@@ -970,6 +959,7 @@ test("buildView for ct30: its title, the gap legend, the count chip and the empt
 		const { pv } = buildView(
 			{
 				spInfo: [t.ctMode, "4 above RKS"],
+				chips: ["4 above RKS"],
 				b19_list: [],
 				gameuser: { rks: 16.7 },
 				rksStddev: 0.5,

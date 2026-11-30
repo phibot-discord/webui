@@ -1,25 +1,8 @@
 import assert from "node:assert/strict";
-import test, { beforeEach } from "node:test";
-import { keepLastPage, loadStatus, resetStatusMemoForTest } from "./status";
+import test from "node:test";
+import { keepLastPage, loadStatus } from "./status";
 
 const BODY = { generatedAt: 1, targets: [], host: { series24h: [] } };
-
-beforeEach(() => {
-	resetStatusMemoForTest();
-});
-
-test("two loads within 30 s make one upstream call", async () => {
-	let calls = 0;
-	const stub = (async () => {
-		calls += 1;
-		return new Response(JSON.stringify(BODY), { status: 200 });
-	}) as unknown as typeof fetch;
-	const first = await loadStatus(stub);
-	const second = await loadStatus(stub);
-	assert.equal(calls, 1);
-	assert.ok(first);
-	assert.deepEqual(second, first);
-});
 
 test("a failed load is not remembered", async () => {
 	let calls = 0;

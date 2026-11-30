@@ -145,11 +145,7 @@ export class AudioEngine {
 	private readonly mix = [1, 1, 1];
 
 	constructor() {
-		const Ctor =
-			window.AudioContext ??
-			(window as unknown as { webkitAudioContext: typeof AudioContext })
-				.webkitAudioContext;
-		this.ctx = new Ctor({ latencyHint: "interactive" }) as Ctx;
+		this.ctx = new AudioContext({ latencyHint: "interactive" }) as Ctx;
 		const out = limiter(this.ctx);
 		this.music = this.ctx.createGain();
 		this.music.gain.value = MUSIC_GAIN;

@@ -4,8 +4,6 @@ import { asSlot, startMigrateQr } from "@/server/migrate";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { tapWaitNdjson } from "@/server/tap-stream";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(

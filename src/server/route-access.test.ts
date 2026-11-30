@@ -31,7 +31,6 @@ const PUBLIC_ROUTES = [
 	"api/login/taptap/cancel",
 	"api/login/taptap/poll",
 	"api/login/taptap/qr",
-	"api/login/taptap/qr/image",
 	"api/og/[id]",
 	"api/og/share/[slug]/[kind]",
 	"api/phira",

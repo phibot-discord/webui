@@ -3,7 +3,6 @@ import { CURRENT, chartStatsKey, loadChartStats } from "@/server/chart-stats";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const VERSION = /^[\d.]+(?:-\d+)?$/;

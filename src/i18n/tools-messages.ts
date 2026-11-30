@@ -113,7 +113,6 @@ export type ToolsMessages = {
 		slot: string;
 		song: string;
 		level: string;
-		constant: string;
 		score: string;
 		acc: string;
 		rks: string;
@@ -342,7 +341,6 @@ export type ToolsMessages = {
 		rankOf: string;
 		rankLoading: string;
 		rankFailed: string;
-		notPlayed: string;
 		jacketAlt: string;
 		gone: string;
 		special: string;
@@ -473,7 +471,6 @@ export type ToolsMessages = {
 		imageAlt: string;
 		inputLabel: string;
 		placeholder: string;
-		submit: string;
 		giveUp: string;
 		wrong: string;
 		won: string;
@@ -1006,7 +1003,6 @@ export const toolsEn: ToolsMessages = {
 		slot: "#",
 		song: "Song",
 		level: "Level",
-		constant: "Constant",
 		score: "Score",
 		acc: "Acc",
 		rks: "RKS",
@@ -1301,7 +1297,6 @@ export const toolsEn: ToolsMessages = {
 		rankOf: "#{rank} of {of}",
 		rankLoading: "Looking up…",
 		rankFailed: "Unavailable",
-		notPlayed: "Not played",
 		jacketAlt: "Illustration for {title}",
 		gone: "This song is no longer in the game. The charts here come from version {v}.",
 		special:
@@ -1452,7 +1447,6 @@ export const toolsEn: ToolsMessages = {
 			"Clue {n} of {total}: a close-up of an illustration, blurred and recoloured",
 		inputLabel: "Your guess",
 		placeholder: "Song title or nickname",
-		submit: "Guess",
 		giveUp: "Show the answer",
 		wrong: "Not {song}.",
 		won: "Got it in {n}!",

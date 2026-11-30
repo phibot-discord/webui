@@ -12,7 +12,6 @@ import { clientIp, rateLimit } from "@/server/rate-limit";
 import { parsePaintQuality } from "@/server/render/paint-budget";
 import { userIdForSlug } from "@/server/share";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 

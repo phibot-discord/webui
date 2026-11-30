@@ -1,12 +1,14 @@
 import { authed } from "@/server/authed";
 import { bypassCardCache } from "@/server/bound";
-import { localizedRenderError } from "@/server/i18n-http";
+import { localizedRenderError, localizedRetryAfter } from "@/server/i18n-http";
+import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function POST() {
+export async function POST(request: Request) {
 	return authed(async (userId) => {
+		const limited = rateLimit({ userId, ip: clientIp(request.headers) });
+		if (!limited.ok)
+			return localizedRetryAfter(limited.retryAfter, "rate_limit");
+
 		const result = await bypassCardCache(userId);
 		if ("error" in result) return localizedRenderError(result);
 		return Response.json({

@@ -1,4 +1,4 @@
-export const PICK_MEMORY = 10;
+const PICK_MEMORY = 10;
 
 export function pickKey(
 	keys: readonly string[],

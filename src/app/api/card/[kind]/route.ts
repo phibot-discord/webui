@@ -23,7 +23,6 @@ import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { parsePaintQuality } from "@/server/render/paint-budget";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 

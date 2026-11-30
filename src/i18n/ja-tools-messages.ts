@@ -121,7 +121,6 @@ export const toolsJa: ToolsMessages = {
 		slot: "#",
 		song: "曲",
 		level: "難易度",
-		constant: "定数",
 		score: "スコア",
 		acc: "Acc",
 		rks: "RKS",
@@ -415,7 +414,6 @@ export const toolsJa: ToolsMessages = {
 		rankOf: "{of} 人中 {rank} 位",
 		rankLoading: "取得中…",
 		rankFailed: "利用不可",
-		notPlayed: "未プレイ",
 		jacketAlt: "{title} のイラスト",
 		gone: "この曲は現在のゲームにはありません。ここにある譜面はバージョン {v} のものです。",
 		special:
@@ -566,7 +564,6 @@ export const toolsJa: ToolsMessages = {
 		imageAlt: "ヒント {n} / {total}：ぼかしと色替えをかけたイラストのアップ",
 		inputLabel: "あなたの回答",
 		placeholder: "曲名または通称",
-		submit: "回答",
 		giveUp: "答えを見る",
 		wrong: "{song} ではありません。",
 		won: "{n} 回で正解！",

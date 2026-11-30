@@ -4,7 +4,6 @@ import { postGuess } from "@/server/guess-game";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function sound(clip: Uint8Array | undefined, cache: string): Response {

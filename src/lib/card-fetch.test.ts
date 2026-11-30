@@ -87,29 +87,56 @@ test("a card older than the reuse window is fetched again", async () => {
 	}
 });
 
-test("private card not_bound retries once then succeeds", async () => {
+test("a private card's not_bound is reported at once, without a retry", async () => {
 	resetCardFetchCacheForTest();
 	let calls = 0;
 	const orig = globalThis.fetch;
 	globalThis.fetch = (async () => {
 		calls += 1;
-		if (calls === 1) {
-			return new Response(
-				JSON.stringify({ error: "unbound", code: "not_bound" }),
-				{
-					status: 409,
-					headers: { "content-type": "application/json" },
-				},
-			);
-		}
-		return new Response(new Uint8Array([9]), {
-			headers: { "content-type": "image/jpeg" },
-		});
+		return new Response(
+			JSON.stringify({ error: "unbound", code: "not_bound" }),
+			{
+				status: 409,
+				headers: { "content-type": "application/json" },
+			},
+		);
 	}) as typeof fetch;
 	try {
-		const blob = await loadCardBlob("/api/card/b30?_=retry");
-		assert.equal(calls, 2);
-		assert.ok(blob.url);
+		await assert.rejects(
+			() => loadCardBlob("/api/card/b30?_=retry"),
+			(err: unknown) =>
+				err instanceof Error &&
+				err.name === "http" &&
+				(err as Error & { code?: string }).code === "not_bound",
+		);
+		assert.equal(calls, 1);
+	} finally {
+		globalThis.fetch = orig;
+		resetCardFetchCacheForTest();
+	}
+});
+
+test("a streamed no_save is reported at once, without a retry", async () => {
+	resetCardFetchCacheForTest();
+	const { paintStream } = await import("@/server/card-stream");
+	let calls = 0;
+	const orig = globalThis.fetch;
+	globalThis.fetch = (async () => {
+		calls += 1;
+		const s = paintStream();
+		const res = s.response();
+		s.fail({ error: "no save", code: "no_save" });
+		return res;
+	}) as typeof fetch;
+	try {
+		await assert.rejects(
+			() => loadCardBlob("/api/card/b30?_=stream-fail"),
+			(err: unknown) =>
+				err instanceof Error &&
+				err.name === "http" &&
+				(err as Error & { code?: string }).code === "no_save",
+		);
+		assert.equal(calls, 1);
 	} finally {
 		globalThis.fetch = orig;
 		resetCardFetchCacheForTest();

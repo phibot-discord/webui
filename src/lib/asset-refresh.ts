@@ -1,5 +1,3 @@
-import { readLocal } from "./local-store";
-
 /** A token added to every R2 link's `v` so cached files are fetched again; a cookie, so the server adds it too */
 export const REFRESH_COOKIE = "phi-asset-refresh";
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
@@ -40,16 +38,6 @@ export function readRefreshToken(now = Date.now()): string | undefined {
 
 export function markRefresh(now = Date.now()): void {
 	writeStamp(now, now);
-}
-
-/** A press from before the token moved to a cookie: copy it over once */
-export function adoptStoredRefresh(now = Date.now()): void {
-	const stored = readLocal(REFRESH_COOKIE);
-	if (!stored || !refreshToken(stored, now)) return;
-	try {
-		if (!cookieStamp()) writeStamp(Number(stored), now);
-		window.localStorage.removeItem(REFRESH_COOKIE);
-	} catch {}
 }
 
 /** `v` with the token on it; an unversioned link gets `v=0-<token>` */

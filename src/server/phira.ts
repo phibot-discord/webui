@@ -2,7 +2,7 @@ import { packOf } from "@/lib/assets";
 import { bareId, isExtraPackLevel, packLevelName } from "@/lib/chart-catalog";
 import { getInfo } from "@/phi/lib/get-info";
 import { isPhiraLevel, phiraPackFile, phiraPackKey } from "@/phi/lib/phira";
-import { listPublicAssets } from "./assets";
+import { publicFiles } from "./assets";
 import { cellOf } from "./charts";
 import { foolsPack } from "./fools";
 import { historyPack } from "./history";
@@ -77,10 +77,22 @@ function extraPacks(files: readonly { key: string }[]): Map<string, string[]> {
 	return byStem;
 }
 
+const keysOf = new WeakMap<object, { key: string }[]>();
+
+async function publicKeys(): Promise<{ key: string }[]> {
+	const byKey = await publicFiles();
+	let keys = keysOf.get(byKey);
+	if (!keys) {
+		keys = [...byKey.values()];
+		keysOf.set(byKey, keys);
+	}
+	return keys;
+}
+
 /** R2's packs for a song beyond the four scored levels, from the bucket listing plus the removed manifest */
 export async function phiraExtras(
 	id: string,
-	list: () => Promise<{ key: string }[]> = listPublicAssets,
+	list: () => Promise<{ key: string }[]> = publicKeys,
 ): Promise<string[]> {
 	await ensureSongInfo();
 	const song = songOf(id);

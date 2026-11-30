@@ -168,12 +168,18 @@ export async function loadSave(rt: PhiRuntime, db: Kv, userId: string) {
 export type MemoOpts = { memo?: boolean };
 
 export async function readSaveRaw(
-	db: Pick<Kv, "get">,
+	db: Pick<Kv, "get" | "pointed">,
 	token: string,
 	opts: MemoOpts = {},
 ): Promise<string | undefined> {
 	const hot = blobMem.get(token);
-	if (hot && opts.memo && Date.now() - hot.at < SAVE_MEMO_MS) return hot.raw;
+	if (
+		hot &&
+		opts.memo &&
+		Date.now() - hot.at < SAVE_MEMO_MS &&
+		!(await db.pointed?.(SAVE(token)))
+	)
+		return hot.raw;
 	const drop = saveDropGen(token);
 	const raw = await db.get(SAVE(token));
 	// An unbind deleted the blob during this read: hand it out once, never memo it

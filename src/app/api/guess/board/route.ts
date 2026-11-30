@@ -8,7 +8,6 @@ import {
 } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function dayOf(raw: unknown): string | undefined {

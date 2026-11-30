@@ -9,7 +9,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
 import {
 	type CatalogKind,
@@ -43,34 +42,6 @@ export function useChartCatalog(kind: CatalogKind = "scored"): CatalogState {
 	}, [kind]);
 	return state;
 }
-
-export type ChartSearchText = {
-	label: string;
-	viaAlias: string;
-	results: (count: number) => string;
-	noResults: string;
-};
-
-const FALLBACK_TEXT: Record<Locale, ChartSearchText> = {
-	en: {
-		label: "Search songs",
-		viaAlias: "Alias",
-		results: (n) => (n === 1 ? "1 song found" : `${n} songs found`),
-		noResults: "No matching songs",
-	},
-	zh: {
-		label: "搜索曲目",
-		viaAlias: "别名",
-		results: (n) => `找到 ${n} 首曲目`,
-		noResults: "没有匹配的曲目",
-	},
-	ja: {
-		label: "曲を検索",
-		viaAlias: "別名",
-		results: (n) => `${n} 曲が見つかりました`,
-		noResults: "一致する曲がありません",
-	},
-};
 
 const ROW_STYLE: CSSProperties = { flexWrap: "wrap", rowGap: 6 };
 const SONG_STYLE: CSSProperties = { flex: "1 1 9rem" };
@@ -130,21 +101,17 @@ export function ChartSearch({
 	onPick,
 	disabled,
 	isTaken,
-	label,
 	labelledBy,
-	text,
 }: {
 	catalog: CatalogState;
 	placeholder: string;
 	onPick: (song: ChartSummary, rank: ChartLevel) => void;
 	disabled?: boolean;
 	isTaken?: (song: ChartSummary, rank: ChartLevel) => boolean;
-	label?: string;
 	labelledBy?: string;
-	text?: Partial<ChartSearchText>;
 }) {
-	const { m, locale } = useI18n();
-	const t = { ...FALLBACK_TEXT[locale], ...text };
+	const { m } = useI18n();
+	const t = m.chartSearch;
 	const listId = useId();
 	const root = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
@@ -227,14 +194,16 @@ export function ChartSearch({
 		if (action.active !== undefined) setActive(action.active);
 	};
 
-	const name = labelledBy ? undefined : (label ?? t.label);
+	const name = labelledBy ? undefined : t.label;
 	const status =
 		catalog.status === "failed"
 			? m.score.chartsFailed
 			: open && trimmed && list
-				? hits.length
-					? t.results(hits.length)
-					: t.noResults
+				? hits.length === 1
+					? t.resultsOne
+					: hits.length
+						? t.results.replaceAll("{n}", String(hits.length))
+						: t.noResults
 				: "";
 
 	return (

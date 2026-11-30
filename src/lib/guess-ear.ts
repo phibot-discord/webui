@@ -1,6 +1,6 @@
 import { GUESS_STEPS } from "./guess";
 
-export const EAR_SECONDS = [1, 2, 4, 7, 11, 16] as const;
+const EAR_SECONDS = [1, 2, 4, 7, 11, 16] as const;
 export const EAR_PARAM = "ear";
 export const EAR_HEAD_BYTES = 786_432;
 

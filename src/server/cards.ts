@@ -37,7 +37,6 @@ import {
 	type CardSlot,
 	cacheKey,
 	cardEtag,
-	durableCardStore,
 	readCachedHeight,
 	readCachedPng,
 	writeCachedHeight,
@@ -150,18 +149,11 @@ async function prepareCardCache(
 	const data = await getDataHost();
 	// The memo the page view just seeded, unless the save just changed (the client then sends no-cache)
 	const memo = { memo: !opts.fresh };
-	let [bound, notes, epoch] = await Promise.all([
+	const [bound, notes, epoch] = await Promise.all([
 		loadBound(data, userId, memo),
 		getNotes(data.db, userId),
 		getCardEpoch(data.store, userId),
 	]);
-	if (
-		"error" in bound &&
-		(bound.error === "not_bound" || bound.error === "no_save")
-	) {
-		await new Promise((r) => setTimeout(r, 350));
-		bound = await loadBound(data, userId, memo);
-	}
 	if ("error" in bound) return bound;
 	const { save, token } = bound;
 	const locale = resolvePhiLocale(
@@ -243,7 +235,7 @@ function hitResult(prep: CardPrep, hit: CachedCard, cacheMs: number): RenderOk {
 		mime: "image/jpeg",
 		stats: {
 			cache: "hit",
-			store: durableCardStore(hit.store),
+			store: hit.store,
 			prepMs: prep.prepMs,
 			cacheMs,
 			totalMs: Math.round(performance.now() - prep.started),
@@ -269,9 +261,9 @@ async function readCachedCard(prep: CardPrep): Promise<RenderOk | undefined> {
 	const tCache = performance.now();
 	let hit: CachedCard | undefined;
 	try {
-		hit = await readCachedPng(prep.data, prep.key, { slot: prep.slot });
+		hit = await readCachedPng(prep.key, { slot: prep.slot });
 	} catch (err) {
-		// KV / R2 down: paint the card instead of failing every request waiting on it
+		// R2 down: paint the card instead of failing every request waiting on it
 		logger.warn(
 			`card cache lookup failed, rendering: ${err instanceof Error ? err.message : err}`,
 		);
@@ -334,7 +326,7 @@ async function sharedCard(
 	hooks: PaintEvents = {},
 ): Promise<RenderOk | BoundErr> {
 	const tMem = performance.now();
-	const hot = await readCachedPng(prep.data, prep.key, { durable: false });
+	const hot = await readCachedPng(prep.key, { durable: false });
 	if (hot) return hitResult(prep, hot, Math.round(performance.now() - tMem));
 	if (prep.fresh) heldCards.delete(prep.key);
 	const held = heldCards.get(prep.key);
@@ -498,7 +490,7 @@ async function paintFreshCard(
 			r2ErrorSince(prep.started) ||
 			holed;
 		if (!transient) {
-			await writeCachedPng(host, prep.key, img.bytes, { slot: prep.slot });
+			await writeCachedPng(prep.key, img.bytes, { slot: prep.slot });
 			if (!height && img.height > 64) {
 				await writeCachedHeight(host.store, prep.heightId, img.height);
 			}

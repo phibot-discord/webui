@@ -12,6 +12,7 @@ import {
 	setB30AvgKind,
 	setCardQuality,
 	setUserLocale,
+	shownB30AvgKind,
 } from "./notes";
 
 function memKv() {
@@ -24,6 +25,33 @@ function memKv() {
 	} as unknown as Kv;
 	return { map, db };
 }
+
+test("peer badges show as Off while API lookups are off, whatever mode is stored", () => {
+	assert.equal(
+		shownB30AvgKind({ b30AvgKind: "rank", allowApiUsage: false }),
+		"none",
+	);
+	assert.equal(
+		shownB30AvgKind({ b30AvgKind: "rank", allowApiUsage: true }),
+		"rank",
+	);
+	assert.equal(
+		shownB30AvgKind({ b30AvgKind: "b30", allowApiUsage: true }),
+		"all",
+	);
+});
+
+test("picking a badge mode after the bot turned lookups off turns them back on", async () => {
+	const kv = memKv();
+	kv.map.set(
+		kvKey("notes", "u9"),
+		JSON.stringify({ allowApiUsage: false, b30AvgKind: "top" }),
+	);
+	await patchNotes(kv.db, "u9", { b30AvgKind: "all", allowApiUsage: true });
+	const notes = await getNotes(kv.db, "u9");
+	assert.equal(notes.allowApiUsage, true);
+	assert.equal(shownB30AvgKind(notes), "all");
+});
 
 test("b30AvgKind accepts the peer modes, rank and none only", () => {
 	assert.deepEqual([...B30_AVG_KINDS], ["all", "top", "rank", "none"]);

@@ -9,13 +9,17 @@ import {
 } from "react";
 import { Desktop, Moon, Sun } from "@/components/icons";
 import { useI18n } from "@/i18n/provider";
+import { readLocal, removeLocal, writeLocal } from "@/lib/local-store";
 import {
+	isTheme,
 	THEME_COLORS,
 	THEME_COOKIE,
+	THEME_KEY,
 	type Theme,
 	type ThemeChoice,
 	themeFromCookie,
 } from "@/theme/config";
+import { savedTheme } from "@/theme/saved";
 
 const OPTIONS = [
 	{ value: "light", Icon: Sun },
@@ -28,7 +32,19 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 const noSubscribe = () => () => {};
 
 function savedChoice(): ThemeChoice {
-	return themeFromCookie(document.cookie) ?? "system";
+	return savedTheme() ?? "system";
+}
+
+function expireCookie() {
+	// biome-ignore lint/suspicious/noDocumentCookie: not httpOnly; Cookie Store is not universal
+	document.cookie = `${THEME_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
+function migrateCookie() {
+	const legacy = themeFromCookie(document.cookie);
+	if (!legacy) return;
+	if (!isTheme(readLocal(THEME_KEY))) writeLocal(THEME_KEY, legacy);
+	if (isTheme(readLocal(THEME_KEY))) expireCookie();
 }
 
 function syncThemeColor(theme: Theme | null) {
@@ -54,18 +70,17 @@ function syncThemeColor(theme: Theme | null) {
 
 function applyTheme(choice: ThemeChoice) {
 	const root = document.documentElement;
+	expireCookie();
 	if (choice === "system") {
 		root.removeAttribute("data-theme");
 		root.style.removeProperty("color-scheme");
-		// biome-ignore lint/suspicious/noDocumentCookie: not httpOnly; Cookie Store is not universal
-		document.cookie = `${THEME_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+		removeLocal(THEME_KEY);
 		syncThemeColor(null);
 		return;
 	}
 	root.setAttribute("data-theme", choice);
 	root.style.colorScheme = choice;
-	// biome-ignore lint/suspicious/noDocumentCookie: not httpOnly; Cookie Store is not universal
-	document.cookie = `${THEME_COOKIE}=${choice}; Path=/; Max-Age=31536000; SameSite=Lax`;
+	writeLocal(THEME_KEY, choice);
 	syncThemeColor(choice);
 }
 
@@ -86,12 +101,13 @@ export function ThemeSwitch() {
 	};
 
 	useLayoutEffect(() => {
-		const theme = themeFromCookie(document.cookie);
+		const theme = savedTheme();
 		if (theme) {
 			document.documentElement.setAttribute("data-theme", theme);
 			document.documentElement.style.colorScheme = theme;
 		}
 		syncThemeColor(theme);
+		migrateCookie();
 	}, []);
 
 	useEffect(() => {

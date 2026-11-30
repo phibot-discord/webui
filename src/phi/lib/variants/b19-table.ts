@@ -54,12 +54,6 @@ const COPY = {
 		saved: "Save date",
 		rks: "RKS",
 		sdB30: "B30 SD",
-		mode: {
-			x30: "x30",
-			fc30: "FC30",
-			ct30: "CT30",
-			ap: "All Perfect Mode",
-		},
 		statClear: "Clear",
 		statFc: "FC",
 		statPhi: "Phi",
@@ -105,12 +99,6 @@ const COPY = {
 		saved: "存档时间",
 		rks: "RKS",
 		sdB30: "B30 标准差",
-		mode: {
-			x30: "性30",
-			fc30: "FC30",
-			ct30: "越30",
-			ap: "All Perfect 模式",
-		},
 		statClear: "通过",
 		statFc: "FC",
 		statPhi: "Phi",
@@ -156,12 +144,6 @@ const COPY = {
 		saved: "保存日",
 		rks: "RKS",
 		sdB30: "B30 SD",
-		mode: {
-			x30: "x30",
-			fc30: "FC30",
-			ct30: "CT30",
-			ap: "All Perfect モード",
-		},
 		statClear: "クリア",
 		statFc: "FC",
 		statPhi: "Phi",
@@ -395,36 +377,9 @@ export function pushTier(push: string): "easy" | "mid" | "hard" | "" {
 	return value < 99.5 ? "easy" : value < 99.85 ? "mid" : "hard";
 }
 
-const MODE_LABELS = [
-	...(["en", "zh", "ja"] as const).flatMap((locale) => {
-		const t = cardCopy(locale);
-		return [
-			[t.x30Mode, "x30"],
-			[t.fcMode, "fc30"],
-			[t.ctMode, "ct30"],
-			[t.apMode, "ap"],
-		] as const;
-	}),
-	["1 Good Mode", "x30"],
-	["1 Good 模式", "x30"],
-	["Full Combo Mode", "fc30"],
-	["Full Combo 模式", "fc30"],
-] as const;
-
-export function chipTexts(
-	spInfo: unknown,
-	copy: TableCopy,
-	kind: TableKind = "b30",
-): string[] {
-	if (!Array.isArray(spInfo)) return [];
-	return spInfo
-		.map((raw) => str(raw).trim())
-		.filter(Boolean)
-		.flatMap((text) => {
-			const known = MODE_LABELS.find(([label]) => label === text);
-			if (!known) return [text];
-			return known[1] === kind ? [] : [copy.mode[known[1]]];
-		});
+export function chipTexts(chips: unknown): string[] {
+	if (!Array.isArray(chips)) return [];
+	return chips.map((raw) => str(raw).trim()).filter(Boolean);
 }
 
 export type TableRow = {
@@ -828,7 +783,7 @@ export function prepareTable(
 		copy: kind === "ct30" ? { ...copy, colRks: copy.colGap } : copy,
 		title: copy.title[kind],
 		desc: copy.desc[kind],
-		chips: chipTexts(data.spInfo, copy, kind),
+		chips: chipTexts(data.chips),
 		saved: str(data.Date),
 		avatar: str(user.avatar),
 		nameHtml,

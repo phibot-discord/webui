@@ -61,12 +61,16 @@ export function resetManualMemForTest() {
 
 /** `opts.memo` is for the card route and share views only: owner pages must see other instances' writes */
 export async function loadManual(
-	db: Pick<Kv, "get">,
+	db: Pick<Kv, "get" | "pointed">,
 	userId: string,
 	opts: { memo?: boolean } = {},
 ): Promise<ManualSaveData | undefined> {
 	const hot = manualMem.get(userId);
-	const hit = hot && opts.memo && Date.now() - hot.at < MANUAL_MEMO_MS;
+	const hit =
+		hot &&
+		opts.memo &&
+		Date.now() - hot.at < MANUAL_MEMO_MS &&
+		!(await db.pointed?.(MANUAL(userId)));
 	const gen = manualGen;
 	const raw = hit ? hot.raw : await db.get(MANUAL(userId));
 	if (!raw) {

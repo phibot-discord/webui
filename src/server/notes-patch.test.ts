@@ -20,8 +20,19 @@ test("every valid field lands in one patch", () => {
 	};
 	const parsed = parseNotesPatch(body, knownBackground);
 	assert.ok("patch" in parsed);
-	assert.deepEqual(parsed.patch, body);
-	assert.deepEqual(parsed.reply, { ok: true, ...body });
+	assert.deepEqual(parsed.patch, { ...body, allowApiUsage: true });
+	assert.deepEqual(parsed.reply, { ok: true, ...body, allowApiUsage: true });
+});
+
+test("picking a peer badge turns API lookups back on; picking Off leaves them as they are", () => {
+	for (const kind of ["all", "top", "rank"]) {
+		const parsed = parseNotesPatch({ b30AvgKind: kind }, knownBackground);
+		assert.ok("patch" in parsed);
+		assert.deepEqual(parsed.patch, { b30AvgKind: kind, allowApiUsage: true });
+	}
+	const off = parseNotesPatch({ b30AvgKind: "none" }, knownBackground);
+	assert.ok("patch" in off);
+	assert.deepEqual(off.patch, { b30AvgKind: "none" });
 });
 
 test("an unknown background rejects the whole body", () => {

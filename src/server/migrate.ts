@@ -30,8 +30,8 @@ import {
 	failBind,
 	peekQrAt,
 	type QrResume,
+	type QrShown,
 	type QrWait,
-	qrPngAt,
 	requestQr,
 	switchBind,
 } from "./bind";
@@ -344,9 +344,7 @@ export async function startMigrateQr(
 	userId: string,
 	slot: Slot,
 	server: unknown,
-): Promise<
-	{ expiresIn: number; intervalMs: number; openUrl: string } | MigrateErr
-> {
+): Promise<QrShown | MigrateErr> {
 	return withDiscordUid(userId, async () => {
 		const host = await getDataHost();
 		try {
@@ -364,10 +362,6 @@ export async function startMigrateQr(
 			return failMigrate(err);
 		}
 	});
-}
-
-export function migrateQrPng(userId: string, slot: Slot) {
-	return qrPngAt(QR_KEY(userId, slot));
 }
 
 export function peekMigrateQr(

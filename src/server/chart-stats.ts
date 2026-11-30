@@ -36,8 +36,7 @@ export async function chartStatsKey(
 
 export async function loadChartStats(
 	key: string,
-	fetch: (key: string) => Promise<Buffer | undefined> = (k) =>
-		fetchR2Object(k, { cache: "no-store" }),
+	fetch: (key: string) => Promise<Buffer | undefined> = (k) => fetchR2Object(k),
 ): Promise<ChartStats | undefined> {
 	const memo = `${key}@${assetVersion(key) ?? ""}`;
 	if (cache.has(memo)) {

@@ -4,8 +4,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { isLocale, LOCALE_COOKIE, type Locale, localeTag } from "@/i18n/config";
 import { globalErrorMessages } from "@/i18n/global-error-messages";
 import { localePath, pathLocale } from "@/lib/locale-path";
-import { isTheme, THEME_COOKIE, type Theme } from "@/theme/config";
+import { isTheme, type Theme } from "@/theme/config";
 import { fontClasses } from "@/theme/fonts";
+import { savedTheme } from "@/theme/saved";
 import "./globals.css";
 
 function readCookie(name: string): string | undefined {
@@ -29,8 +30,7 @@ function readPrefs(): string {
 					: nav.startsWith("ja")
 						? "ja"
 						: "en";
-	const theme = readCookie(THEME_COOKIE);
-	return `${locale}|${isTheme(theme) ? theme : ""}`;
+	return `${locale}|${savedTheme() ?? ""}`;
 }
 
 function subscribe() {

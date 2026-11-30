@@ -8,10 +8,10 @@ import {
 } from "./past-self";
 
 const DAY_MS = 86_400_000;
-export const CALENDAR_WEEKS = 53;
+const CALENDAR_WEEKS = 53;
 const LEVELS = 4;
 
-export type CalendarCell = { day: string; charts: number; level: number };
+type CalendarCell = { day: string; charts: number; level: number };
 
 export type PlayCalendar = {
 	weeks: (CalendarCell | null)[][];

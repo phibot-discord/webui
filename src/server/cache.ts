@@ -147,19 +147,12 @@ export function cardFilenameFromCacheKey(key: string): string {
 	return cardDownloadFilename(key.split(":")[3] || "card");
 }
 
-export type CachedCard = { bytes: Buffer; store: "mem" | "r2" | "kv" };
+export type CachedCard = { bytes: Buffer; store: "mem" | "r2" };
 
-export function durableCardStore(store: CachedCard["store"]): "r2" | "kv" {
-	if (store === "kv") return "kv";
-	if (store === "r2") return "r2";
-	return cacheReady() ? "r2" : "kv";
-}
-
-/** `slot` places the card in R2; without one, only memory (or KV, when R2 is not set up) holds it */
+/** `slot` places the card in R2; without one, or without R2, only memory holds it */
 export type CardCacheOpts = { durable?: boolean; slot?: CardSlot };
 
 export async function readCachedPng(
-	host: PngStore,
 	key: string,
 	opts: CardCacheOpts = {},
 ): Promise<CachedCard | undefined> {
@@ -168,24 +161,14 @@ export async function readCachedPng(
 		rememberPng(key, hot);
 		return { bytes: hot, store: "mem" };
 	}
-	if (opts.durable === false) return undefined;
-	if (cacheReady()) {
-		if (!opts.slot) return undefined;
-		const buf = await readPrivateR2Object(
-			cardR2Keys(opts.slot).key,
-			r2CacheConfig(),
-		);
-		if (buf?.byteLength) {
-			rememberPng(key, buf);
-			return { bytes: buf, store: "r2" };
-		}
-		return undefined;
-	}
-	const raw = await host.store.get(key);
-	if (!raw) return undefined;
-	const bytes = Buffer.isBuffer(raw) ? raw : Buffer.from(raw, "base64");
-	rememberPng(key, bytes);
-	return { bytes, store: "kv" };
+	if (opts.durable === false || !opts.slot || !cacheReady()) return undefined;
+	const buf = await readPrivateR2Object(
+		cardR2Keys(opts.slot).key,
+		r2CacheConfig(),
+	);
+	if (!buf?.byteLength) return undefined;
+	rememberPng(key, buf);
+	return { bytes: buf, store: "r2" };
 }
 
 const cleanedDirs = new Map<string, string>();
@@ -210,28 +193,19 @@ async function dropStaleCards(dir: string, current: string) {
 }
 
 async function persistPng(
-	host: PngStore,
 	key: string,
 	bytes: Buffer,
 	slot: CardSlot | undefined,
 ) {
 	try {
-		if (cacheReady()) {
-			if (!slot) return;
-			const at = cardR2Keys(slot);
-			await putR2Object(at.key, bytes, "image/jpeg", {
-				contentDisposition: `attachment; filename="${cardFilenameFromCacheKey(key)}"`,
-				cache: "no-store",
-				background: true,
-				cfg: r2CacheConfig(),
-			});
-			await dropStaleCards(at.dir, at.current);
-			return;
-		}
-		await host.store.set(key, bytes.toString("base64"), {
-			ttlMs: CARD_TTL_MS,
+		if (!slot || !cacheReady()) return;
+		const at = cardR2Keys(slot);
+		await putR2Object(at.key, bytes, "image/jpeg", {
+			contentDisposition: `attachment; filename="${cardFilenameFromCacheKey(key)}"`,
 			background: true,
+			cfg: r2CacheConfig(),
 		});
+		await dropStaleCards(at.dir, at.current);
 	} catch (err) {
 		logger.warn(
 			`card cache write skipped: ${err instanceof Error ? err.message : err}`,
@@ -240,14 +214,13 @@ async function persistPng(
 }
 
 export async function writeCachedPng(
-	host: PngStore,
 	key: string,
 	bytes: Buffer,
 	opts: CardCacheOpts = {},
 ): Promise<void> {
 	rememberPng(key, bytes);
 	if (opts.durable === false) return;
-	runInBackground(persistPng(host, key, bytes, opts.slot));
+	runInBackground(persistPng(key, bytes, opts.slot));
 }
 
 /** After a cache bypass the new epoch keys every card apart, in memory too; this frees the old ones in R2 early */

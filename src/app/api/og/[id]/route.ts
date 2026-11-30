@@ -11,7 +11,6 @@ import {
 } from "@/server/og";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 

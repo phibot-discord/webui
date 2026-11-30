@@ -242,18 +242,13 @@ test("with a key pair set, reads, writes, deletes and listings go to the S3 endp
 	process.env.CLOUDFLARE_R2_BUCKET = "test-bucket";
 	setAssetVersionsForTest(new Map());
 	try {
-		const got = await fetchR2Object("info/a b(c).json", {
-			fresh: true,
-			cache: "no-store",
-		});
+		const got = await fetchR2Object("info/a b(c).json", { fresh: true });
 		assert.equal(got?.toString(), "hello");
 		assert.equal(
 			await readPrivateR2Object("info/none.json", r2Config()),
 			undefined,
 		);
-		await putR2Object("cards/x.jpg", Buffer.from("jpeg"), "image/jpeg", {
-			cache: "no-store",
-		});
+		await putR2Object("cards/x.jpg", Buffer.from("jpeg"), "image/jpeg");
 		await deleteR2Object("cards/x.jpg");
 		assert.deepEqual(await listAssetPrefix("cards/", r2Config()), [
 			{ key: "cards/a.jpg", size: 4, v: "0123456789ab" },

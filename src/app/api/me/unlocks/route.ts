@@ -3,7 +3,6 @@ import { getDataHost } from "@/server/data-host";
 import { privateJson } from "@/server/http";
 import { unlocksFor } from "@/server/unlocks";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {

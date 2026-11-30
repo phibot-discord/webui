@@ -70,7 +70,7 @@ export async function loadCardDesk(
 					)}
 					<ShareToggle slug={shareSlug} />
 					<MoreMenu>
-						<BypassCacheButton cooldownMs={0} />
+						<BypassCacheButton />
 						<ExportRecords />
 						{got.manual ? <UnbindButton manual inline /> : null}
 					</MoreMenu>

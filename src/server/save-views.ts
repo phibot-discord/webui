@@ -143,7 +143,7 @@ export function targetsView(
 	};
 }
 
-export type NearApRow = NearAp & { gain: number | null };
+type NearApRow = NearAp & { gain: number | null };
 
 export type NearMissesView = {
 	ap: NearApRow[];
@@ -190,7 +190,7 @@ export function nearMissesView(
 	};
 }
 
-export type PracticeRow = PracticeItem & {
+type PracticeRow = PracticeItem & {
 	c: number | null;
 	acc: number | null;
 	fc: boolean;

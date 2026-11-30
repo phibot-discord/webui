@@ -9,6 +9,7 @@ phi-assets/original_ill
 .claude
 .codegraph
 .impeccable
+plans
 # Scratch renders and HTML dumps at the root, which the kv.ts trace would ship
 /*.jpg
 /*.jpeg

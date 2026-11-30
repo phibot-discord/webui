@@ -37,7 +37,6 @@ export type ErrorCode =
 	| "unknown_card"
 	| "rate_limit"
 	| "share_not_found"
-	| "profile_unavailable"
 	| "render_failed";
 
 export type BoundErr = {
@@ -282,11 +281,4 @@ export async function refreshCooldownRemaining(
 ): Promise<number> {
 	const host = await getDataHost();
 	return cooldownRemaining(host.store, kvKey("webRefresh", userId));
-}
-
-export async function bypassCacheCooldownRemaining(
-	userId: string,
-): Promise<number> {
-	const host = await getDataHost();
-	return cooldownRemaining(host.store, kvKey("webCardBust", userId));
 }

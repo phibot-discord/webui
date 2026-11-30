@@ -7,7 +7,7 @@ import {
 } from "@/phi/lib/notes";
 import type { CardSlot } from "./cache";
 
-export const RENDER_VERSION = "v57";
+export const RENDER_VERSION = "v59";
 
 export type CardImageCacheInput = {
 	kind: string;

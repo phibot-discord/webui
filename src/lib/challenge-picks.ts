@@ -5,7 +5,7 @@ export type ChallengeRecord = {
 	acc: number;
 };
 
-export type ChallengeChart = {
+type ChallengeChart = {
 	id: string;
 	rank: string;
 	level: number;
@@ -19,7 +19,7 @@ export type ChallengePick = {
 	color: number;
 };
 
-export const CHALLENGE_CUTS: readonly number[] = [
+const CHALLENGE_CUTS: readonly number[] = [
 	0, 2_460_000, 2_700_000, 2_850_000, 2_940_000, 3_000_000,
 ];
 

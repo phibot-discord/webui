@@ -33,9 +33,9 @@ const db = {
 		}
 		return keys.length;
 	},
-	keys: async (pattern: string) => {
-		log.push(`list:${pattern}`);
-		return [...kv.keys()];
+	list: async (prefix: string) => {
+		log.push(`list:${prefix}`);
+		return [];
 	},
 };
 const save = {

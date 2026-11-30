@@ -5,7 +5,7 @@ export const DARE_DAYS = 30;
 const DAY_MS = 86_400_000;
 const NAME_MAX = 40;
 const STATUSES = ["none", "fc", "ap"] as const;
-export type DareStatus = (typeof STATUSES)[number];
+type DareStatus = (typeof STATUSES)[number];
 
 export type Dare = {
 	rank: LevelKind;
@@ -43,7 +43,7 @@ function fromBase64Url(raw: string): string | undefined {
 	}
 }
 
-export function dareName(raw: string): string {
+function dareName(raw: string): string {
 	return [...raw.trim()].slice(0, NAME_MAX).join("");
 }
 

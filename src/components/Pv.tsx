@@ -146,7 +146,7 @@ function BackToPlayer({
 	const [away, setAway] = useState(false);
 	useEffect(() => {
 		const node = screen.current;
-		if (!node || typeof IntersectionObserver === "undefined") return;
+		if (!node) return;
 		const nav = Number.parseFloat(
 			getComputedStyle(document.documentElement).getPropertyValue("--nav-h"),
 		);

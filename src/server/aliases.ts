@@ -153,12 +153,7 @@ const defaultDeps: AliasDeps = {
 	readBase: () =>
 		readYaml<unknown>(join(assetsDir(), "info", "nicklist.yaml"), {}),
 	getApproved: async () =>
-		r2Ready()
-			? fetchR2Object(ALIASES_R2_KEY, {
-					cache: "no-store",
-					negative: false,
-				})
-			: undefined,
+		r2Ready() ? fetchR2Object(ALIASES_R2_KEY, { negative: false }) : undefined,
 	known,
 	background: (work) =>
 		runInBackground(work, (err) =>

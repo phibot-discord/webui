@@ -8,7 +8,6 @@ import {
 import { rateLimitBy } from "@/server/rate-limit";
 import { getCompareOptIn, setCompareOptIn } from "@/server/share";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {

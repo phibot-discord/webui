@@ -9,15 +9,23 @@ import {
 	UploadSimple,
 	WarningCircle,
 } from "@/components/icons";
-import { chartSearchText } from "@/components/ScoreControl";
-import { Announce } from "@/components/Tool";
+import { SegRadio } from "@/components/SegRadio";
+import { Announce, useHydrated } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import {
 	type ChartLevel,
 	type ChartSummary,
 	findChart,
 } from "@/lib/chart-catalog";
+import { readLocal, writeLocal } from "@/lib/local-store";
 import { localePath } from "@/lib/locale-path";
+import {
+	DEFAULT_MANUAL_ORDER,
+	MANUAL_ORDER_KEY,
+	type ManualOrder,
+	orderByConstant,
+	parseManualOrder,
+} from "@/lib/manual-order";
 import {
 	applyImport,
 	IMPORT_MAX_BYTES,
@@ -130,13 +138,21 @@ export function ManualScores({
 	>();
 	const [importError, setImportError] = useState<ImportError | undefined>();
 	const [importNote, setImportNote] = useState("");
+	const hydrated = useHydrated();
+	const [pickedOrder, setPickedOrder] = useState<ManualOrder>();
+	const storedOrder = useMemo(
+		() =>
+			hydrated ? parseManualOrder(readLocal(MANUAL_ORDER_KEY)) : undefined,
+		[hydrated],
+	);
+	const order = pickedOrder ?? storedOrder ?? DEFAULT_MANUAL_ORDER;
 
 	const list = catalog.status === "ready" ? catalog.list : undefined;
 	const loading = catalog.status === "loading" && rows.length > 0;
 
 	const parsed = useMemo(
 		() =>
-			rows.map((row) => {
+			rows.map((row, index) => {
 				const hit = list ? findChart(list, row) : undefined;
 				const song = hit?.song.song ?? row.song ?? row.id.replace(/\.0$/, "");
 				const difficulty = hit?.difficulty ?? row.difficulty;
@@ -145,6 +161,7 @@ export function ManualScores({
 				const fc = row.fc || acc === 100;
 				return {
 					row,
+					index,
 					song,
 					difficulty,
 					chart: `${song} ${row.rank}${difficulty != null ? ` ${difficulty.toFixed(1)}` : ""}`,
@@ -166,6 +183,16 @@ export function ManualScores({
 				};
 			}),
 		[rows, list, t],
+	);
+	const sorted = useMemo(
+		() =>
+			orderByConstant(
+				parsed,
+				(p) => ({ song: p.song, rank: p.row.rank, difficulty: p.difficulty }),
+				order,
+				locale,
+			),
+		[parsed, order, locale],
 	);
 	const allValid = parsed.every((p) => !p.accError && !p.scoreError);
 	const rks = parsed.every((p) => p.difficulty != null)
@@ -290,13 +317,21 @@ export function ManualScores({
 		);
 	}
 
-	function remove(index: number) {
-		const gone = parsed[index];
+	function remove(key: string) {
+		const at = sorted.findIndex((p) => p.row.key === key);
+		const gone = sorted[at];
 		if (!gone) return;
-		const after = rows[index + 1] ?? rows[index - 1];
-		setRows((prev) => prev.filter((r) => r.key !== gone.row.key));
-		focusNext.current = after ? { key: after.key, field: "remove" } : "search";
+		const after = sorted[at + 1] ?? sorted[at - 1];
+		setRows((prev) => prev.filter((r) => r.key !== key));
+		focusNext.current = after
+			? { key: after.row.key, field: "remove" }
+			: "search";
 		setSaid(t.removed.replaceAll("{chart}", gone.chart));
+	}
+
+	function pickOrder(next: ManualOrder) {
+		setPickedOrder(next);
+		writeLocal(MANUAL_ORDER_KEY, next);
 	}
 
 	function patch(key: string, next: Partial<Row>) {
@@ -317,7 +352,7 @@ export function ManualScores({
 		if (pending) return;
 		if (!allValid) {
 			setSubmitted(true);
-			const bad = parsed.find((p) => p.accError || p.scoreError);
+			const bad = sorted.find((p) => p.accError || p.scoreError);
 			if (bad) {
 				fieldOf(
 					listRef.current,
@@ -419,7 +454,6 @@ export function ManualScores({
 						placeholder={t.searchPlaceholder}
 						onPick={add}
 						labelledBy={addLabelId}
-						text={chartSearchText(m)}
 						disabled={full}
 						isTaken={(song, rank) =>
 							rows.some((r) => r.key === manualRecordKey(song.id, rank))
@@ -586,6 +620,16 @@ export function ManualScores({
 				</div>
 			) : rows.length ? (
 				<>
+					<SegRadio<ManualOrder>
+						className="manual-order"
+						legend={t.order}
+						value={order}
+						options={[
+							{ value: "desc", label: t.orderDesc },
+							{ value: "asc", label: t.orderAsc },
+						]}
+						onChange={pickOrder}
+					/>
 					<div className="manual-cols" aria-hidden="true">
 						<span>{m.score.chart}</span>
 						<span className="num">{t.acc}</span>
@@ -595,9 +639,9 @@ export function ManualScores({
 						<span />
 					</div>
 					<ul className="manual-rows" ref={listRef} aria-label={t.listLabel}>
-						{parsed.map((p, i) => {
+						{sorted.map((p) => {
 							const { row } = p;
-							const base = `${ids}-${i}`;
+							const base = `${ids}-${p.index}`;
 							const chartId = `${base}-chart`;
 							const showAcc =
 								Boolean(p.accError) &&
@@ -736,7 +780,7 @@ export function ManualScores({
 												data-field="remove"
 												aria-label={t.removeRow.replaceAll("{chart}", p.chart)}
 												title={t.remove}
-												onClick={() => remove(i)}
+												onClick={() => remove(row.key)}
 											>
 												<Trash size={18} aria-hidden />
 											</button>

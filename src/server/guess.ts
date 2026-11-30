@@ -188,7 +188,7 @@ function jacket(stem: string): Promise<Buffer | undefined> {
 		jackets.set(key, hit);
 		return hit;
 	}
-	const job = fetchR2Object(key, { cache: "no-store" }).catch(() => undefined);
+	const job = fetchR2Object(key).catch(() => undefined);
 	jackets.set(key, job);
 	evictOldest(jackets, JACKETS_MAX);
 	void job.then((buf) => {

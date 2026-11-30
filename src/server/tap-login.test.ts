@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { kvKey } from "@/phi/lib/const";
 import { TapApiError } from "@/phi/lib/tapapi";
-import { finishTapLogin, peekTapLogin } from "./tap-login";
+import { finishTapLogin, peekTapLogin, startTapLogin } from "./tap-login";
 
 const LOGIN = "a".repeat(32);
+const QR_URL = "https://accounts.taptap.io/device?qrcode=1&user_code=abcd";
 const kv = new Map<string, string>();
 let qrResult: unknown = null;
 let logins = 0;
@@ -30,6 +31,16 @@ const db = {
 	store: db,
 	rt: {
 		getQRcode: {
+			getRequest: async () => ({
+				deviceId: "dev",
+				data: {
+					device_code: "code",
+					expires_in: 120,
+					qrcode_url: QR_URL,
+					interval: 3,
+				},
+			}),
+			getQRcode: async (url: string) => Buffer.from(`png ${url}`),
 			checkQRCodeResult: async () => {
 				if (qrResult instanceof Error) throw qrResult;
 				return qrResult;
@@ -50,6 +61,21 @@ beforeEach(() => {
 	kv.clear();
 	logins = 0;
 	qrResult = { success: false, data: { error: "authorization_pending" } };
+});
+
+test("a sign-in start replies with the QR picture and stores only what the poll reads", async () => {
+	assert.deepEqual(await startTapLogin(LOGIN, "gb"), {
+		expiresIn: 120,
+		intervalMs: 3000,
+		openUrl: QR_URL,
+		qr: `data:image/png;base64,${Buffer.from(`png ${QR_URL}`).toString("base64")}`,
+	});
+	assert.deepEqual(JSON.parse(kv.get(QR) ?? "null"), {
+		deviceId: "dev",
+		data: { device_code: "code", qrcode_url: QR_URL },
+		global: true,
+	});
+	assert.deepEqual(await peekTapLogin(LOGIN), { status: "waiting" });
 });
 
 test("a pending sign-in waits, then shows the scan", async () => {

@@ -1,6 +1,6 @@
 import { refreshedVersion } from "@/lib/asset-refresh";
 import { changesInPlace, publicAssetUrl } from "@/lib/assets";
-import { evictOldest, evictToBudget } from "@/phi/lib/lru";
+import { evictOldest } from "@/phi/lib/lru";
 import { assetVersion, versionsSettled } from "./assets";
 import { cfFail, cfFetch } from "./cf-fetch";
 import { logger } from "./logger";
@@ -23,12 +23,7 @@ export {
 	r2WriteReady,
 } from "./r2-base";
 
-type CacheMode = "default" | "no-store";
-
-const mem = new Map<string, Buffer>();
 const inflight = new Map<string, Promise<Buffer | undefined>>();
-let memBytes = 0;
-const MEM_MAX_BYTES = 256 * 1024 * 1024;
 const missing = new Map<string, number>();
 const MISSING_TTL_MS = 15 * 60 * 1000;
 const MISSING_MAX = 4_000;
@@ -56,20 +51,6 @@ export function publicObjectUrl(
 	if (!cfg.publicBase) return;
 	const version = assetVersion(key.replace(/^\//, ""));
 	return publicAssetUrl(cfg.publicBase, key, refreshedVersion(version, token));
-}
-
-function remember(key: string, buf: Buffer) {
-	const prev = mem.get(key);
-	if (prev) memBytes -= prev.byteLength;
-	mem.delete(key);
-	mem.set(key, buf);
-	memBytes += buf.byteLength;
-	memBytes = evictToBudget(
-		mem,
-		memBytes,
-		MEM_MAX_BYTES,
-		(value) => value.byteLength,
-	);
 }
 
 let lastReadError: number | undefined;
@@ -222,18 +203,10 @@ export async function streamR2Object(
 
 export async function fetchR2Object(
 	key: string,
-	opts: { cache?: CacheMode; negative?: boolean; fresh?: boolean } = {},
+	opts: { negative?: boolean; fresh?: boolean } = {},
 ): Promise<Buffer | undefined> {
 	const k = key.replace(/^\//, "");
-	const noStore = opts.cache === "no-store";
 	const negative = opts.negative !== false;
-	if (!noStore) {
-		const hot = mem.get(k);
-		if (hot) {
-			remember(k, hot);
-			return hot;
-		}
-	}
 	if (negative && knownMissing(k)) return undefined;
 	const pending = inflight.get(k);
 	if (pending) return pending;
@@ -243,7 +216,6 @@ export async function fetchR2Object(
 				if (negative) rememberMissing(k);
 				return undefined;
 			}
-			if (buf?.byteLength && !noStore) remember(k, buf);
 			return buf;
 		})
 		.finally(() => inflight.delete(k));
@@ -257,7 +229,6 @@ export async function putR2Object(
 	contentType = "application/octet-stream",
 	extra: {
 		contentDisposition?: string;
-		cache?: CacheMode;
 		background?: boolean;
 		timeoutMs?: number;
 		cfg?: R2Config;
@@ -285,7 +256,6 @@ export async function putR2Object(
 	});
 	if (!res.ok) await cfFail(res, `R2 PUT ${k}`);
 	missing.delete(k);
-	if (extra.cache !== "no-store") remember(k, body);
 }
 
 export async function deleteR2Object(
@@ -299,12 +269,6 @@ export async function deleteR2Object(
 		headers: req.headers,
 	});
 	if (!res.ok && res.status !== 404) await cfFail(res, `R2 DELETE ${key}`);
-	// a private bucket has no public reads to keep in step
-	if (!cfg.publicBase) return;
-	const prev = mem.get(key);
-	if (prev) memBytes -= prev.byteLength;
-	mem.delete(key);
-	rememberMissing(key);
 }
 
 /** One object through the API, uncached: for a private bucket. Undefined when it is absent or the read fails */

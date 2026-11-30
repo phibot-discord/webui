@@ -1,6 +1,6 @@
 import type { SearchSnippet } from "./collection";
 
-export const TEXT_KINDS = ["collection", "story", "tips", "timeline"] as const;
+const TEXT_KINDS = ["collection", "story", "tips", "timeline"] as const;
 export type TextKind = (typeof TEXT_KINDS)[number];
 
 export type TextHit = {

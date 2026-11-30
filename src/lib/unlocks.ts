@@ -89,7 +89,7 @@ export function parseUnlocks(raw: unknown): SaveUnlocks | undefined {
 	return { v: UNLOCKS_VERSION, collection, avatar, single, illustration };
 }
 
-export type UnlockState = "none" | "some" | "all";
+type UnlockState = "none" | "some" | "all";
 
 export type ItemUnlock = {
 	entries: number;
@@ -148,7 +148,7 @@ export type UnlocksShown = {
 	total: UnlockTally;
 };
 
-export type UnlocksMissing = "none" | "manual" | "refresh" | "unreadable";
+type UnlocksMissing = "none" | "manual" | "refresh" | "unreadable";
 
 export type UnlocksReply = { state: UnlocksMissing } | UnlocksShown;
 

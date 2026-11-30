@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import sharp from "sharp";
 import { GET as publicCard } from "@/app/api/public/[slug]/card/[kind]/route";
-import { cacheKey } from "./cache";
-import { cardCacheKind } from "./card-kinds";
+import { cacheKey, readCachedPng } from "./cache";
+import { type CardKind, cardCacheKind } from "./card-kinds";
 import { renderCard } from "./cards";
 import { cardOgImage, cardOgResponse, titleCardImage } from "./og";
 import { createShare } from "./share";
@@ -14,7 +14,6 @@ const JPEG = Buffer.from("fake-jpeg");
 
 function fakeHosts(
 	opts: {
-		cardDelayMs?: number;
 		notes?: object;
 		render?: (id: string, data?: unknown, opts?: unknown) => Promise<unknown>;
 	} = {},
@@ -24,9 +23,6 @@ function fakeHosts(
 	const tokenReads: string[] = [];
 	const get = async (key: string) => {
 		reads.push(key);
-		if (key.startsWith("phi:webCard:") && opts.cardDelayMs) {
-			await new Promise((r) => setTimeout(r, opts.cardDelayMs));
-		}
 		return kv.get(key);
 	};
 	const store = {
@@ -100,20 +96,16 @@ function fakeHosts(
 		reads,
 		tokenReads,
 		hostReads: () => hostReads,
-		cardReads: () => reads.filter((k) => k.startsWith("phi:webCard:")).length,
 		heightReads: () =>
 			reads.filter((k) => k.startsWith("phi:cardHeight:")).length,
-		primeCard: () => {
-			const orig = store.get;
-			store.get = async (key: string) => {
-				if (key.startsWith("phi:webCard:") && !kv.has(key)) {
-					kv.set(key, JPEG.toString("base64"));
-				}
-				return orig(key);
-			};
-		},
 	};
 }
+
+const inMemory = (userId: string, kind: CardKind, etag: string) =>
+	readCachedPng(
+		cacheKey(cardCacheKind(kind), userId, etag.replace(/-p$/, "")),
+		{ durable: false },
+	);
 
 type CardOut = Awaited<ReturnType<typeof renderCard>>;
 type CardOk = Exclude<CardOut, { error: unknown }>;
@@ -123,30 +115,33 @@ function ok(v: CardOut): CardOk {
 	return v;
 }
 
-test("identical concurrent card requests share one cache lookup and skip the height read on a hit", async () => {
-	const h = fakeHosts({ cardDelayMs: 30 });
-	h.primeCard();
+test("identical concurrent requests for a card held in memory are both hits, with no paint and no height read", async () => {
+	const paint = paintsThen(0);
+	const h = fakeHosts({ render: paint.render });
+	ok(await renderCard("u-dedupe", "hisb30", { locale: "en" }));
+	h.reads.length = 0;
 	const [a, b] = await Promise.all([
-		renderCard("u-dedupe", "b30", { locale: "en" }),
-		renderCard("u-dedupe", "b30", { locale: "en" }),
+		renderCard("u-dedupe", "hisb30", { locale: "en" }),
+		renderCard("u-dedupe", "hisb30", { locale: "en" }),
 	]);
 	const x = ok(a);
 	const y = ok(b);
-	assert.equal(h.cardReads(), 1, "one durable lookup for both");
+	assert.equal(paint.calls(), 1, "only the first request painted");
 	assert.equal(h.heightReads(), 0, "height is only needed for a render");
 	assert.equal(x.etag, y.etag);
 	assert.equal(x.stats.cache, "hit");
+	assert.equal(x.stats.store, "mem");
 	assert.equal(typeof x.stats.prepMs, "number");
 	assert.ok(x.bytes.byteLength > 0);
 });
 
 test("If-None-Match on the current etag is answered as not modified, without the image", async () => {
-	const h = fakeHosts();
-	h.primeCard();
-	const first = ok(await renderCard("u-304", "b30", { locale: "en" }));
-	const before = h.cardReads();
+	const paint = paintsThen(0);
+	fakeHosts({ render: paint.render });
+	const first = ok(await renderCard("u-304", "hisb30", { locale: "en" }));
+	const before = paint.calls();
 	const again = ok(
-		await renderCard("u-304", "b30", {
+		await renderCard("u-304", "hisb30", {
 			locale: "en",
 			ifNoneMatch: `"${first.etag}"`,
 		}),
@@ -156,16 +151,16 @@ test("If-None-Match on the current etag is answered as not modified, without the
 	assert.equal(again.etag, first.etag);
 	assert.equal(again.stats.revalidated, true);
 	assert.equal(typeof again.stats.prepMs, "number");
-	assert.equal(h.cardReads(), before, "no image lookup for a 304");
+	assert.equal(paint.calls(), before, "no paint for a 304");
 	const other = ok(
-		await renderCard("u-304", "b30", {
+		await renderCard("u-304", "hisb30", {
 			locale: "zh",
 			ifNoneMatch: `"${first.etag}"`,
 		}),
 	);
 	assert.notEqual(other.notModified, true, "another locale is another card");
 	const download = ok(
-		await renderCard("u-304", "b30", {
+		await renderCard("u-304", "hisb30", {
 			locale: "en",
 			ifNoneMatch: `"${first.etag}"`,
 			download: true,
@@ -175,28 +170,27 @@ test("If-None-Match on the current etag is answered as not modified, without the
 });
 
 test("a card already in memory does not boot the render host", async () => {
-	const h = fakeHosts();
-	h.primeCard();
-	ok(await renderCard("u-mem", "b30", { locale: "en" }));
+	const h = fakeHosts({ render: paintsThen(0).render });
+	ok(await renderCard("u-mem", "hisb30", { locale: "en" }));
 	await new Promise((r) => setImmediate(r));
 	const booted = h.hostReads();
-	const hit = ok(await renderCard("u-mem", "b30", { locale: "en" }));
+	const hit = ok(await renderCard("u-mem", "hisb30", { locale: "en" }));
 	await new Promise((r) => setImmediate(r));
 	assert.equal(hit.stats.cache, "hit");
 	assert.equal(h.hostReads(), booted, "memory hit never asks for the host");
 });
 
 test("paint hooks fire for a fresh paint only, never for a card the cache answered", async () => {
-	const h = fakeHosts();
+	fakeHosts({ render: paintsThen(0).render });
 	const painted: string[] = [];
-	await renderCard("u-hooks", "b30", {
+	await renderCard("u-hooks", "hisb30", {
 		locale: "en",
 		onPaint: () => painted.push("paint"),
 	});
 	assert.deepEqual(painted, ["paint"]);
-	h.primeCard();
+	ok(await renderCard("u-hooks-hit", "hisb30", { locale: "en" }));
 	const hit = ok(
-		await renderCard("u-hooks-hit", "b30", {
+		await renderCard("u-hooks-hit", "hisb30", {
 			locale: "en",
 			onPaint: () => painted.push("hit"),
 		}),
@@ -205,21 +199,25 @@ test("paint hooks fire for a fresh paint only, never for a card the cache answer
 	assert.deepEqual(painted, ["paint"]);
 });
 
-test("a miss looks the card up first and reads the height only after", async () => {
+test("a miss reads the stored height and never looks for the card image in the store", async () => {
 	const h = fakeHosts();
 	const out = await renderCard("u-miss", "b30", { locale: "en" });
 	assert.ok("error" in out && out.error === "render_failed");
-	const card = h.reads.findIndex((k) => k.startsWith("phi:webCard:"));
-	const height = h.reads.findIndex((k) => k.startsWith("phi:cardHeight:"));
-	assert.ok(card >= 0 && height > card, h.reads.join(" "));
+	assert.equal(h.heightReads(), 1, h.reads.join(" "));
+	assert.equal(
+		h.reads.some((k) => k.startsWith("phi:webCard:")),
+		false,
+		h.reads.join(" "),
+	);
 });
 
 test("the saved UI locale comes back for the cookie, while the request locale picks the card", async () => {
-	const h = fakeHosts({ notes: { locale: "zh" } });
-	h.primeCard();
-	const out = ok(await renderCard("u1", "b30", { locale: "en" }));
+	fakeHosts({ notes: { locale: "zh" }, render: paintsThen(0).render });
+	const out = ok(await renderCard("u1", "hisb30", { locale: "en" }));
 	assert.equal(out.uiLocale, "zh");
-	const fallback = ok(await renderCard("u1", "b30", { fallbackLocale: "en" }));
+	const fallback = ok(
+		await renderCard("u1", "hisb30", { fallbackLocale: "en" }),
+	);
 	assert.notEqual(
 		fallback.etag,
 		out.etag,
@@ -253,11 +251,14 @@ test("a classic fallback after the chosen layout fails is served transient and n
 	assert.equal(first.stats.cache, "miss");
 	await new Promise((r) => setTimeout(r, 5));
 	assert.equal(
-		[...h.kv.keys()].some(
-			(k) => k.startsWith("phi:webCard:") || k.startsWith("phi:cardHeight:"),
-		),
+		[...h.kv.keys()].some((k) => k.startsWith("phi:cardHeight:")),
 		false,
-		"neither the image nor its height is stored",
+		"its height is not stored",
+	);
+	assert.equal(
+		await inMemory("u-fallback", "hisb30", first.etag),
+		undefined,
+		"its image is not kept in memory",
 	);
 	const again = ok(await renderCard("u-fallback", "hisb30", opts));
 	assert.equal(again.stats.cache, "miss", "not served from memory either");
@@ -298,11 +299,26 @@ test("a fallback paint is given its own height key and a fresh timeout", async (
 	assert.equal(second.signal.aborted, false);
 });
 
+test("a card for an unbound user is refused at once, after one binding read", async () => {
+	fakeHosts();
+	const data = (await (globalThis as Record<string, unknown>)
+		.__phiDataHost) as { lib: Record<string, unknown> };
+	let reads = 0;
+	const none = async () => {
+		reads += 1;
+		return undefined;
+	};
+	data.lib.getToken = none;
+	data.lib.getBoundToken = none;
+	const out = await renderCard("u-unbound", "b30", { locale: "en" });
+	assert.ok("error" in out && out.error === "not_bound");
+	assert.equal(reads, 1);
+});
+
 test("a reload request reads the binding from KV instead of the memo", async () => {
-	const h = fakeHosts();
-	h.primeCard();
-	ok(await renderCard("u-fresh", "b30", { locale: "en" }));
-	ok(await renderCard("u-fresh", "b30", { locale: "en", fresh: true }));
+	const h = fakeHosts({ render: paintsThen(0).render });
+	ok(await renderCard("u-fresh", "hisb30", { locale: "en" }));
+	ok(await renderCard("u-fresh", "hisb30", { locale: "en", fresh: true }));
 	assert.deepEqual(h.tokenReads, ["memo", "kv"]);
 });
 
@@ -371,23 +387,27 @@ test("a failed paint is shared by its joiners, then forgotten so the next reques
 	assert.notEqual(again.stats.shared, true);
 });
 
-test("a card lookup that throws (KV or R2 down) is treated as a miss and the card is painted", async () => {
+test("a card lookup that throws (R2 down) is treated as a miss and the card is painted", async () => {
 	const paint = paintStub();
 	fakeHosts({ render: paint.render });
-	const data = (await (globalThis as Record<string, unknown>)
-		.__phiDataHost) as { store: { get: (key: string) => Promise<unknown> } };
-	const get = data.store.get;
-	data.store.get = async (key: string) => {
-		if (key.startsWith("phi:webCard:")) throw new Error("kv down");
-		return get(key);
+	const r2Env = {
+		CLOUDFLARE_ACCOUNT_ID: "acc",
+		CLOUDFLARE_R2_ACCESS_KEY_ID: "test-key-id",
+		CLOUDFLARE_R2_SECRET_ACCESS_KEY: "test-secret",
+		CLOUDFLARE_R2_S3_ENDPOINT: "http://127.0.0.1:9/",
 	};
-	const [a, b] = await Promise.all([
-		renderCard("u-kv-down", "hisb30", { locale: "en" }),
-		renderCard("u-kv-down", "hisb30", { locale: "en" }),
-	]);
-	assert.equal(ok(a).stats.cache, "miss");
-	assert.equal(ok(b).etag, ok(a).etag);
-	assert.equal(paint.calls(), 1, "both waited on one paint");
+	Object.assign(process.env, r2Env);
+	try {
+		const [a, b] = await Promise.all([
+			renderCard("u-r2-down", "hisb30", { locale: "en" }),
+			renderCard("u-r2-down", "hisb30", { locale: "en" }),
+		]);
+		assert.equal(ok(a).stats.cache, "miss");
+		assert.equal(ok(b).etag, ok(a).etag);
+		assert.equal(paint.calls(), 1, "both waited on one paint");
+	} finally {
+		for (const name of Object.keys(r2Env)) delete process.env[name];
+	}
 });
 
 const MISSING = ["/tmp/phi-web-ill/original_ill/ill/a.png"];
@@ -428,7 +448,7 @@ const realJpeg = () =>
 		.jpeg()
 		.toBuffer();
 
-test("a complete render is cached in memory and in the store, and the next request is a hit", async (t) => {
+test("a complete render is cached in memory and its height in the store, and the next request is a hit", async (t) => {
 	const paint = paintsThen(0);
 	const h = fakeHosts({ render: paint.render });
 	const first = ok(await renderCard("u-complete", "hisb30", { locale: "en" }));
@@ -437,8 +457,11 @@ test("a complete render is cached in memory and in the store, and the next reque
 	assert.doesNotMatch(first.etag, /-p$/);
 	await new Promise((r) => setTimeout(r, 5));
 	const card = cacheKey(cardCacheKind("hisb30"), "u-complete", first.etag);
-	assert.deepEqual(stored(h, "phi:webCard:"), [card]);
-	assert.equal(h.kv.get(card), JPEG.toString("base64"));
+	assert.deepEqual(
+		(await inMemory("u-complete", "hisb30", first.etag))?.bytes,
+		JPEG,
+	);
+	assert.deepEqual(stored(h, "phi:webCard:"), []);
 	const heights = stored(h, "phi:cardHeight:");
 	assert.equal(heights.length, 1);
 	assert.equal(h.kv.get(heights[0] ?? ""), "900");
@@ -515,7 +538,7 @@ test("a layout fallback's share preview is still its crop", async () => {
 	);
 });
 
-test("a render with a missing image is not stored, is reused from memory for a minute, then painted again", async () => {
+test("a render with a missing image is not cached, is reused from the hold for a minute, then painted again", async () => {
 	const paint = paintsThen(1);
 	const h = fakeHosts({ render: paint.render });
 	const opts = { locale: "en" as const };
@@ -524,7 +547,10 @@ test("a render with a missing image is not stored, is reused from memory for a m
 	assert.match(first.etag, /-p$/);
 	assert.ok(first.bytes.byteLength > 0);
 	await new Promise((r) => setTimeout(r, 5));
-	assert.equal(stored(h, "phi:webCard:").length, 0);
+	assert.equal(
+		await inMemory("u-missing-img", "hisb30", first.etag),
+		undefined,
+	);
 	assert.equal(stored(h, "phi:cardHeight:").length, 0);
 	const held = ok(await renderCard("u-missing-img", "hisb30", opts));
 	assert.equal(held.transient, true);
@@ -538,7 +564,7 @@ test("a render with a missing image is not stored, is reused from memory for a m
 		assert.equal(later.transient, undefined);
 		assert.equal(paint.calls(), 2);
 		await new Promise((r) => setTimeout(r, 5));
-		assert.equal(stored(h, "phi:webCard:").length, 1);
+		assert.ok(await inMemory("u-missing-img", "hisb30", later.etag));
 		const hit = ok(await renderCard("u-missing-img", "hisb30", opts));
 		assert.equal(hit.stats.cache, "hit");
 		assert.equal(paint.calls(), 2);
@@ -618,7 +644,7 @@ test("a card image over 4 MB with a missing image is not held", async () => {
 
 test("a paint with a progress listener keeps a card with a missing image out of the store too", async () => {
 	const paint = paintsThen(1);
-	const h = fakeHosts({ render: paint.render });
+	fakeHosts({ render: paint.render });
 	const painted: string[] = [];
 	const opts = {
 		locale: "en" as const,
@@ -628,7 +654,10 @@ test("a paint with a progress listener keeps a card with a missing image out of 
 	assert.deepEqual(painted, ["paint"]);
 	assert.equal(out.transient, true);
 	await new Promise((r) => setTimeout(r, 5));
-	assert.equal(stored(h, "phi:webCard:").length, 0);
+	assert.equal(
+		await inMemory("u-missing-stream", "hisb30", out.etag),
+		undefined,
+	);
 	const held = ok(await renderCard("u-missing-stream", "hisb30", opts));
 	assert.equal(held.transient, true);
 	assert.deepEqual(painted, ["paint"]);

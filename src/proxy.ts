@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { getToken } from "next-auth/jwt";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n/config";
 import {
 	isEnglishSegment,
@@ -14,6 +14,18 @@ import { servesStaticLanding } from "@/lib/static-landing";
 import { withDiscordUid } from "@/server/logger";
 
 const SIGNED_IN_ONLY = /^\/(?:me|account)(?:\/|$)/;
+
+async function cookieUserId(req: NextRequest): Promise<string> {
+	const secret = process.env.AUTH_SECRET;
+	if (!secret) return "";
+	const headers = { cookie: req.headers.get("cookie") ?? "" };
+	for (const secureCookie of [true, false]) {
+		const token = await getToken({ req: { headers }, secret, secureCookie });
+		const id = String(token?.id || token?.sub || "");
+		if (id) return id;
+	}
+	return "";
+}
 
 function redirectTo(req: NextRequest, path: string) {
 	const res = NextResponse.redirect(new URL(path, req.nextUrl));
@@ -59,9 +71,9 @@ export async function proxy(req: NextRequest) {
 	)
 		return pass(segmentPath("/home", locale));
 	if (!SIGNED_IN_ONLY.test(bare)) return pass();
-	const session = await auth();
-	return withDiscordUid(session?.user?.id, () => {
-		if (session?.user?.id) return pass();
+	const id = await cookieUserId(req);
+	return withDiscordUid(id, () => {
+		if (id) return pass();
 		const next = encodeURIComponent(pathname + search);
 		return redirectTo(req, `${localePath("/", locale)}?next=${next}`);
 	});

@@ -4,6 +4,7 @@ import {
 	comparableUser,
 	createShare,
 	getCompareOptIn,
+	getShareSlug,
 	moveShare,
 	resetShareMemForTest,
 	revokeShare,
@@ -114,6 +115,44 @@ test("a slug that is not its owner's current slug resolves to nobody", async () 
 	kv.set("phi:webShareUser:u1", "slugBBBBBBBB");
 	assert.equal(await userIdForSlug("slugAAAAAAAA"), undefined);
 	assert.equal(await userIdForSlug("slugBBBBBBBB"), "u1");
+});
+
+test("a new link works for others while its owner's slug record still reads missing", async () => {
+	kv.set("phi:webShare:newslug12345", "u6");
+	assert.equal(await userIdForSlug("newslug12345"), "u6");
+});
+
+test("revoking leaves an empty marker, so the old link stays dead while its slug record still reads", async () => {
+	const slug = await createShare("u7");
+	await revokeShare("u7");
+	assert.equal(kv.get("phi:webShareUser:u7"), "");
+	assert.equal(await getShareSlug("u7"), undefined);
+	kv.set(`phi:webShare:${slug}`, "u7");
+	resetShareMemForTest();
+	assert.equal(await userIdForSlug(slug), undefined);
+	const next = await createShare("u7");
+	assert.notEqual(next, slug);
+	kv.set(`phi:webShare:${slug}`, "u7");
+	resetShareMemForTest();
+	assert.equal(await userIdForSlug(slug), undefined, "a replaced link too");
+	assert.equal(await userIdForSlug(next), "u7");
+});
+
+test("a revoke that could not see the slug still stops the link", async () => {
+	kv.set("phi:webShare:unseenslug12", "u8");
+	await revokeShare("u8");
+	assert.equal(await userIdForSlug("unseenslug12"), undefined);
+});
+
+test("slugs are 12 URL-safe characters the slug check accepts", async () => {
+	const seen = new Set<string>();
+	for (let i = 0; i < 20; i++) {
+		const slug = await createShare(`fmt${i}`);
+		assert.match(slug, /^[A-Za-z0-9_-]{12}$/);
+		assert.equal(await userIdForSlug(slug), `fmt${i}`);
+		seen.add(slug);
+	}
+	assert.equal(seen.size, 20);
 });
 
 test("a moved share resolves for its new owner", async () => {

@@ -35,7 +35,6 @@ export type BindErr = {
 		| "invalid_token"
 		| "qr_busy"
 		| "qr_expired"
-		| "qr_missing"
 		| "bind_failed"
 		| "unbind_failed"
 		| "tapapi_unavailable"
@@ -76,13 +75,18 @@ function qrSucceeded(
 	return Boolean(result.data?.kid && result.data?.access_token);
 }
 
+export type QrShown = {
+	expiresIn: number;
+	intervalMs: number;
+	openUrl: string;
+	qr: string;
+};
+
 export async function startQrBind(
 	userId: string,
 	server: unknown,
 	globalFlag?: unknown,
-): Promise<
-	{ expiresIn: number; intervalMs: number; openUrl: string } | BindErr
-> {
+): Promise<QrShown | BindErr> {
 	return withDiscordUid(userId, () =>
 		startQrBindFor(userId, server, globalFlag),
 	);
@@ -92,9 +96,7 @@ async function startQrBindFor(
 	userId: string,
 	server: unknown,
 	globalFlag?: unknown,
-): Promise<
-	{ expiresIn: number; intervalMs: number; openUrl: string } | BindErr
-> {
+): Promise<QrShown | BindErr> {
 	const host = await getDataHost();
 	if (await getToken(host.rt, userId))
 		return { error: "already_bound", status: 409 };
@@ -121,12 +123,7 @@ async function startQrBindFor(
 export async function requestQr(
 	rt: PhiRuntime,
 	global: boolean,
-): Promise<{
-	stored: QrStored;
-	expiresIn: number;
-	intervalMs: number;
-	openUrl: string;
-}> {
+): Promise<QrShown & { stored: QrStored }> {
 	const request = await rt.getQRcode.getRequest(global);
 	const data = request.data;
 	const url = data?.qrcode_url;
@@ -139,20 +136,20 @@ export async function requestQr(
 		840,
 	);
 	const intervalMs = Math.max(2000, (Number(data?.interval) || 2) * 1000);
+	const png = await rt.getQRcode.getQRcode(url, global);
 	return {
 		stored: {
 			deviceId: request.deviceId,
 			data: {
 				device_code: data?.device_code || undefined,
-				expires_in: data?.expires_in ?? undefined,
 				qrcode_url: url,
-				interval: data?.interval ?? undefined,
 			},
 			global,
 		},
 		expiresIn,
 		intervalMs,
 		openUrl: url,
+		qr: `data:image/png;base64,${png.toString("base64")}`,
 	};
 }
 
@@ -165,24 +162,12 @@ function parseQrStored(raw: string | null | undefined): QrStored | undefined {
 	}
 }
 
-export async function qrPngAt(key: string): Promise<Buffer | BindErr> {
-	const host = await getDataHost();
-	const stored = parseQrStored(await host.db.get(key));
-	const url = stored?.data.qrcode_url;
-	if (!stored || !url) return { error: "qr_missing", status: 404 };
-	return host.rt.getQRcode.getQRcode(url, stored.global);
-}
-
 export async function clearQrAt(qrKey: string, lockKey: string) {
 	const host = await getDataHost();
 	await Promise.all([
 		host.db.del(qrKey).catch(() => undefined),
 		host.store.del(lockKey).catch(() => 0),
 	]);
-}
-
-export function qrPng(userId: string): Promise<Buffer | BindErr> {
-	return qrPngAt(QR_KEY(userId));
 }
 
 export type QrResume = {

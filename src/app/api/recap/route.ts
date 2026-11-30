@@ -8,7 +8,6 @@ import { loadManual } from "@/server/manual";
 import { hasRecap } from "@/server/recap-ready";
 import { reviewPhaseNow } from "@/server/review";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {

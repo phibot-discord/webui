@@ -107,7 +107,7 @@ export function resolveAuthOrigin(headers: Headers): string | undefined {
 	return parseAuthOrigins()[0];
 }
 
-export const AUTH_URL_WAIT_MS = 5_000;
+const AUTH_URL_WAIT_MS = 5_000;
 
 function waitAtMost(prior: Promise<void>, ms: number): Promise<void> {
 	let timer: ReturnType<typeof setTimeout> | undefined;

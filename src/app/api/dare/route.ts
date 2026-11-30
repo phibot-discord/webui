@@ -10,9 +10,6 @@ import { privateJson } from "@/server/http";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function POST(request: Request) {
 	return authed(async (userId) => {
 		const limited = rateLimitBy(`dare:${userId}`, 20);

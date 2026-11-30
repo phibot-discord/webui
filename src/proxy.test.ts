@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { NextRequest } from "next/server";
+import { encode } from "next-auth/jwt";
 import { config, proxy } from "./proxy";
+
+const SECRET = "proxy-test-secret-proxy-test-secret";
+process.env.AUTH_SECRET = SECRET;
 
 const require = createRequire(import.meta.url);
 const { pathToRegexp } = require("next/dist/compiled/path-to-regexp") as {
@@ -153,4 +157,109 @@ test("a POST to a bare page is rewritten, not redirected", async () => {
 	assert.equal(getRedirectUrl(res), null);
 	assert.equal(isRewrite(res), true);
 	assert.equal(target(getRewrittenUrl(res)), "/en/songs");
+});
+
+const PLAIN = "authjs.session-token";
+const SECURE = "__Secure-authjs.session-token";
+
+const mint = (
+	name: string,
+	token: Record<string, unknown> = { sub: "u1", id: "u1" },
+	{ secret = SECRET, salt = name, maxAge = 3600 } = {},
+) => encode({ token, secret, salt, maxAge });
+
+const withCookie = async (name: string, value: Promise<string> | string) => ({
+	cookie: `${name}=${await value}`,
+});
+
+test("signed-out visits to /me and /account go to the landing with next", async () => {
+	for (const [path, want] of [
+		["/me", "/?next=%2Fme"],
+		["/me/b30", "/?next=%2Fme%2Fb30"],
+		["/me/b30?x=1", "/?next=%2Fme%2Fb30%3Fx%3D1"],
+		["/account", "/?next=%2Faccount"],
+		["/account/migrate", "/?next=%2Faccount%2Fmigrate"],
+		["/zh/me", "/zh?next=%2Fzh%2Fme"],
+		["/ja/account", "/ja?next=%2Fja%2Faccount"],
+	] as const) {
+		const res = await send(path);
+		assert.equal(res.status, 307, path);
+		assert.equal(target(getRedirectUrl(res)), want, path);
+		assert.equal(res.headers.get("cache-control"), "private, no-store", path);
+	}
+});
+
+test("a valid session cookie under either name passes /me and /account", async () => {
+	for (const name of [PLAIN, SECURE]) {
+		const headers = await withCookie(name, mint(name));
+		const me = await send("/me/b30", "GET", headers);
+		assert.equal(getRedirectUrl(me), null, name);
+		assert.equal(target(getRewrittenUrl(me)), "/en/me/b30", name);
+		const account = await send("/account", "GET", headers);
+		assert.equal(target(getRewrittenUrl(account)), "/en/account", name);
+		const zh = await send("/zh/me", "GET", headers);
+		assert.equal(getRedirectUrl(zh), null, name);
+		assert.equal(isRewrite(zh), false, name);
+	}
+});
+
+test("the user id comes from token.id or else token.sub", async () => {
+	const subOnly = await withCookie(SECURE, mint(SECURE, { sub: "u2" }));
+	assert.equal(getRedirectUrl(await send("/me", "GET", subOnly)), null);
+	const idOnly = await withCookie(PLAIN, mint(PLAIN, { id: "tap:abc" }));
+	assert.equal(getRedirectUrl(await send("/me", "GET", idOnly)), null);
+	const none = await withCookie(SECURE, mint(SECURE, { name: "x" }));
+	assert.equal(
+		target(getRedirectUrl(await send("/me", "GET", none))),
+		"/?next=%2Fme",
+	);
+});
+
+test("a garbage, wrongly signed, misnamed or expired cookie redirects", async () => {
+	const cases = [
+		await withCookie(SECURE, "abc"),
+		await withCookie(PLAIN, "not.a.jwe.at.all"),
+		await withCookie(
+			SECURE,
+			mint(SECURE, undefined, { secret: "x".repeat(32) }),
+		),
+		await withCookie(SECURE, mint(PLAIN)),
+		await withCookie(PLAIN, mint(SECURE)),
+		await withCookie("authjs.session", mint("authjs.session")),
+		await withCookie(SECURE, mint(SECURE, undefined, { maxAge: -60 })),
+	];
+	for (const headers of cases) {
+		const res = await send("/me/b30", "GET", headers);
+		assert.equal(target(getRedirectUrl(res)), "/?next=%2Fme%2Fb30");
+	}
+});
+
+test("without AUTH_SECRET every session cookie redirects", async () => {
+	const headers = await withCookie(SECURE, mint(SECURE));
+	delete process.env.AUTH_SECRET;
+	try {
+		const res = await send("/account", "GET", headers);
+		assert.equal(target(getRedirectUrl(res)), "/?next=%2Faccount");
+	} finally {
+		process.env.AUTH_SECRET = SECRET;
+	}
+});
+
+test("pages outside /me and /account never decode the session cookie", async (t) => {
+	const decrypt = t.mock.method(crypto.subtle, "decrypt");
+	const headers = await withCookie(SECURE, mint(SECURE));
+	for (const path of [
+		"/",
+		"/songs",
+		"/zh/songs",
+		"/ja",
+		"/meow",
+		"/accounts",
+		"/profile/me",
+	]) {
+		await send(path, "GET", headers);
+	}
+	assert.equal(decrypt.mock.callCount(), 0);
+	await send("/me", "GET", headers);
+	assert.ok(decrypt.mock.callCount() > 0);
 });

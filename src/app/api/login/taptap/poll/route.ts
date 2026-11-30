@@ -10,8 +10,6 @@ import { rateLimitBy } from "@/server/rate-limit";
 import { finishTapLogin, peekTapLogin } from "@/server/tap-login";
 import { tapWaitNdjson } from "@/server/tap-stream";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 /** `ready` carries the ticket the sign-in form posts; the save is already bound */

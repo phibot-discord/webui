@@ -103,6 +103,15 @@
 	font-size: var(--text-lg);
 }
 
+.manual-order {
+	margin: 0 0 var(--space-3);
+}
+
+.manual-order .seg-radio {
+	display: inline-flex;
+	max-width: 100%;
+}
+
 .manual-cols,
 .manual-row {
 	display: grid;
@@ -322,6 +331,17 @@
 
 	.manual-cols {
 		display: none;
+	}
+
+	.manual-order .seg-radio {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+	}
+
+	.manual-order .seg-opt {
+		min-width: 0;
+		padding-inline: var(--space-2);
 	}
 
 	.manual-rows {

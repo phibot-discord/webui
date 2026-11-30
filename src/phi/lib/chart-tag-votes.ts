@@ -114,10 +114,7 @@ export type TagVotesDeps = {
 const defaultDeps: TagVotesDeps = {
 	read: async () => {
 		const { fetchR2Object } = await import("@/server/r2");
-		return fetchR2Object(CHART_TAG_VOTES_R2_KEY, {
-			cache: "no-store",
-			negative: false,
-		});
+		return fetchR2Object(CHART_TAG_VOTES_R2_KEY, { negative: false });
 	},
 	now: Date.now,
 };

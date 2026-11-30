@@ -5,7 +5,6 @@ import { loadIllLevels } from "@/server/ill-levels";
 import { previewItem } from "@/server/preview-source";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {

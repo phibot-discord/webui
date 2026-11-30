@@ -40,7 +40,7 @@ test("formatDuration stays compact", () => {
 	assert.equal(formatDuration(21450), "21.5s");
 });
 
-test("cardSource splits R2, KV, and rendering", () => {
+test("cardSource splits cached copies from rendering", () => {
 	assert.equal(
 		cardSource({ cache: "miss", cacheMs: 10, totalMs: 20 }),
 		"render",
@@ -48,10 +48,6 @@ test("cardSource splits R2, KV, and rendering", () => {
 	assert.equal(
 		cardSource({ cache: "hit", store: "r2", cacheMs: 10, totalMs: 20 }),
 		"r2",
-	);
-	assert.equal(
-		cardSource({ cache: "hit", store: "kv", cacheMs: 10, totalMs: 20 }),
-		"kv",
 	);
 	assert.equal(
 		cardSource({ cache: "hit", store: "mem", cacheMs: 10, totalMs: 20 }),

@@ -1,7 +1,7 @@
 import type { CardMissing } from "@/phi/lib/external";
 
-type CardCacheStore = "mem" | "r2" | "kv";
-type CardSource = "r2" | "kv" | "render" | "browser";
+type CardCacheStore = "mem" | "r2";
+type CardSource = "r2" | "render" | "browser";
 
 export type CardStats = {
 	cache: "hit" | "miss";
@@ -48,7 +48,6 @@ export function encodeCardStats(stats: CardStats): string {
 export function cardSource(stats: CardStats): CardSource {
 	if (stats.revalidated) return "browser";
 	if (stats.cache === "miss") return "render";
-	if (stats.store === "kv") return "kv";
 	return "r2";
 }
 

@@ -24,10 +24,8 @@ export function commitSha(): string {
 
 const phiRenderAssets = [
 	"./phi-assets/html/**/*.{art,css,woff2,ttf,otf,png,jpg,jpeg,webp,svg}",
-	"./phi-assets/info/**/*",
 	"./src/fonts/noto-sans-sc-400.woff2",
 ];
-const phiInfoOnly = ["./phi-assets/info/**/*"];
 
 // Vercel runs linux x64 glibc; Turbopack ignores extglobs, hence the list
 const foreignBinaries = [
@@ -53,8 +51,7 @@ const foreignBinaries = [
 ];
 
 export const nonCardRoutes = [
-	"/account",
-	"/account/**",
+	"/\\[locale\\]",
 	"/api/assets",
 	"/api/auth/**",
 	"/api/badge/**",
@@ -64,13 +61,8 @@ export const nonCardRoutes = [
 	"/api/chart-board",
 	"/api/chart-stats",
 	"/api/dare",
-	"/charts",
 	"/api/guess/**",
 	"/api/guess",
-	"/compare",
-	"/guess",
-	"/timing",
-	"/tiers",
 	"/api/leaderboard",
 	"/api/locale",
 	"/api/login/**",
@@ -89,30 +81,10 @@ export const nonCardRoutes = [
 	"/api/session",
 	"/api/sim",
 	"/api/unbind",
-	"/files",
-	"/home",
-	"/login/**",
-	"/me",
-	"/me/**",
-	"/p/**",
-	"/phira",
-	"/privacy",
 	"/render/**",
-	"/score",
-	"/simulate",
 	"/sitemap.xml",
-	"/songs",
-	"/status",
-	"/tags",
-	"/targets",
-	"/profile",
-	"/progress",
-	"/trend",
-	"/\\[recap\\]",
-	"/tos",
-	"/versions",
 ];
-export const renderFonts = ["phi-assets/html/common/font/**", "src/fonts/**"];
+export const renderOnly = ["phi-assets/html/**", "src/fonts/**"];
 // next/font copies these into the static build; no function reads them
 const webFonts = ["src/fonts/outfit-*", "src/fonts/OFL-*"];
 
@@ -150,14 +122,6 @@ const nextConfig: NextConfig = {
 		"/api/public/*/card/*": phiRenderAssets,
 		"/api/og/*": phiRenderAssets,
 		"/api/snapshot": phiRenderAssets,
-		"/api/refresh": phiInfoOnly,
-		"/api/bind/poll": phiInfoOnly,
-		"/api/bind/token": phiInfoOnly,
-		"/api/login/taptap/poll": phiInfoOnly,
-		"/api/charts": phiInfoOnly,
-		"/api/manual": phiInfoOnly,
-		"/api/sim": phiInfoOnly,
-		"/api/me/export": phiInfoOnly,
 	},
 	outputFileTracingExcludes: {
 		"/**": [
@@ -168,7 +132,7 @@ const nextConfig: NextConfig = {
 			...foreignBinaries,
 			...webFonts,
 		],
-		...Object.fromEntries(nonCardRoutes.map((route) => [route, renderFonts])),
+		...Object.fromEntries(nonCardRoutes.map((route) => [route, renderOnly])),
 	},
 	serverExternalPackages: [
 		"undici",

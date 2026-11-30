@@ -5,7 +5,7 @@ import type { Save } from "@/phi/lib/save";
 import type { SaveHistory } from "@/phi/lib/save-history";
 import { type ChartSummary, chartCell } from "./charts";
 
-export function catalogConstants(list: readonly ChartSummary[]): number[] {
+function catalogConstants(list: readonly ChartSummary[]): number[] {
 	const constants: number[] = [];
 	for (const song of list) {
 		for (const [rank, cell] of Object.entries(song.charts))

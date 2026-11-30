@@ -1,15 +1,10 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-	ChartSearch,
-	type ChartSearchText,
-	useChartCatalog,
-} from "@/components/ChartSearch";
+import { ChartSearch, useChartCatalog } from "@/components/ChartSearch";
 import { X } from "@/components/icons";
 import { Announce, useSettled } from "@/components/Tool";
 import { localeTag } from "@/i18n/config";
-import type { ClientMessages } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
 import {
 	type ChartLevel,
@@ -53,17 +48,6 @@ function isNonEmpty<T>(list: T[]): list is [T, ...T[]] {
 
 function asMode(raw: string | undefined): ScoreMode {
 	return raw === "challenge" ? "challenge" : "normal";
-}
-
-export function chartSearchText(m: ClientMessages): ChartSearchText {
-	const t = m.chartSearch;
-	return {
-		label: t.label,
-		viaAlias: t.viaAlias,
-		noResults: t.noResults,
-		results: (n) =>
-			n === 1 ? t.resultsOne : t.results.replaceAll("{n}", String(n)),
-	};
 }
 
 type RankState =
@@ -208,7 +192,6 @@ export function ScoreControl({ initial }: { initial: ScoreControlInitial }) {
 						placeholder={t.searchPlaceholder}
 						onPick={pick}
 						labelledBy={chartLabelId}
-						text={chartSearchText(m)}
 					/>
 					{catalog.status === "failed" ? (
 						<p className="field-hint score-warn">{t.chartsFailedHint}</p>

@@ -65,7 +65,6 @@ const kvFake = {
 		}
 		return keys.length;
 	},
-	keys: async () => [...kv.keys()],
 	ttlMs: async () => -1,
 	list: async () => [],
 };

@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { CardNav } from "@/components/CardNav";
 import { CardStage } from "@/components/CardStage";
 import { Desk } from "@/components/Desk";
-import { getMessages, localeHref } from "@/i18n/server";
+import { getMessages, signInHref } from "@/i18n/server";
 import {
 	cardStyles,
 	isStyledKind,
@@ -12,10 +12,10 @@ import {
 } from "@/phi/lib/card-styles";
 import { backgroundOptions, knownBackground } from "@/phi/lib/catalog";
 import {
-	b30AvgKindOf,
 	getNotes,
 	rankBandShowOf,
 	rankScopeOf,
+	shownB30AvgKind,
 } from "@/phi/lib/notes";
 import { loadCardDesk } from "@/server/card-desk";
 import { clampCount, isCardKind, parseSongLevel } from "@/server/card-kinds";
@@ -54,11 +54,10 @@ export default async function KindPage({
 		level?: string;
 	}>;
 }) {
-	const session = await auth();
-	if (!session?.user?.id) redirect(await localeHref("/"));
+	const [session, { kind }] = await Promise.all([auth(), params]);
+	if (!session?.user?.id) redirect(await signInHref(`/me/${kind}`));
 	const userId = session.user.id;
 	return withDiscordUid(userId, async () => {
-		const { kind } = await params;
 		if (!isCardKind(kind)) notFound();
 		const host = await getDataHost();
 		const [loaded, notes] = await Promise.all([
@@ -103,7 +102,7 @@ export default async function KindPage({
 						q.style ??
 							(isStyledKind(kind) ? notes.cardStyle?.[kind] : undefined),
 					)}
-					initialPeer={tagged ? b30AvgKindOf(notes) : undefined}
+					initialPeer={kind === "b30" ? shownB30AvgKind(notes) : undefined}
 					initialRankScope={rankScopeOf(notes)}
 					initialRankBandShow={rankBandShowOf(notes)}
 					initialPeerWait={notes.peerWait === true}

@@ -122,7 +122,7 @@ export function parseRecordsFile(text: string): ParseResult {
 		: parseRecordsCsv(body);
 }
 
-export function parseRecordsJson(text: string): ParseResult {
+function parseRecordsJson(text: string): ParseResult {
 	let doc: unknown;
 	try {
 		doc = JSON.parse(dropBom(text));
@@ -226,7 +226,7 @@ export function unescapeCell(cell: string): string {
 		: cell;
 }
 
-export function parseRecordsCsv(text: string): ParseResult {
+function parseRecordsCsv(text: string): ParseResult {
 	const split = splitCsv(text);
 	if (!split) return fail("bad_csv");
 	const rows = split.filter((row) => !(row.length === 1 && row[0] === ""));

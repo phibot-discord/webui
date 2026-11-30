@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import test from "node:test";
 import nextConfig, { commitSha } from "../../next.config";
 
@@ -9,29 +11,18 @@ const picomatch = require("next/dist/compiled/picomatch") as (
 	opts: { dot: boolean; contains: boolean },
 ) => (route: string) => boolean;
 
-/** Matched the way Next's tracer does */
-function includesFor(name: string): string[] {
-	const includes = nextConfig.outputFileTracingIncludes ?? {};
-	return Object.keys(includes)
-		.filter((key) => picomatch(key, { dot: true, contains: true })(name))
-		.flatMap((key) => includes[key] ?? []);
-}
-
-test("routes that load the song catalog ship phi-assets/info", () => {
-	for (const route of [
-		"/api/charts",
-		"/api/manual",
-		"/api/sim",
-		"/api/refresh",
-		"/api/login/taptap/poll",
-	]) {
-		// webpack names the route, Turbopack the route file
-		for (const name of [route, `${route}/route`]) {
-			assert.ok(
-				includesFor(name).includes("./phi-assets/info/**/*"),
-				`${name} has no phi-assets/info include`,
+test("no trace exclude drops the song catalog the tracer bundles", () => {
+	const patterns = Object.values(
+		nextConfig.outputFileTracingExcludes ?? {},
+	).flatMap((list) => list ?? []);
+	for (const name of readdirSync(join(process.cwd(), "phi-assets/info"))) {
+		const file = `phi-assets/info/${name}`;
+		for (const p of patterns)
+			assert.equal(
+				picomatch(p, { dot: true, contains: true })(file),
+				false,
+				`${p} drops ${file}`,
 			);
-		}
 	}
 });
 

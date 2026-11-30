@@ -114,7 +114,7 @@ function cardFromBlob(
 	const stats = parsed
 		? { ...parsed, waitMs }
 		: { cache: "miss" as const, cacheMs: 0, totalMs: waitMs, waitMs };
-	return { url: objectUrl(blob), stats };
+	return { url: URL.createObjectURL(blob), stats };
 }
 
 function httpError(data: { error?: string; code?: string }, fallback: string) {
@@ -133,43 +133,31 @@ async function fetchCard(
 	const t0 = performance.now();
 	try {
 		const privateCard = src.startsWith("/api/card/");
-		const maxAttempts = privateCard ? 3 : 1;
-		let last: { error?: string; code?: string; fallback: string } | undefined;
-		for (let attempt = 0; attempt < maxAttempts; attempt++) {
-			if (attempt > 0) {
-				await new Promise((r) => setTimeout(r, attempt === 1 ? 400 : 1000));
+		// A revisit is a 304 answered from the browser's copy; right after a save change, "reload" skips it
+		const res = await fetch(src, {
+			cache: Date.now() < freshUntil ? "reload" : "no-cache",
+			signal: ctrl.signal,
+			headers: privateCard ? { [CARD_PROGRESS_HEADER]: "1" } : undefined,
+		});
+		if (
+			res.ok &&
+			res.body &&
+			res.headers.get("content-type")?.startsWith(CARD_PROGRESS_TYPE)
+		) {
+			const out = await readCardProgress(res.body, onPhase);
+			if ("done" in out) {
+				const blob = new Blob(out.image as BlobPart[], {
+					type: out.done.mime,
+				});
+				return cardFromBlob(blob, out.done.stats, t0);
 			}
-			// A revisit is a 304 answered from the browser's copy; right after a save change, "reload" skips it
-			const res = await fetch(src, {
-				cache: Date.now() < freshUntil ? "reload" : "no-cache",
-				signal: ctrl.signal,
-				headers: privateCard ? { [CARD_PROGRESS_HEADER]: "1" } : undefined,
-			});
-			if (
-				res.ok &&
-				res.body &&
-				res.headers.get("content-type")?.startsWith(CARD_PROGRESS_TYPE)
-			) {
-				const out = await readCardProgress(res.body, onPhase);
-				if ("done" in out) {
-					const blob = new Blob(out.image as BlobPart[], {
-						type: out.done.mime,
-					});
-					return cardFromBlob(blob, out.done.stats, t0);
-				}
-				last = { ...out.error, fallback: out.error.error || "error" };
-				if (out.error.code !== "not_bound" && out.error.code !== "no_save")
-					break;
-				continue;
-			}
-			if (res.ok) return cardFromResponse(res, t0);
-			const data = (await res.json().catch(() => ({
-				error: res.statusText,
-			}))) as { error?: string; code?: string };
-			last = { ...data, fallback: res.statusText };
-			if (data.code !== "not_bound" && data.code !== "no_save") break;
+			throw httpError(out.error, out.error.error || "error");
 		}
-		throw httpError(last || {}, last?.fallback || "error");
+		if (res.ok) return cardFromResponse(res, t0);
+		const data = (await res.json().catch(() => ({
+			error: res.statusText,
+		}))) as { error?: string; code?: string };
+		throw httpError(data, res.statusText || "error");
 	} catch (err) {
 		if (err instanceof Error && err.name === "http") throw err;
 		const abort =
@@ -184,21 +172,8 @@ async function fetchCard(
 	}
 }
 
-function objectUrl(blob: Blob) {
-	if (typeof URL.createObjectURL === "function") {
-		return URL.createObjectURL(blob);
-	}
-	return `blob:card:${Math.random().toString(36).slice(2)}`;
-}
-
 function forgetUrl(url: string) {
-	if (!url.startsWith("blob:")) return;
-	if (typeof URL.revokeObjectURL !== "function") return;
-	try {
-		URL.revokeObjectURL(url);
-	} catch {
-		/* node / fake blob urls */
-	}
+	URL.revokeObjectURL(url);
 }
 
 function trimSlots() {

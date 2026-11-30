@@ -7,9 +7,6 @@ import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { withDiscordUid } from "@/server/logger";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function POST(request: Request) {
 	const limited = rateLimitBy(`locale:${clientIp(request.headers)}`, 30);
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");

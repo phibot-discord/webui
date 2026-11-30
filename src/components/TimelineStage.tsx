@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { readLocal, writeLocal } from "@/lib/local-store";
 
 type Sources = Record<"game" | "official" | "community", string>;
 
@@ -348,11 +349,7 @@ export function TimelineStage({
 			measure();
 			if (keep) track.scrollLeft = (lefts[at] ?? 0) - offset;
 			sync();
-			if (keep) {
-				try {
-					localStorage.setItem(ZOOM_KEY, String(level));
-				} catch {}
-			}
+			if (keep) writeLocal(ZOOM_KEY, String(level));
 		};
 		const onZoom = (ev: MouseEvent) => {
 			const button =
@@ -384,11 +381,7 @@ export function TimelineStage({
 			if (mapScroll) mapScroll.scrollLeft = 0;
 			measure();
 			sync();
-			if (keep) {
-				try {
-					localStorage.setItem(MAP_ZOOM_KEY, String(mapZoom));
-				} catch {}
-			}
+			if (keep) writeLocal(MAP_ZOOM_KEY, String(mapZoom));
 		};
 		const onMapZoom = (ev: MouseEvent) => {
 			const button =
@@ -417,14 +410,10 @@ export function TimelineStage({
 			}
 		};
 
-		let stored: number | undefined;
-		let storedMap: number | undefined;
-		try {
-			const raw = localStorage.getItem(ZOOM_KEY);
-			stored = raw === null ? undefined : Number(raw);
-			const rawMap = localStorage.getItem(MAP_ZOOM_KEY);
-			storedMap = rawMap === null ? undefined : Number(rawMap);
-		} catch {}
+		const raw = readLocal(ZOOM_KEY);
+		const stored = raw == null ? undefined : Number(raw);
+		const rawMap = readLocal(MAP_ZOOM_KEY);
+		const storedMap = rawMap == null ? undefined : Number(rawMap);
 		measure();
 		setZoom(
 			stored !== undefined && Number.isInteger(stored) ? stored : zoom,

@@ -32,7 +32,6 @@ export async function uploadTree(
 		const key = `${prefix}/${name}`;
 		// 15 min, not cfFetch's 12 s: a pack on a slow uplink takes longer
 		await putR2Object(key, Buffer.from(file.body), file.type, {
-			cache: "no-store",
 			timeoutMs: 15 * 60 * 1000,
 		});
 		console.log(`uploaded ${key}`);

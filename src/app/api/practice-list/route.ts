@@ -7,9 +7,6 @@ import { dropPracticeItem, keepPracticeItem } from "@/server/practice-list";
 import { rateLimitBy } from "@/server/rate-limit";
 import { ensureSongInfo } from "@/server/song-info";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function POST(request: Request) {
 	return authed(async (userId) => {
 		const limited = rateLimitBy(`practice-list:${userId}`, 30);

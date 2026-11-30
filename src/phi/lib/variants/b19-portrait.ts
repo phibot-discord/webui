@@ -956,28 +956,6 @@ export function buildChips(raw: unknown, title: string): Chip[] {
 		});
 }
 
-const LEGACY_MODE_LABELS = [
-	"1 Good Mode",
-	"1 Good 模式",
-	"Full Combo Mode",
-	"Full Combo 模式",
-];
-
-// Drops the x30 / fc30 mode labels (the title names the mode) and the rank legend (a footnote under the list)
-export function modeChips(raw: unknown): string[] {
-	if (!Array.isArray(raw)) return [];
-	// The older long labels too ("1 Good Mode", "Full Combo 模式")
-	const modes = new Set<string>(LEGACY_MODE_LABELS);
-	for (const copy of [cardCopy("en"), cardCopy("zh"), cardCopy("ja")]) {
-		modes.add(copy.fcMode);
-		modes.add(copy.x30Mode);
-		modes.add(copy.ctMode);
-	}
-	return raw
-		.map((s) => String(s ?? "").trim())
-		.filter((text) => text && !modes.has(text));
-}
-
 type ViewParts = {
 	title: string;
 	chips: Chip[];
@@ -1082,10 +1060,10 @@ export function buildView(data: CardData, ctx: VariantContext) {
 		data?: unknown;
 		PlayerId?: unknown;
 	};
-	const nameHtml = String(user.PlayerId ?? data.PlayerId ?? "");
+	const nameHtml = String(user.PlayerId ?? "");
 	const name = fitPlayerName(nameHtml);
-	const mode = num(user.ChallengeMode ?? data.ChallengeMode);
-	const level = num(user.ChallengeModeRank ?? data.ChallengeModeRank);
+	const mode = num(user.ChallengeMode);
+	const level = num(user.ChallengeModeRank);
 	const sd = num(data.rksStddev);
 	const titles = vt.kindTitle as Record<string, string>;
 	const title = titles[kind] ?? vt.kindTitle.b30;
@@ -1095,7 +1073,7 @@ export function buildView(data: CardData, ctx: VariantContext) {
 	const dataSize = str(user.data);
 	const parts: ViewParts = {
 		title,
-		chips: buildChips(modeChips(data.spInfo), title),
+		chips: buildChips(data.chips, title),
 		namePx: name.px,
 		nameHtml: name.html,
 		date: str(data.Date),
@@ -1117,7 +1095,7 @@ export function buildView(data: CardData, ctx: VariantContext) {
 			compact: wantsCompact(parts),
 			avatar: str(user.avatar),
 			nameMulti: name.multi,
-			rks: fixed(user.rks ?? data.Rks, 4),
+			rks: fixed(user.rks, 4),
 			sd: kind === "b30" && sd != null && sd > 0 ? `±${sd.toFixed(2)}` : "",
 			challenge:
 				level != null && level > 0 && mode != null && mode >= 0 && mode <= 5

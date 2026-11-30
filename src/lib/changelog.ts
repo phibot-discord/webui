@@ -7,8 +7,8 @@ export type ChangeRelease = { date: string; sections: ChangeSection[] };
 export type Changelog = { version: string; date: string };
 
 export const CHANGELOG: Changelog = {
-	version: "2026-11-26.3",
-	date: "2026-11-26",
+	version: "2026-11-30.1",
+	date: "2026-11-30",
 };
 
 const STORAGE_KEY = "phi-notice:whats-new";

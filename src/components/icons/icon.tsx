@@ -8,7 +8,7 @@ export type IconWeight =
 	| "fill"
 	| "duotone";
 
-export type IconProps = ComponentPropsWithRef<"svg"> & {
+type IconProps = ComponentPropsWithRef<"svg"> & {
 	size?: number | string;
 	weight?: IconWeight;
 };

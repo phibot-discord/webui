@@ -12,7 +12,6 @@ import { getDataHost } from "@/server/data-host";
 import { localizedError, localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {

@@ -5,7 +5,6 @@ import { logger } from "@/server/logger";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 import { searchTexts } from "@/server/text-search";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";

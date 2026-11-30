@@ -7,7 +7,6 @@ import { answerOf, clueOf } from "@/server/guess-game";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit, rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function dailyUser(p: string) {

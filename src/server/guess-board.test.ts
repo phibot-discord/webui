@@ -33,8 +33,6 @@ const db = {
 		kv.delete(key);
 		meta.delete(key);
 	},
-	keys: async (prefix = "") =>
-		[...kv.keys()].filter((k) => k.startsWith(prefix)),
 	list: async (prefix: string) => {
 		lists += 1;
 		return [...kv.keys()]

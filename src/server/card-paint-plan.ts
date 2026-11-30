@@ -1,4 +1,4 @@
-export const CARD_REQUEST_MS = 85_000;
+const CARD_REQUEST_MS = 85_000;
 export const DATA_TIMEOUT_MS = 75_000;
 export const RENDER_TIMEOUT_MS = 45_000;
 const PAINT_RESERVE_MS = 20_000;

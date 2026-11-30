@@ -128,7 +128,6 @@ function mockDb(opts: { log: string[]; save?: string }) {
 			opts.log.push(`set:${key}`);
 		},
 		del: async () => undefined,
-		keys: async () => [],
 		list: async () => [],
 	} satisfies Kv;
 }
@@ -689,7 +688,7 @@ test("unbind deletes the save blob in the background, without listing users or t
 	const log: string[] = [];
 	const rt = mockRt({ log, getSaveInfo: async () => undefined });
 	const db: Kv = mockDb({ log, save: cachedSave() });
-	db.keys = async () => {
+	db.list = async () => {
 		log.push("list");
 		return [];
 	};

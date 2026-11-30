@@ -6,7 +6,6 @@ import { withDiscordUid } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { userIdForSlug } from "@/server/share";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CACHE =

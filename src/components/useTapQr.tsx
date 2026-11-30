@@ -191,7 +191,7 @@ export function useTapQr<X extends string>({
 			intervalMs.current = Number(data.intervalMs) || 2500;
 			setRemain(Number(data.expiresIn) || 300);
 			setOpenUrl(typeof data.openUrl === "string" ? data.openUrl : undefined);
-			setQrSrc(`${base}/qr/image?t=${Date.now()}`);
+			setQrSrc(typeof data.qr === "string" ? data.qr : undefined);
 			setWaitingTap(false);
 			setPhase("qr");
 		} catch {

@@ -1,4 +1,6 @@
 export const TAP_WAIT_PHASE = "taptap";
+export const FRESH_SCRIPT_COOKIE = "phi-fresh-s";
+const FRESH_SCRIPT_MAX_AGE_S = 70;
 
 type TapWaitPayload = {
 	error?: string;
@@ -25,6 +27,13 @@ export function tapWaitHttpStatus(
 	data: TapWaitPayload,
 ): number {
 	return typeof data.status === "number" ? data.status : res.status;
+}
+
+function keepFreshPointers(value: string) {
+	if (typeof document === "undefined" || !/^[\w.~!-]+$/.test(value)) return;
+	const secure = location.protocol === "https:" ? "; Secure" : "";
+	// biome-ignore lint/suspicious/noDocumentCookie: not httpOnly; Cookie Store is not universal
+	document.cookie = `${FRESH_SCRIPT_COOKIE}=${value}; Path=/; Max-Age=${FRESH_SCRIPT_MAX_AGE_S}; SameSite=Lax${secure}`;
 }
 
 export async function readJsonWithTapWait(
@@ -58,6 +67,7 @@ export async function readJsonWithTapWait(
 				continue;
 			}
 			if (obj.phase === TAP_WAIT_PHASE) onTapWait();
+			else if (typeof obj.fresh === "string") keepFreshPointers(obj.fresh);
 			else {
 				data = obj;
 				result = true;

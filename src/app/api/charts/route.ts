@@ -7,7 +7,6 @@ import { jsonEtagResponse } from "@/server/http";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=86400";

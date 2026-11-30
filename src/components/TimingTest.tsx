@@ -36,11 +36,7 @@ function isBpm(v: number): v is Bpm {
 
 function audioConstructor(): typeof AudioContext | undefined {
 	if (typeof window === "undefined") return undefined;
-	return (
-		window.AudioContext ??
-		(window as unknown as { webkitAudioContext?: typeof AudioContext })
-			.webkitAudioContext
-	);
+	return window.AudioContext;
 }
 
 function outputDelay(audio: AudioContext): number {

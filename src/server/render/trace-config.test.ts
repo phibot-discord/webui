@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import test from "node:test";
-import nextConfig, { nonCardRoutes, renderFonts } from "../../../next.config";
+import nextConfig, { nonCardRoutes, renderOnly } from "../../../next.config";
 
 const require = createRequire(import.meta.url);
 const picomatch = require("next/dist/compiled/picomatch") as (
@@ -52,10 +52,11 @@ function keysMatching(keys: string[], name: string) {
 
 const excludes = nextConfig.outputFileTracingExcludes ?? {};
 const includes = nextConfig.outputFileTracingIncludes ?? {};
-const fontExcludeKeys = Object.keys(excludes).filter((key) =>
+const renderExcludeKeys = Object.keys(excludes).filter((key) =>
 	excludes[key]?.some(
 		(p) =>
-			/common\/font/.test(p) || /src\/fonts\/(\*|noto-sans-sc-400)/.test(p),
+			/phi-assets\/html\//.test(p) ||
+			/src\/fonts\/(\*|noto-sans-sc-400)/.test(p),
 	),
 );
 
@@ -65,7 +66,7 @@ test("the card routes are found and keep their fonts", () => {
 		const found = routes.find((r) => r.route === card);
 		assert.ok(found, `${card} missing under src/app`);
 		for (const name of [found.route, found.turbopack]) {
-			assert.deepEqual(keysMatching(fontExcludeKeys, name), [], name);
+			assert.deepEqual(keysMatching(renderExcludeKeys, name), [], name);
 			const included = keysMatching(Object.keys(includes), name).flatMap(
 				(key) => includes[key] ?? [],
 			);
@@ -77,15 +78,10 @@ test("the card routes are found and keep their fonts", () => {
 	}
 });
 
-test("every other route drops the render fonts", () => {
-	assert.deepEqual(new Set(fontExcludeKeys), new Set(nonCardRoutes));
-	// "/" is skipped: the landing page gets no fonts anyway, and a "/" key would match every route
+test("every other route drops the render fonts and templates", () => {
+	assert.deepEqual(new Set(renderExcludeKeys), new Set(nonCardRoutes));
 	const missing = appRoutes()
-		.filter(
-			(r) =>
-				!CARD_ROUTES.includes(r.route) &&
-				!["/[locale]", "/[locale]/[...missing]"].includes(r.route),
-		)
+		.filter((r) => !CARD_ROUTES.includes(r.route))
 		.filter((r) => !keysMatching(nonCardRoutes, r.turbopack).length)
 		.map((r) => r.route);
 	assert.deepEqual(
@@ -93,10 +89,7 @@ test("every other route drops the render fonts", () => {
 		[],
 		"add these routes to nonCardRoutes in next.config.ts",
 	);
-	assert.deepEqual(renderFonts, [
-		"phi-assets/html/common/font/**",
-		"src/fonts/**",
-	]);
+	assert.deepEqual(renderOnly, ["phi-assets/html/**", "src/fonts/**"]);
 });
 
 test("every trace pattern names a path, not a bare file name", () => {

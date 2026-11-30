@@ -37,7 +37,7 @@ const page = (id: NavItemId, href: string, match = [href]): NavItem => ({
 	match,
 });
 
-export const NAV_GROUPS: NavGroup[] = [
+const NAV_GROUPS: NavGroup[] = [
 	{
 		id: "tools",
 		items: [

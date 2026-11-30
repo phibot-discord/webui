@@ -5,7 +5,6 @@ import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { ensureSongInfo } from "@/server/song-info";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /** A late lookup keeps running after the 503 (after()): one phib19 attempt is ≤ 25 s */
 export const maxDuration = 60;

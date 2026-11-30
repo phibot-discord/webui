@@ -47,9 +47,9 @@ export type Kv = {
 		meta?: KvMeta,
 	) => Promise<void>;
 	del: (key: string) => Promise<void>;
-	keys: (prefix?: string) => Promise<string[]>;
 	/** One LIST call per 1,000 keys; meta is what `set` stored, up to 60 s stale */
 	list: (prefix: string) => Promise<{ key: string; meta: unknown }[]>;
+	pointed?: (key: string) => Promise<boolean>;
 };
 
 export type FontEntry = {

@@ -8,8 +8,6 @@ import {
 import { rateLimitBy } from "@/server/rate-limit";
 import { tapWaitNdjson } from "@/server/tap-stream";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 export async function POST() {

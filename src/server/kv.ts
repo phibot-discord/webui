@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { evictOldest } from "@/phi/lib/lru";
 import { cfFail, cfFetch } from "./cf-fetch";
@@ -26,8 +27,8 @@ export type KvStore = {
 		options?: KvSetOptions,
 	) => Promise<string | null>;
 	del: (...keys: Array<string | string[]>) => Promise<number>;
-	keys: (pattern?: string) => Promise<string[]>;
 	ttlMs: (key: string) => Promise<number>;
+	pointed: (key: string) => Promise<boolean>;
 };
 
 export type KvBundle = {
@@ -72,18 +73,6 @@ function remainingMs(env: Envelope | undefined, now = Date.now()): number {
 	if (env.e == null) return -1;
 	const n = env.e - now;
 	return n > 0 ? n : -2;
-}
-
-function globToPrefix(pattern: string): string {
-	const star = pattern.indexOf("*");
-	return star === -1 ? pattern : pattern.slice(0, star);
-}
-
-function globToRegExp(pattern: string): RegExp {
-	const escaped = pattern
-		.replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-		.replace(/\*/g, ".*");
-	return new RegExp(`^${escaped}$`);
 }
 
 type KvListItem = { name: string; metadata?: unknown };
@@ -219,6 +208,73 @@ const MISS_MAX = 2_000;
 const BIND_KEY =
 	/:userToken:|:save:|:notes:|:hisb30:|:history:|:manualSave:|:webShare|:guessRun:/;
 
+export type FreshPointer = { nonce: string; at: number };
+
+export type FreshHooks = {
+	lookup: (digest: string) => Promise<FreshPointer[]>;
+	nonce: () => Promise<string | undefined>;
+	record: (digest: string, nonce: string, at: number) => Promise<void>;
+};
+
+export const FRESH_KINDS: ReadonlySet<string> = new Set([
+	"userToken",
+	"save",
+	"notes",
+	"hisb30",
+	"history",
+	"manualSave",
+	"webShare",
+	"webShareUser",
+	"guessRun",
+	"tokenUser",
+	"webCompare",
+	"webPracticeList",
+	"webTapLink",
+	"webDiscordTap",
+	"webMigrate",
+	"webMigrateDone",
+	"webMigrateUndo",
+	"webMigrateQr",
+	"webMigrateLock",
+	"webMigrateQrLock",
+	"webQr",
+	"qrbind",
+	"webQrLock",
+	"webTapLogin",
+	"webTapLoginLock",
+	"webRefresh",
+	"webCardBust",
+	"webCardEpoch",
+]);
+export const LAGGING_KINDS: ReadonlySet<string> = new Set([
+	"cardHeight",
+	"webCard",
+	"infoFile",
+	"webDiscordAvatar",
+	"webAvatarImage",
+	"lb",
+	"guessEntry",
+	"banSessionToken",
+	"userApiId",
+	"fresh",
+]);
+const FRESH_COPY_TTL_SEC = 120;
+const FRESH_CHANGES_MAX = 2_000;
+
+type FreshCopy = { k: string; w: number; d?: string; e?: number; x?: 1 };
+
+export function isFreshKey(key: string): boolean {
+	return FRESH_KINDS.has(key.split(":", 2)[1] ?? "");
+}
+
+export function freshDigest(key: string): string {
+	return createHash("sha256").update(key).digest("base64url").slice(0, 22);
+}
+
+export function freshCopyKey(key: string, nonce: string): string {
+	return `${key.split(":", 1)[0]}:fresh:${nonce}:${freshDigest(key)}`;
+}
+
 /** Dev only: swaps Cloudflare KV for an in-memory store */
 function localDataMode(): boolean {
 	return (
@@ -279,21 +335,26 @@ function localRemote(): RemoteKv {
 export async function connectKv(
 	cfg: KvConfig,
 	remote: (cfg: KvConfig) => RemoteKv = restRemote,
+	fresh?: FreshHooks,
 ): Promise<KvBundle> {
 	if (localDataMode()) {
 		logger.warn("kv: PHI_LOCAL_DATA=1, using the in-memory dev store");
-		return createKv(localRemote());
+		return createKv(localRemote(), fresh);
 	}
-	return createKv(remote(cfg));
+	return createKv(remote(cfg), fresh);
 }
 
-export function createKv(remote: RemoteKv): KvBundle & { label: string } {
+export function createKv(
+	remote: RemoteKv,
+	fresh?: FreshHooks,
+): KvBundle & { label: string } {
 	const overlay = new Map<string, OverlayEntry>();
 	const knownMissing = new Map<string, number>();
 	const writeTail = new Map<string, Promise<unknown>>();
 	const readInflight = new Map<string, Promise<Envelope | undefined>>();
 	/** Keys deleted while a remote read of them was in flight; cleared when that read ends */
 	const deletedMidRead = new Set<string>();
+	const changedAt = new Map<string, number>();
 
 	const missFresh = (key: string) => {
 		const until = knownMissing.get(key);
@@ -331,6 +392,100 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 		const age = now - entry.at;
 		if (entry.write && age < OVERLAY_WRITE_MS) return true;
 		return !BIND_KEY.test(key) && age < OVERLAY_MAX_AGE_MS;
+	};
+
+	const freshOn = (key: string) => fresh != null && isFreshKey(key);
+	const noteChange = (key: string): number | undefined => {
+		const prior = changedAt.get(key);
+		changedAt.delete(key);
+		changedAt.set(key, Date.now());
+		evictOldest(changedAt, FRESH_CHANGES_MAX);
+		return prior;
+	};
+	const undoChange = (key: string, prior: number | undefined) => {
+		if (prior == null) changedAt.delete(key);
+		else changedAt.set(key, prior);
+	};
+	const freshNonce = async (key: string): Promise<string | undefined> => {
+		if (!fresh || !isFreshKey(key)) return undefined;
+		try {
+			return await fresh.nonce();
+		} catch {
+			return undefined;
+		}
+	};
+	const putCopy = async (
+		key: string,
+		nonce: string,
+		copy: FreshCopy,
+		background?: boolean,
+	): Promise<boolean> => {
+		try {
+			await remote.putRaw(
+				freshCopyKey(key, nonce),
+				JSON.stringify(copy),
+				FRESH_COPY_TTL_SEC,
+				{ background },
+			);
+			return true;
+		} catch (err) {
+			logger.warn(
+				`kv fresh copy of ${kvKeyLabel(key)} not written: ${err instanceof Error ? err.message : err}`,
+			);
+			return false;
+		}
+	};
+	const recordCopy = async (
+		key: string,
+		nonce: string,
+		copy: Promise<boolean> | undefined,
+	) => {
+		if (!fresh || !copy || !(await copy)) return;
+		try {
+			await fresh.record(freshDigest(key), nonce, Date.now());
+		} catch {
+			return;
+		}
+	};
+	const readCopy = async (
+		key: string,
+		nonce: string,
+	): Promise<{ env?: Envelope; w: number } | undefined> => {
+		let raw: string | undefined;
+		try {
+			raw = await remote.getRaw(freshCopyKey(key, nonce));
+		} catch (err) {
+			logger.warn(
+				`kv fresh copy of ${kvKeyLabel(key)} not read: ${err instanceof Error ? err.message : err}`,
+			);
+			return undefined;
+		}
+		if (!raw) return undefined;
+		let copy: FreshCopy;
+		try {
+			copy = JSON.parse(raw) as FreshCopy;
+		} catch {
+			return undefined;
+		}
+		if (copy?.k !== key || typeof copy.w !== "number") return undefined;
+		if (copy.x === 1) return { w: copy.w };
+		if (typeof copy.d !== "string") return undefined;
+		const envl: Envelope = {
+			d: copy.d,
+			e: typeof copy.e === "number" ? copy.e : undefined,
+		};
+		return alive(envl) ? { env: envl, w: copy.w } : { w: copy.w };
+	};
+	const freshPick = async (key: string): Promise<FreshPointer | undefined> => {
+		if (!fresh || !isFreshKey(key)) return undefined;
+		let found: FreshPointer[];
+		try {
+			found = await fresh.lookup(freshDigest(key));
+		} catch {
+			return undefined;
+		}
+		const own = changedAt.get(key) ?? Number.NEGATIVE_INFINITY;
+		return found.filter((p) => p.at >= own).sort((a, b) => b.at - a.at)[0];
 	};
 
 	const enqueue = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
@@ -393,7 +548,7 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 		return job;
 	};
 
-	const read = async (key: string): Promise<Envelope | undefined> => {
+	const readPlain = async (key: string): Promise<Envelope | undefined> => {
 		if (missFresh(key)) return undefined;
 		const local = overlay.get(key);
 		if (local) {
@@ -403,6 +558,20 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 		const env = await getRemote(key);
 		if (!env) markMiss(key);
 		return env;
+	};
+
+	const readPointed = async (
+		key: string,
+		pick: FreshPointer,
+	): Promise<Envelope | undefined> => {
+		const got = await readCopy(key, pick.nonce);
+		const own = changedAt.get(key) ?? Number.NEGATIVE_INFINITY;
+		return got && got.w >= own ? got.env : readPlain(key);
+	};
+
+	const read = async (key: string): Promise<Envelope | undefined> => {
+		const pick = await freshPick(key);
+		return pick ? readPointed(key, pick) : readPlain(key);
 	};
 
 	const write = async (
@@ -421,6 +590,21 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 				if (existing) return null;
 			}
 			rememberWrite(key, env);
+			const prior = freshOn(key) ? noteChange(key) : undefined;
+			const nonce = await freshNonce(key);
+			const copy = nonce
+				? putCopy(
+						key,
+						nonce,
+						{
+							k: key,
+							w: Date.now(),
+							d: env.d,
+							...(env.e != null ? { e: env.e } : {}),
+						},
+						options?.background,
+					)
+				: undefined;
 			try {
 				await putRemote(key, env, {
 					background: options?.background,
@@ -428,8 +612,11 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 				});
 			} catch (err) {
 				forget(key);
+				if (freshOn(key)) undoChange(key, prior);
+				await copy;
 				throw err;
 			}
+			if (nonce) await recordCopy(key, nonce, copy);
 			return "OK";
 		});
 	};
@@ -444,41 +631,37 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 		let n = 0;
 		for (const key of flat) {
 			// Queued behind earlier writes, so one still pending cannot re-cache the key afterwards
-			await enqueue(key, () => {
+			await enqueue(key, async () => {
 				forget(key);
 				markMiss(key);
 				if (readInflight.has(key)) deletedMidRead.add(key);
-				return remote.delRaw(key);
+				const prior = freshOn(key) ? noteChange(key) : undefined;
+				const nonce = await freshNonce(key);
+				const copy = nonce
+					? putCopy(key, nonce, { k: key, w: Date.now(), x: 1 })
+					: undefined;
+				try {
+					await remote.delRaw(key);
+				} catch (err) {
+					if (freshOn(key)) undoChange(key, prior);
+					await copy;
+					throw err;
+				}
+				if (nonce) await recordCopy(key, nonce, copy);
 			});
 			n += 1;
 		}
 		return n;
 	};
 
-	const keys = async (pattern = "*"): Promise<string[]> => {
-		const re = globToRegExp(pattern);
-		const prefix = globToPrefix(pattern);
-		const listed = await remote.listRaw(prefix === "*" ? "" : prefix);
-		const names = new Set<string>(
-			listed.map((item) => item.name).filter((name) => re.test(name)),
-		);
-		const now = Date.now();
-		for (const [key, entry] of overlay) {
-			if (!alive(entry.env, now)) {
-				forget(key);
-				continue;
-			}
-			if (re.test(key)) names.add(key);
-		}
-		return [...names];
-	};
+	const pointed = async (key: string) => Boolean(await freshPick(key));
 
 	const store: KvStore = {
 		get,
 		set: write,
 		del,
-		keys,
 		ttlMs: async (key) => remainingMs(await read(key)),
+		pointed,
 	};
 
 	const db: Kv = {
@@ -492,12 +675,12 @@ export function createKv(remote: RemoteKv): KvBundle & { label: string } {
 		del: async (key) => {
 			await del(key);
 		},
-		keys: (prefix = "") => keys(prefix ? `${prefix}*` : "*"),
 		list: async (prefix) =>
 			(await remote.listRaw(prefix)).map((item) => ({
 				key: item.name,
 				meta: item.metadata,
 			})),
+		pointed,
 	};
 
 	return { store, db, label: remote.label };

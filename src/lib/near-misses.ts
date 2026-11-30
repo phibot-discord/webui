@@ -11,8 +11,8 @@ import {
 export const AP_GOODS_MAX = 10;
 export const BREAK_GOODS_LIMIT = 20;
 export const NEAR_LIST_MAX = 20;
-export const ACC_FLOOR_SLACK = 0.001;
-export const BREAK_ACC_SLACK = 0.1;
+const ACC_FLOOR_SLACK = 0.001;
+const BREAK_ACC_SLACK = 0.1;
 
 export type NearRecord = {
 	id: string;

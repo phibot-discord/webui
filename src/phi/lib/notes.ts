@@ -47,6 +47,12 @@ export function b30AvgKindOf(notes: Pick<UserNotes, "b30AvgKind">): B30AvgKind {
 	return isB30AvgKind(notes.b30AvgKind) ? notes.b30AvgKind : "all";
 }
 
+export function shownB30AvgKind(
+	notes: Pick<UserNotes, "b30AvgKind" | "allowApiUsage">,
+): B30AvgKind {
+	return notes.allowApiUsage === false ? "none" : b30AvgKindOf(notes);
+}
+
 type TaskObj = {
 	song: string;
 	finished: boolean;

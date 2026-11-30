@@ -10,7 +10,6 @@ import {
 	WarningCircle,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
-import { chartSearchText } from "@/components/ScoreControl";
 import { Announce, SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob, versionSpan } from "@/lib/apk-version";
@@ -328,7 +327,6 @@ export function PhiraPack({ initialId }: { initialId?: string }) {
 						placeholder={t.searchPlaceholder}
 						onPick={pick}
 						labelledBy={labelId}
-						text={chartSearchText(m)}
 					/>
 				</div>
 

@@ -3,6 +3,69 @@ import type { ChangeRelease } from "./changelog";
 /** Every release's items, newest first, loaded only when the dialog opens */
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-11-30",
+		sections: [
+			{
+				heading: { en: "Your scores", zh: "你的成绩", ja: "あなたのスコア" },
+				items: [
+					{
+						en: "Manual scores are now listed by chart constant, highest first, and Order switches it to lowest first.",
+						zh: "「手动录入成绩」现在按谱面定数从高到低排列，也可以在「排序」里改成从低到高。",
+						ja: "「手動スコア」の譜面が、定数の高い順に並ぶようになりました。「並び順」で低い順に切り替えられます。",
+						href: "/me/manual",
+					},
+					{
+						en: "A change in Card options now redraws the card right away, and the choice stays after a reload. Your other devices and the Discord bot can take up to a minute to follow.",
+						zh: "在「成绩图选项」里更改设置后，成绩图会立即按新设置重绘，刷新页面后选择也会保留。你的其他设备和 Discord 机器人最多需要一分钟才会跟上。",
+						ja: "「カードの設定」を変えると、カードがすぐにその設定で描き直され、ページを読み込み直しても選択が残ります。ほかの端末や Discord ボットへの反映には、最大で 1 分ほどかかることがあります。",
+						href: "/me/b30",
+					},
+					{
+						en: "Peer comparison is offered on the B30 card only, the one card that draws those badges. If API lookups were turned off in the Discord bot it shows Off, and picking a comparison turns them back on.",
+						zh: "「与其他玩家对比」只在 B30 成绩图上提供，因为只有这张图会画对比标记。如果你在 Discord 机器人里关闭了 API 功能，这里会显示「关闭」；选择一种对比方式就会重新开启。",
+						ja: "「他プレイヤーとの比較」は B30 カードだけに表示されます。比較バッジを描くのがこのカードだけだからです。Discord ボットで API 照会をオフにしていた場合は「オフ」と表示され、比較を選ぶと再びオンになります。",
+					},
+				],
+			},
+			{
+				heading: { en: "Account", zh: "账号", ja: "アカウント" },
+				items: [
+					{
+						en: "Unbinding now takes effect at once, and the Unbind button stays busy until it has.",
+						zh: "解绑现在会立即生效，生效之前「解绑」按钮会一直显示处理中。",
+						ja: "連携解除がすぐに反映されるようになりました。反映されるまで「連携解除」ボタンは処理中のままです。",
+						href: "/account",
+					},
+					{
+						en: "After you bind, refresh your save or save manual scores, your cards show the result straight away instead of up to a minute later.",
+						zh: "绑定账号、刷新存档或保存手动录入的成绩之后，成绩图会立即显示结果，不必再等上最多一分钟。",
+						ja: "アカウントの連携、セーブデータの更新、手動スコアの保存のあとに、カードへ結果がすぐ反映されるようになりました。以前は最大 1 分ほどかかっていました。",
+					},
+					{
+						en: "A new share link works as soon as you create it.",
+						zh: "新建的分享链接创建后立即可用。",
+						ja: "新しい共有リンクは、作成してすぐに使えるようになりました。",
+					},
+				],
+			},
+			{
+				heading: { en: "Fixes", zh: "修复", ja: "修正" },
+				items: [
+					{
+						en: "In the Classic layout, the target-accuracy capsule has even padding, and the data line under your avatar is centred and leaves out its KiB part when the full text would not fit. The comparison badge above a chart no longer covers the corner of its # label.",
+						zh: "经典版式中，目标准确率胶囊的内边距现在左右均匀；头像下方的数据行改为居中，完整文字放不下时会省略 KiB 部分。谱面上方的对比标记也不再遮住 # 序号标签的一角。",
+						ja: "「クラシック」レイアウトで、目標精度のカプセルの余白が均等になりました。アバターの下のデータ行は中央揃えになり、全文が収まらないときは KiB の部分を省きます。譜面の上にある比較バッジが、# の番号ラベルの角に重ならなくなりました。",
+					},
+					{
+						en: "Your Light or Dark choice no longer resets after a week on iPhone and Safari.",
+						zh: "在 iPhone 和 Safari 上，你选择的浅色或深色不再在一周后被重置。",
+						ja: "iPhone と Safari で、選んだライトまたはダークが 1 週間後にリセットされてしまう問題を修正しました。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-11-26",
 		sections: [
 			{

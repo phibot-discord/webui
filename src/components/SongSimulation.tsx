@@ -17,7 +17,6 @@ import {
 	Trash,
 	X,
 } from "@/components/icons";
-import { chartSearchText } from "@/components/ScoreControl";
 import { Announce } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -554,7 +553,6 @@ export function SongSimulation({
 							placeholder={t.searchPlaceholder}
 							onPick={add}
 							labelledBy={addLabelId}
-							text={chartSearchText(m)}
 							disabled={full}
 						/>
 						{full ? (

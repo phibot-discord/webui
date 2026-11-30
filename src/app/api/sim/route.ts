@@ -4,7 +4,6 @@ import { localizedError, localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { loadSimBase } from "@/server/simulation";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The save the site holds right now, for the simulation's "Sync to latest save" */

@@ -10,21 +10,13 @@ import { fill } from "@/phi/lib/card-i18n";
 import type { ArtFile, SongFile, Tree } from "@/server/song-assets";
 import type { SongFilesData } from "@/server/song-page";
 
-function Save({
-	file,
-	label,
-	className = "btn btn-ghost btn-sm",
-}: {
-	file: SongFile;
-	label: string;
-	className?: string;
-}) {
+function Save({ file, label }: { file: SongFile; label: string }) {
 	const { m } = useI18n();
 	const t = m.songFiles;
 	const [busy, setBusy] = useState(false);
 	return (
 		<a
-			className={className}
+			className="btn btn-ghost btn-sm"
 			href={file.url}
 			download={file.name}
 			aria-label={fill(t.saveLabel, {

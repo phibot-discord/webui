@@ -12,8 +12,8 @@ import {
 	failBind,
 	peekQrAt,
 	type QrResume,
+	type QrShown,
 	type QrWait,
-	qrPngAt,
 	requestQr,
 	switchBind,
 } from "./bind";
@@ -37,9 +37,7 @@ export async function startTapLogin(
 	loginId: string,
 	server: unknown,
 	globalFlag?: unknown,
-): Promise<
-	{ expiresIn: number; intervalMs: number; openUrl: string } | BindErr
-> {
+): Promise<QrShown | BindErr> {
 	const host = await getDataHost();
 	try {
 		const global = asServer(server, globalFlag) === "gb";
@@ -53,10 +51,6 @@ export async function startTapLogin(
 	} catch (err) {
 		return failBind(err);
 	}
-}
-
-export function tapLoginQrPng(loginId: string): Promise<Buffer | BindErr> {
-	return qrPngAt(LOGIN_KEY(loginId));
 }
 
 export function peekTapLogin(

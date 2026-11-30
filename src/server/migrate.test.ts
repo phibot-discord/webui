@@ -59,7 +59,6 @@ const db = {
 		for (const k of keys) kv.delete(k);
 		return keys.length;
 	},
-	keys: async () => [...kv.keys()],
 };
 const store = {
 	...db,

@@ -1,29 +1,10 @@
 import { auth } from "@/auth";
 import { authed } from "@/server/authed";
-import { getDataHost } from "@/server/data-host";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
-import {
-	clearManual,
-	loadManual,
-	type ManualInput,
-	saveManual,
-} from "@/server/manual";
+import { clearManual, type ManualInput, saveManual } from "@/server/manual";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-export async function GET() {
-	return authed(async (userId) => {
-		const host = await getDataHost();
-		// Always a KV read (no `memo`): the editor saves what it loads, so it must not predate a save made on another instance
-		const data = await loadManual(host.db, userId);
-		return Response.json(data ?? null, {
-			headers: { "Cache-Control": "private, no-store" },
-		});
-	});
-}
 
 export async function PUT(request: Request) {
 	return authed(async (userId) => {

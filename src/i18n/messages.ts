@@ -358,7 +358,6 @@ export type ClientMessages = ToolsMessages & {
 		clearing: string;
 		clearFailed: string;
 		deskNote: string;
-		badge: string;
 		invalid: string;
 		accRequired: string;
 		accInvalid: string;
@@ -371,6 +370,9 @@ export type ClientMessages = ToolsMessages & {
 		catalogFailedEmpty: string;
 		full: string;
 		listLabel: string;
+		order: string;
+		orderDesc: string;
+		orderAsc: string;
 		importButton: string;
 		importHint: string;
 		importFrom: string;
@@ -646,6 +648,7 @@ export type ClientMessages = ToolsMessages & {
 		options: string;
 		optionsSaving: string;
 		saveFailed: string;
+		savedWhere: string;
 		charts: string;
 		quality: string;
 		qualityFast: string;
@@ -735,12 +738,10 @@ export type ClientMessages = ToolsMessages & {
 		songNotFound: string;
 		songTitle: string;
 		diagnostics: string;
-		stats: string;
 		statsHit: string;
 		statsMiss: string;
 		statsCache: string;
 		statsStoreR2: string;
-		statsStoreKv: string;
 		statsStoreBrowser: string;
 		statsRender: string;
 		statsHeight: string;
@@ -822,7 +823,6 @@ export type ClientMessages = ToolsMessages & {
 		refresh_failed: string;
 		rate_limit: string;
 		share_not_found: string;
-		profile_unavailable: string;
 		render_failed: string;
 		already_bound: string;
 		invalid_token: string;
@@ -1364,7 +1364,6 @@ export const en: ClientMessages = {
 		clearFailed: "Could not delete.",
 		deskNote:
 			"Manual mode: cards are drawn from the accuracy you typed. If it was the two-decimal in-game figure, RKS here is approximate.",
-		badge: "Manual",
 		invalid:
 			"Check the highlighted rows: accuracy is 0–100 and score is 0–1000000.",
 		accRequired: "Enter the accuracy.",
@@ -1380,6 +1379,9 @@ export const en: ClientMessages = {
 			"The chart list didn't load, so charts can't be added right now.",
 		full: "That's the limit of {n} charts.",
 		listLabel: "Your charts",
+		order: "Order",
+		orderDesc: "Constant, high to low",
+		orderAsc: "Constant, low to high",
 		importButton: "Import a records file",
 		importHint:
 			"The CSV or JSON file from PhiBot's records download. A score replaces yours only when its accuracy is higher, and nothing is removed.",
@@ -1800,6 +1802,8 @@ export const en: ClientMessages = {
 		options: "Card options",
 		optionsSaving: "Saving…",
 		saveFailed: "Couldn't save this setting. Try again.",
+		savedWhere:
+			"Changes show here right away. Your other devices and the Discord bot can take up to a minute.",
 		charts: "Charts",
 		quality: "Quality",
 		qualityFast: "Faster · normal",
@@ -1932,12 +1936,10 @@ export const en: ClientMessages = {
 			"The chart in this link isn't in the song list. Search for another one above.",
 		songTitle: "{title}: {song}",
 		diagnostics: "Render details",
-		stats: "Timing",
 		statsHit: "Hit",
 		statsMiss: "Miss",
 		statsCache: "JPEG",
 		statsStoreR2: "R2",
-		statsStoreKv: "KV",
 		statsStoreBrowser: "Browser copy",
 		statsRender: "Render",
 		statsHeight: "Height",
@@ -2023,7 +2025,6 @@ export const en: ClientMessages = {
 		refresh_failed: "Refresh failed.",
 		rate_limit: "Too many requests. Wait a minute.",
 		share_not_found: "This share link does not exist.",
-		profile_unavailable: "This profile cannot be shown.",
 		render_failed: "Could not render this card.",
 		already_bound: "An account is already bound. Unbind first.",
 		invalid_token: "That is not a 25-character sessionToken.",

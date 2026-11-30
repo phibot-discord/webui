@@ -113,11 +113,10 @@ function sourceLabel(
 	source: ReturnType<typeof cardSource>,
 	card: Pick<
 		Messages["card"],
-		"statsStoreR2" | "statsStoreKv" | "statsStoreBrowser" | "statsRender"
+		"statsStoreR2" | "statsStoreBrowser" | "statsRender"
 	>,
 ) {
 	if (source === "browser") return card.statsStoreBrowser;
-	if (source === "kv") return card.statsStoreKv;
 	if (source === "render") return card.statsRender;
 	return card.statsStoreR2;
 }
@@ -448,6 +447,9 @@ export function CardOptions({
 				/>
 			) : null}
 			{extra}
+			{diagnostics ? (
+				<p className="opt-note opt-wide">{card.savedWhere}</p>
+			) : null}
 			{diagnostics ? <Diagnostics stats={stats} /> : null}
 		</div>
 	);

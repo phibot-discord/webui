@@ -1,4 +1,4 @@
-import { nanoid } from "nanoid";
+import { randomBytes } from "node:crypto";
 import { kvKey } from "@/phi/lib/const";
 import { evictOldest } from "@/phi/lib/lru";
 import { getDataHost } from "./data-host";
@@ -30,11 +30,18 @@ export async function getShareSlug(
 
 export async function userIdForSlug(slug: string): Promise<string | undefined> {
 	if (!/^[A-Za-z0-9_-]{8,21}$/.test(slug)) return undefined;
-	const hot = slugMem.get(slug);
-	if (hot && Date.now() - hot.at < SLUG_MEMO_MS) return hot.userId;
 	const host = await getDataHost();
+	const hot = slugMem.get(slug);
+	if (
+		hot &&
+		Date.now() - hot.at < SLUG_MEMO_MS &&
+		!(await host.db.pointed?.(SHARE(slug))) &&
+		!(await host.db.pointed?.(SHARE_USER(hot.userId)))
+	)
+		return hot.userId;
 	const userId = (await host.db.get(SHARE(slug))) || undefined;
-	if (userId && (await host.db.get(SHARE_USER(userId))) !== slug) {
+	const current = userId ? await host.db.get(SHARE_USER(userId)) : undefined;
+	if (userId && current !== undefined && current !== slug) {
 		slugMem.delete(slug);
 		return undefined;
 	}
@@ -47,7 +54,7 @@ export async function createShare(userId: string): Promise<string> {
 	const host = await getDataHost();
 	const existing = await host.db.get(SHARE_USER(userId));
 	if (existing) return existing;
-	const slug = nanoid(12);
+	const slug = randomBytes(9).toString("base64url");
 	await host.db.set(SHARE(slug), userId);
 	await host.db.set(SHARE_USER(userId), slug);
 	rememberSlug(slug, userId);
@@ -57,13 +64,13 @@ export async function createShare(userId: string): Promise<string> {
 export async function revokeShare(userId: string): Promise<void> {
 	const host = await getDataHost();
 	const slug = await host.db.get(SHARE_USER(userId));
+	await host.db.set(SHARE_USER(userId), "");
 	if (slug) {
 		slugMem.delete(slug);
 		await host.db.del(SHARE(slug));
 		await host.db.del(COMPARE(slug));
 	}
 	for (const [s, hit] of slugMem) if (hit.userId === userId) slugMem.delete(s);
-	await host.db.del(SHARE_USER(userId));
 }
 
 export async function moveShare(from: string, to: string): Promise<void> {

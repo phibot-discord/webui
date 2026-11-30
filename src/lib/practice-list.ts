@@ -1,8 +1,8 @@
 import { LEVEL, type LevelKind } from "@/phi/lib/const";
 
 export const PRACTICE_MAX = 30;
-export const PRACTICE_GOALS = ["acc", "fc", "ap"] as const;
-export type PracticeGoal = (typeof PRACTICE_GOALS)[number];
+const PRACTICE_GOALS = ["acc", "fc", "ap"] as const;
+type PracticeGoal = (typeof PRACTICE_GOALS)[number];
 
 export type PracticeItem = {
 	id: string;

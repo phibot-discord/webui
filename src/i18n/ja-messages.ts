@@ -519,7 +519,6 @@ export const ja: ClientMessages = {
 		clearFailed: "削除できませんでした。",
 		deskNote:
 			"手動モード：入力した精度からカードを描画します。ゲーム内の小数第 2 位までの値だった場合、ここでの RKS は近似値です。",
-		badge: "手動",
 		invalid:
 			"強調表示された行を確認してください。精度は 0–100、スコアは 0–1000000 です。",
 		accRequired: "精度を入力してください。",
@@ -535,6 +534,9 @@ export const ja: ClientMessages = {
 			"譜面リストを読み込めなかったため、現在は譜面を追加できません。",
 		full: "上限の {n} 譜面に達しました。",
 		listLabel: "あなたの譜面",
+		order: "並び順",
+		orderDesc: "定数が高い順",
+		orderAsc: "定数が低い順",
 		importButton: "記録ファイルを読み込む",
 		importHint:
 			"PhiBot の記録ダウンロードで得た CSV または JSON ファイルを使います。精度が高いときだけ今のスコアを置き換え、何も削除しません。",
@@ -963,6 +965,8 @@ export const ja: ClientMessages = {
 		options: "カードの設定",
 		optionsSaving: "保存中…",
 		saveFailed: "この設定を保存できませんでした。もう一度お試しください。",
+		savedWhere:
+			"変更はここにすぐ反映されます。ほかの端末や Discord ボットへの反映には、最大で 1 分ほどかかることがあります。",
 		charts: "譜面数",
 		quality: "画質",
 		qualityFast: "高速 · 標準",
@@ -1096,12 +1100,10 @@ export const ja: ClientMessages = {
 			"このリンクの譜面は曲リストにありません。上で別の譜面を検索してください。",
 		songTitle: "{title}：{song}",
 		diagnostics: "描画の詳細",
-		stats: "所要時間",
 		statsHit: "ヒット",
 		statsMiss: "未ヒット",
 		statsCache: "JPEG",
 		statsStoreR2: "R2",
-		statsStoreKv: "KV",
 		statsStoreBrowser: "ブラウザーのコピー",
 		statsRender: "描画",
 		statsHeight: "高さ",
@@ -1187,7 +1189,6 @@ export const ja: ClientMessages = {
 		refresh_failed: "更新に失敗しました。",
 		rate_limit: "リクエストが多すぎます。1 分ほど待ってください。",
 		share_not_found: "共有リンクが見つかりません",
-		profile_unavailable: "プロフィールを利用できません",
 		render_failed: "このカードを描画できませんでした。",
 		already_bound:
 			"すでにアカウントが連携されています。先に連携を解除してください。",

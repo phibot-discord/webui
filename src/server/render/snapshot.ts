@@ -370,7 +370,7 @@ export type SuitsSnap = SnapHead & {
 	none: string;
 };
 
-export const SUITS_PER_LINE = 6;
+const SUITS_PER_LINE = 6;
 const SUITS_TILE_H = 116;
 const SUITS_LINE_GAP = 12;
 const SUITS_EMPTY_H = 52;

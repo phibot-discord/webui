@@ -1,10 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ToolPop, useToolDismiss } from "@/components/Tool";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+	useTransition,
+} from "react";
+import { SteadyButton, ToolPop, useToolDismiss } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { persistCardReload } from "@/lib/save-refresh";
+
+const UNBIND_REFRESH_MS = 3_000;
+const UNBIND_WAIT_MS = 75_000;
 
 export function UnbindButton({
 	manual = false,
@@ -39,30 +49,54 @@ export function UnbindButton({
 	const boxId = useId();
 	const [confirming, setConfirming] = useState(false);
 	const [pending, setPending] = useState(false);
+	const [waiting, setWaiting] = useState(false);
+	const [refreshing, startRefresh] = useTransition();
 	const [error, setError] = useState<string>();
+	const busy = pending || waiting;
+	const failed = copy.failed;
 	const close = useCallback(() => {
-		if (!pending) setConfirming(false);
-	}, [pending]);
+		if (!busy) setConfirming(false);
+	}, [busy]);
 	useToolDismiss(confirming && !inline, close, root);
 
 	useEffect(() => {
 		if (inline && confirming) confirmBox.current?.focus();
 	}, [inline, confirming]);
 
+	useEffect(() => {
+		if (!waiting || refreshing) return;
+		const again = window.setTimeout(
+			() => startRefresh(() => router.refresh()),
+			UNBIND_REFRESH_MS,
+		);
+		return () => window.clearTimeout(again);
+	}, [waiting, refreshing, router]);
+
+	useEffect(() => {
+		if (!waiting) return;
+		const stop = window.setTimeout(() => {
+			setWaiting(false);
+			setError(failed);
+		}, UNBIND_WAIT_MS);
+		return () => window.clearTimeout(stop);
+	}, [waiting, failed]);
+
 	async function unbind() {
+		if (busy) return;
 		setPending(true);
 		setError(undefined);
 		try {
 			const res = await fetch("/api/unbind", { method: "POST" });
 			const data = (await res.json().catch(() => ({}))) as { error?: string };
 			if (!res.ok) {
-				setError(data.error || copy.failed);
+				setError(data.error || failed);
 				return;
 			}
 			persistCardReload();
-			router.refresh();
+			setWaiting(true);
+			startRefresh(() => router.refresh());
 		} catch {
-			setError(copy.failed);
+			setError(failed);
 		} finally {
 			setPending(false);
 		}
@@ -81,18 +115,20 @@ export function UnbindButton({
 				</p>
 			) : null}
 			<div className="tool-pop-actions">
-				<button
-					className="btn btn-danger"
+				<SteadyButton
+					className="btn-danger"
 					type="button"
-					disabled={pending}
+					aria-disabled={busy || undefined}
+					aria-busy={busy || undefined}
+					labels={[copy.yes, copy.pending]}
 					onClick={() => void unbind()}
 				>
-					{pending ? copy.pending : copy.yes}
-				</button>
+					{busy ? copy.pending : copy.yes}
+				</SteadyButton>
 				<button
 					className="btn btn-ghost"
 					type="button"
-					disabled={pending}
+					disabled={busy}
 					onClick={() => {
 						setConfirming(false);
 						trigger.current?.focus();
@@ -113,7 +149,7 @@ export function UnbindButton({
 					type="button"
 					aria-expanded={confirming}
 					aria-controls={confirming ? boxId : undefined}
-					disabled={pending}
+					disabled={busy}
 					onClick={() => {
 						setError(undefined);
 						setConfirming((open) => !open);
@@ -146,7 +182,7 @@ export function UnbindButton({
 				type="button"
 				aria-expanded={confirming}
 				aria-haspopup="dialog"
-				disabled={pending}
+				disabled={busy}
 				onClick={() => {
 					setError(undefined);
 					setConfirming((open) => !open);

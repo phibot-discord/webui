@@ -159,7 +159,7 @@ export function fallbackKeyOf(key: string): string | undefined {
 }
 
 async function fetchBytes(key: string): Promise<Buffer | undefined> {
-	const buf = await fetchR2Object(key, { cache: "no-store" });
+	const buf = await fetchR2Object(key);
 	if (buf?.byteLength) return buf;
 	return undefined;
 }

@@ -1,5 +1,5 @@
 export const HIGHLIGHT_SECONDS = 30;
-export const HIGHLIGHT_LEAD = 1;
+const HIGHLIGHT_LEAD = 1;
 export const JUKE_MODES = ["highlight", "whole"] as const;
 export type JukeMode = (typeof JUKE_MODES)[number];
 
