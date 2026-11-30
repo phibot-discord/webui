@@ -19,7 +19,9 @@ export function Achievements({ items }: { items: Achievement[] }) {
 	const ordered = orderAchievements(items);
 	return (
 		<>
-			<h2 className="desk-section-title">{t.title}</h2>
+			<h2 id="achievements" className="desk-section-title">
+				{t.title}
+			</h2>
 			<p className="lede">{t.lede}</p>
 			<ul className="ach-grid">
 				{ordered.map((item) => {

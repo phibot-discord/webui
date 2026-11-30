@@ -6,6 +6,31 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 		date: "2026-11-30",
 		sections: [
 			{
+				heading: {
+					en: "2026 Recap",
+					zh: "2026 年度回顾",
+					ja: "2026 年の振り返り",
+				},
+				items: [
+					{
+						en: "Your 2026 Recap opens on 1 December at 00:00 (UTC+8). If you are signed in, a note tells you it is coming, and once your recap is ready a reminder returns each day until you open it.",
+						zh: "「2026 年度回顾」将于北京时间 12 月 1 日 0 点开放。登录后，开放前会有预告提示；回顾就绪后，在你打开它之前，提醒每天会再出现一次。",
+						ja: "「2026 年の振り返り」は 12 月 1 日 0:00（中国時間、UTC+8）に公開されます。ログインしていると、公開前にお知らせが表示されます。振り返りの準備ができたあとは、開くまで 1 日 1 回お知らせが表示されます。",
+						href: "/2026-recap",
+					},
+				],
+			},
+			{
+				heading: { en: "Search", zh: "搜索", ja: "検索" },
+				items: [
+					{
+						en: 'Search (⌘ K, or Ctrl K) now also finds features and the sections inside pages, not only page names. Try "manual", "near misses" or "status".',
+						zh: "搜索（⌘ K 或 Ctrl K）现在不只能找页面，还能找到各项功能和页面里的板块。试试输入「手动」「只差一点」或「成就」。",
+						ja: "検索（⌘ K または Ctrl K）で、ページ名だけでなく、機能やページ内の項目も見つかるようになりました。「手動」「あと一歩」「ステータス」などで試せます。",
+					},
+				],
+			},
+			{
 				heading: { en: "Your scores", zh: "你的成绩", ja: "あなたのスコア" },
 				items: [
 					{

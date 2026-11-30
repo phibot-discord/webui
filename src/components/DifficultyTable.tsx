@@ -29,7 +29,11 @@ export function DifficultyTable({
 	const shown = levels.find((l) => l.level === level) ?? levels[0];
 	if (!shown) return null;
 	return (
-		<section className="pp-section" aria-labelledby={`${ids}-dt`}>
+		<section
+			className="pp-section"
+			id="suits-you"
+			aria-labelledby={`${ids}-dt`}
+		>
 			<h3 id={`${ids}-dt`}>{t.title}</h3>
 			<p className="field-hint">{t.lede}</p>
 			<SegRadio

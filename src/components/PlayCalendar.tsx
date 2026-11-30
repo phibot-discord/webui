@@ -42,7 +42,11 @@ export function PlayCalendar({
 	return (
 		<>
 			{onThisDay.length > 0 ? (
-				<section className="trend-events" aria-labelledby={`${ids}-otd`}>
+				<section
+					className="trend-events"
+					id="on-this-day"
+					aria-labelledby={`${ids}-otd`}
+				>
 					<h3 id={`${ids}-otd`} className="sim-list-title">
 						{t.onThisDay.title}
 					</h3>
@@ -66,7 +70,11 @@ export function PlayCalendar({
 				</section>
 			) : null}
 
-			<section className="trend-events" aria-labelledby={`${ids}-pc`}>
+			<section
+				className="trend-events"
+				id="play-calendar"
+				aria-labelledby={`${ids}-pc`}
+			>
 				<h3 id={`${ids}-pc`} className="sim-list-title">
 					{t.calendar.title}
 				</h3>

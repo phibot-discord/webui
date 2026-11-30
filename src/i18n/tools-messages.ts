@@ -1,4 +1,5 @@
 import type { AchievementId } from "@/lib/achievements";
+import type { SearchWordId } from "@/lib/feature-index";
 import type { Pgti, PgtiFamily, PgtiStyle } from "@/lib/pgti";
 import type { TextKind } from "@/lib/text-search";
 
@@ -812,6 +813,8 @@ export type ToolsMessages = {
 			ready: string;
 			open: string;
 			later: string;
+			soon: string;
+			countdown: string;
 		};
 	};
 	search: {
@@ -830,6 +833,19 @@ export type ToolsMessages = {
 		texts: Record<TextKind, string>;
 		textMore: string;
 		keys: string;
+		related: string;
+		names: Record<
+			| "export"
+			| "unlocks"
+			| "avatars"
+			| "credits"
+			| "eras"
+			| "threads"
+			| "chapters"
+			| "setting",
+			string
+		>;
+		words: Record<SearchWordId, string>;
 	};
 	versions: {
 		title: string;
@@ -1914,6 +1930,8 @@ export const toolsEn: ToolsMessages = {
 			ready: "Your {year} recap is ready.",
 			open: "Deal my cards",
 			later: "Not now",
+			soon: "Your {year} Recap opens on 1 December (UTC+8).",
+			countdown: "See the countdown",
 		},
 	},
 	search: {
@@ -1937,6 +1955,106 @@ export const toolsEn: ToolsMessages = {
 		},
 		textMore: "See all {n} results in the Collection",
 		keys: "↑ ↓ to move · Enter to open · Esc to close",
+		related: "Related pages",
+		names: {
+			export: "Export records",
+			unlocks: "Unlock tracker",
+			avatars: "Avatars",
+			credits: "Staff roll",
+			eras: "Eras",
+			threads: "Threads",
+			chapters: "Chapters",
+			setting: "Setting",
+		},
+		words: {
+			score:
+				"score calculator, exact score, target score, perfect good split, max combo",
+			simulate: "what if, simulator, try scores, rks simulator, p3",
+			targets: "push rks, raise rks, next step, goals, what to play",
+			tags: "tag glossary, tag meanings, labels, kyou",
+			songs: "song list, search songs, nicknames, aliases, all songs",
+			charts:
+				"chart list, constants, difficulty, filter, notes per second, bpm, jukebox",
+			phira: "pez, chart pack, download charts, phira download",
+			guess: "quiz, guess, daily puzzle, illustration, wordle",
+			timing: "tap test, rhythm test, latency, offset, consistency",
+			tiers: "tier list, ranking, difficulty ranking, tier maker",
+			b30: "best 30, best30, rks, b19, best, cards",
+			hisb30: "score history, updates, recent scores, update card",
+			info: "player info, player card, stats",
+			x30: "1 good, one good, x30 card",
+			fc30: "full combo, fc, fc 30, best full combos",
+			ct30: "cross tier, cross-tier, harder charts, above rks",
+			song: "chart rank, ranking, place, phib19, world rank",
+			profile:
+				"player profile, tag profile, b30 as text, strengths, weaknesses",
+			progress: "completion, clears, fc count, ap count, progress grid",
+			trend: "rks trend, rks history, rks graph, over time",
+			review: "recap, wrapped, year in review, 2026",
+			compare: "versus, vs, compare, friend, past self",
+			files: "assets, downloads, illustrations, music, chart files, jackets",
+			pv: "videos, music videos, chapter videos, mp4",
+			collection: "lore, items, clues, story",
+			timeline: "story, lore, events, chronology",
+			texts: "tips, avatars, credits, staff, game texts",
+			versions: "patch notes, game versions, updates, constant changes",
+			account: "login, sign in, settings, discord, taptap",
+			bind: "link save, connect save, qr code, qr, session token, sessiontoken, taptap",
+			manual:
+				"enter scores, type scores, no account mode, without taptap, offline",
+			migrate: "transfer save, copy save, migrate, change account, new account",
+			status: "uptime, server status, outage, down, is it down",
+			mp: "multiplayer, phira mp, rooms, play online, play together",
+			terms: "terms, tos, terms of service, rules",
+			privacy: "privacy, data, cookies, personal data",
+			login: "sign in, log in, login, taptap login, qr login",
+			whatsNew: "whats new, changelog, updates, news, new features",
+			taptap: "link taptap, sign in with taptap, taptap login",
+			discord: "link discord, discord bot, bot",
+			token: "token, sessiontoken, show token, copy token",
+			unbind: "remove bind, unlink, disconnect save, delete bind",
+			refresh: "sync, update save, pull save, reload scores, fetch save",
+			share: "badge, rks badge, public link, share page, share profile",
+			export: "download records, csv, json, backup, spreadsheet",
+			bypass: "cache, clear cache, redraw, regenerate card, stale card",
+			b30Table: "table layout, rows, dense",
+			b30Phone: "phone layout, mobile, portrait, vertical",
+			historyTimeline: "timeline layout, by date",
+			historySummary: "summary layout, highlights, totals",
+			practice: "practice, to do, practise, jukebox",
+			nearMisses: "near miss, almost ap, almost fc, one break, close to ap",
+			belowForm: "below form, underperforming, weak charts, expected accuracy",
+			tryNext:
+				"suggestions, recommendations, similar charts, what to play next",
+			challengePicks: "challenge mode, challenge rank, rainbow, colour, color",
+			achievements: "achievement, trophies, ladders",
+			calendar: "calendar, heatmap, active days, play days",
+			onThisDay: "a year ago, anniversary, this day",
+			milestones: "firsts, records, first ap, first fc",
+			improvements: "new bests, recent scores, score updates, improved",
+			analysis: "average, standard deviation, std dev, b30 stats",
+			chartProfile: "tag profile, strengths, weaknesses, chart tags",
+			suitsYou: "personal difficulty, difficulty table, good at, bad at",
+			overTime: "profile over time, profile history, changes",
+			pgti: "pgti, type, player type, personality",
+			tagFormula: "formula, how it works, method, maths, math",
+			tagExample: "example, walkthrough",
+			pick: "random, random chart, surprise me, roll",
+			guessEar: "audio, listen, music quiz, heardle",
+			guessPractice: "unlimited, random puzzle",
+			guessEarPractice: "ear practice, audio practice",
+			leaderboard: "ranking, top players, daily ranking",
+			unlocks: "unlock, locked, owned, unlock progress",
+			tips: "tips, hints, loading screen",
+			avatars: "avatar, icons, profile pictures",
+			credits: "credits, staff, about us",
+			eras: "ages, periods",
+			threads: "storylines, plots, story threads",
+			chapters: "story chapters, chapter list",
+			setting: "terms, glossary, characters, places, lore",
+			releaseNotes: "patch notes, game update notes, update log",
+			constantChanges: "rerates, difficulty changes, constants",
+		},
 	},
 	versions: {
 		title: "Version changes",

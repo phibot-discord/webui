@@ -335,7 +335,11 @@ export function GuessBoard({
 		return () => ac.abort();
 	}, [day, version, game]);
 	return (
-		<section className="song-section guess-board" aria-labelledby={`${ids}-t`}>
+		<section
+			className="song-section guess-board"
+			id="leaderboard"
+			aria-labelledby={`${ids}-t`}
+		>
 			<h2 id={`${ids}-t`}>{title}</h2>
 			<p className="field-hint">{t.boardLede}</p>
 			{board === "failed" ? (

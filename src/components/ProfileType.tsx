@@ -38,7 +38,7 @@ export async function ProfileType({
 		? `${pgti.aim.letter}${pgti.range.letter}${pgti.grip.letter}${pgti.pace.letter}`
 		: "";
 	return (
-		<div className="pp-section">
+		<div className="pp-section" id="pgti">
 			<PgtiCard pgti={pgti} rolling />
 			{pgti ? (
 				<SnapshotLinks

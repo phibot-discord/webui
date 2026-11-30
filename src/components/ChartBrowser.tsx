@@ -451,7 +451,7 @@ export function ChartBrowser({
 						total: String(list.length),
 					})}
 				</p>
-				<div className="cb-actions">
+				<div className="cb-actions" id="pick">
 					<button
 						type="button"
 						className="btn btn-ghost"

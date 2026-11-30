@@ -13,7 +13,9 @@ export function ChallengePicks({ view }: { view: ChallengeView }) {
 	const now = view.now;
 	return (
 		<>
-			<h2 className="desk-section-title">{t.title}</h2>
+			<h2 id="challenge-picks" className="desk-section-title">
+				{t.title}
+			</h2>
 			<p className="lede">{t.lede}</p>
 			{now ? (
 				<p className="field-hint">

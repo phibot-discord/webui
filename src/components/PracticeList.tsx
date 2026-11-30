@@ -51,7 +51,9 @@ export function PracticeList({ view }: { view: PracticeView }) {
 
 	return (
 		<>
-			<h2 className="desk-section-title">{t.title}</h2>
+			<h2 id="practice" className="desk-section-title">
+				{t.title}
+			</h2>
 			<p className="lede">{t.lede}</p>
 			{view.rows.length ? (
 				<>

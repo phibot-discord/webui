@@ -17,7 +17,11 @@ export function NearMisses({ view }: { view: NearMissesView }) {
 	const ids = useId();
 	const name = (id: string) => view.songs[id] ?? id.replace(/\.0$/, "");
 	return (
-		<section className="song-section nm-section" aria-labelledby={`${ids}-h`}>
+		<section
+			className="song-section nm-section"
+			id="near-misses"
+			aria-labelledby={`${ids}-h`}
+		>
 			<h2 id={`${ids}-h`} className="desk-section-title">
 				{t.title}
 			</h2>

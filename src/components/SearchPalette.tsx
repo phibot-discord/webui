@@ -17,10 +17,16 @@ import { useNavGroups } from "@/components/useNavGroups";
 import { useI18n } from "@/i18n/provider";
 import { type ChartSummary, loadChartCatalog } from "@/lib/chart-catalog";
 import type { SearchSnippet } from "@/lib/collection";
+import {
+	type Feature,
+	featureIndex,
+	rankFeatures,
+	visibleFeatures,
+} from "@/lib/feature-index";
 import { localePath } from "@/lib/locale-path";
 import { REVIEW_YEAR } from "@/lib/review-window";
 import { songPath } from "@/lib/song-path";
-import { looseFold, rankSongs } from "@/lib/song-search";
+import { rankSongs } from "@/lib/song-search";
 import {
 	paletteText,
 	parseTextAnswer,
@@ -40,6 +46,7 @@ type Hit = {
 	titleMatch?: SearchSnippet | null;
 	snippet?: SearchSnippet | null;
 	reveal?: boolean;
+	event?: string;
 };
 
 type TextRows = { kind: TextKind; rows: Hit[]; offset: number };
@@ -56,6 +63,18 @@ function Marked({ snippet }: { snippet: SearchSnippet }) {
 			{snippet.after}
 		</>
 	);
+}
+
+function featureHit(f: Feature): Hit {
+	return {
+		key: `f:${f.id}`,
+		href: f.href,
+		title: f.name,
+		meta: f.where,
+		kind: "page",
+		reveal: f.href.includes("#"),
+		...(f.event ? { event: f.event } : {}),
+	};
 }
 
 function sameDocument(to: URL): boolean {
@@ -197,12 +216,24 @@ export function SearchPalette({
 		return out;
 	}, [groups, m, signedIn]);
 
+	const features = useMemo(
+		() =>
+			visibleFeatures(featureIndex(m), {
+				signedIn,
+				nav: new Set(groups.flatMap((g) => g.items.map((item) => item.id))),
+			}),
+		[groups, m, signedIn],
+	);
+
 	const hits = useMemo(() => {
 		const text = q.trim();
-		const fold = looseFold(text);
-		const pageHits = fold
-			? pages.filter((p) => looseFold(`${p.title} ${p.meta}`).includes(fold))
+		const found = text ? rankFeatures(features, text) : [];
+		const lead = text
+			? found.flatMap((f) => (f.lead ? [featureHit(f.feature)] : []))
 			: pages;
+		const related = found.flatMap((f) =>
+			f.lead ? [] : [featureHit(f.feature)],
+		);
 		const songHits: Hit[] =
 			text && list
 				? rankSongs(list, text, { limit: SONG_LIMIT }).map((hit) => ({
@@ -217,7 +248,7 @@ export function SearchPalette({
 					}))
 				: [];
 		const shown = paletteText(answer, q);
-		let offset = songHits.length + pageHits.length;
+		let offset = lead.length + songHits.length + related.length;
 		const texts: TextRows[] = shown.groups.map((g) => {
 			const rows: Hit[] = g.hits.map((hit) => ({
 				key: `t:${g.kind}:${hit.id}`,
@@ -243,17 +274,22 @@ export function SearchPalette({
 			return { kind: g.kind, rows, offset: at };
 		});
 		return {
-			pages: pageHits,
+			lead,
 			songs: songHits,
+			related,
 			texts,
 			waiting: shown.waiting,
-			all: [...songHits, ...pageHits, ...texts.flatMap((g) => g.rows)],
+			all: [...lead, ...songHits, ...related, ...texts.flatMap((g) => g.rows)],
 		};
-	}, [q, list, pages, answer, t.viaAlias, t.textMore]);
+	}, [q, list, pages, features, answer, t.viaAlias, t.textMore]);
 
 	const pick = (hit: Hit | undefined) => {
 		if (!hit) return;
 		dialog.current?.close();
+		if (hit.event) {
+			window.dispatchEvent(new Event(hit.event));
+			return;
+		}
 		const path = localePath(hit.href, locale);
 		const to = new URL(path, location.href);
 		if (to.hash && sameDocument(to)) {
@@ -416,8 +452,14 @@ export function SearchPalette({
 						aria-label={t.label}
 						className="sp-list"
 					>
-						{group(t.songs, hits.songs, 0, `${ids}-gs`)}
-						{group(t.pages, hits.pages, hits.songs.length, `${ids}-gp`)}
+						{group(t.pages, hits.lead, 0, `${ids}-gp`)}
+						{group(t.songs, hits.songs, hits.lead.length, `${ids}-gs`)}
+						{group(
+							t.related,
+							hits.related,
+							hits.lead.length + hits.songs.length,
+							`${ids}-gr`,
+						)}
 						{hits.texts.map((g) =>
 							group(t.texts[g.kind], g.rows, g.offset, `${ids}-g${g.kind}`),
 						)}

@@ -54,7 +54,7 @@ export function SessionTokenRow({ hasToken }: { hasToken: boolean }) {
 	return (
 		<li className="account-method">
 			<div className="account-method-head">
-				<h2>{t.sessionToken}</h2>
+				<h2 id="session-token">{t.sessionToken}</h2>
 			</div>
 			<p>{hasToken ? t.sessionTokenLede : t.sessionTokenNone}</p>
 			{hasToken ? (

@@ -22,7 +22,11 @@ export function FormTargets({
 	const ids = useId();
 	const tagLocale = locale;
 	return (
-		<section className="song-section tg-suggest" aria-labelledby={`${ids}-h`}>
+		<section
+			className="song-section tg-suggest"
+			id="below-form"
+			aria-labelledby={`${ids}-h`}
+		>
 			<h2 id={`${ids}-h`} className="desk-section-title">
 				{t.title}
 			</h2>

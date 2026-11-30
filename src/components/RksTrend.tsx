@@ -220,7 +220,11 @@ function MilestoneList({
 	const start = view.start;
 	const rest = view.items.length - shown;
 	return (
-		<section className="trend-events" aria-labelledby={`${ids}-ms`}>
+		<section
+			className="trend-events"
+			id="milestones"
+			aria-labelledby={`${ids}-ms`}
+		>
 			<h3 id={`${ids}-ms`} className="sim-list-title">
 				{t.title}
 			</h3>
@@ -374,7 +378,11 @@ export function RksTrend({ view }: { view: TrendView }) {
 			<PlayCalendar calendar={view.calendar} onThisDay={view.onThisDay} />
 			<MilestoneList view={view.milestones} songs={view.songs} />
 
-			<section className="trend-events" aria-labelledby={`${ids}-ev`}>
+			<section
+				className="trend-events"
+				id="improvements"
+				aria-labelledby={`${ids}-ev`}
+			>
 				<h3 id={`${ids}-ev`} className="sim-list-title">
 					{t.improvedTitle}
 				</h3>

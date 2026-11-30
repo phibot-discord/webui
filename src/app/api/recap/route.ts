@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
 	return authed(async (userId) => {
-		if (!reviewLinked(reviewPhaseNow())) return privateJson({ ready: false });
+		if (!reviewLinked(reviewPhaseNow()))
+			return privateJson({ ready: false, closed: true });
 		const host = await getDataHost();
 		const [manual, token, catalog] = await Promise.all([
 			loadManual(host.db, userId),

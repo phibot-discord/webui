@@ -40,7 +40,7 @@ export function AccountView({
 			<ul className="account-methods">
 				<li className="account-method">
 					<div className="account-method-head">
-						<h2>{t.taptap}</h2>
+						<h2 id="taptap">{t.taptap}</h2>
 						<span
 							className={`account-state${viaTap || tapLinked ? " is-on" : ""}`}
 						>
@@ -51,7 +51,7 @@ export function AccountView({
 				</li>
 				<li className="account-method">
 					<div className="account-method-head">
-						<h2>{t.discord}</h2>
+						<h2 id="discord">{t.discord}</h2>
 						<span className={`account-state${viaTap ? "" : " is-on"}`}>
 							{viaTap ? t.notLinked : t.thisLogin}
 						</span>

@@ -14,7 +14,11 @@ export function TargetSuggestions({ view }: { view: SuggestionsView }) {
 	if (!view.rows.length) return null;
 	const nameOf = (id: string) => view.songs[id] ?? id.replace(/\.0$/, "");
 	return (
-		<section className="song-section tg-suggest" aria-labelledby={`${ids}-h`}>
+		<section
+			className="song-section tg-suggest"
+			id="try-next"
+			aria-labelledby={`${ids}-h`}
+		>
 			<h2 id={`${ids}-h`} className="desk-section-title">
 				{t.title}
 			</h2>
