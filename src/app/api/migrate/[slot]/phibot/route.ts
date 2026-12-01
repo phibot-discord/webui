@@ -1,0 +1,32 @@
+import { sessionUser } from "@/auth";
+import { authed } from "@/server/authed";
+import { localizedErrorBody, localizedRetryAfter } from "@/server/i18n-http";
+import { asSlot, connectPhibot } from "@/server/migrate";
+import { clientIp, rateLimit } from "@/server/rate-limit";
+import { tapWaitNdjson } from "@/server/tap-stream";
+
+export const maxDuration = 180;
+
+export async function POST(
+	request: Request,
+	ctx: { params: Promise<{ slot: string }> },
+) {
+	const slot = asSlot((await ctx.params).slot);
+	if (!slot) return new Response("not found", { status: 404 });
+	return authed(async (userId) => {
+		const limited = rateLimit({ userId, ip: clientIp(request.headers) });
+		if (!limited.ok)
+			return localizedRetryAfter(limited.retryAfter, "rate_limit");
+
+		const name = (await sessionUser())?.name;
+		return tapWaitNdjson(
+			userId,
+			async () => {
+				const result = await connectPhibot(userId, slot, name);
+				if ("error" in result) return localizedErrorBody(result);
+				return result;
+			},
+			"migrate_failed",
+		);
+	});
+}

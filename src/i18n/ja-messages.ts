@@ -777,6 +777,7 @@ export const ja: ClientMessages = {
 		banned: "このアカウントは利用停止中です。カードは利用できません。",
 		rks: "RKS",
 		lastSynced: "最終同期",
+		savePhibotHint: "このセーブデータは PhiBot Save に保存されています",
 		cachedSave: "キャッシュ済みセーブ",
 		timeZone: "あなたのタイムゾーン：{zone}",
 		more: "その他",
@@ -825,6 +826,10 @@ export const ja: ClientMessages = {
 		manualLede:
 			"TapTap を使いません。ゲーム内で見える各譜面の精度を入力すると、そこから同じカードを描画します。",
 		manualStart: "スコアを手入力",
+		relayTitle: "PhiBot Save",
+		relayLede:
+			"使える TapTap アカウントがない場合は、ゲームを PhiBot Save に同期できます。スマートフォン用のトンネルを取得し、ゲームから Discord でサインインして、そのセーブデータをここで連携します。",
+		relayStart: "PhiBot Save を設定",
 		unbind: "連携解除",
 		unbindConfirm: "このログインから Phigros の連携を解除しますか？",
 		unbindYes: "解除",
@@ -879,10 +884,149 @@ export const ja: ClientMessages = {
 		migrateLede:
 			"Phigros のクラウドセーブデータを、CN または Global サーバーの別の TapTap アカウントにコピーします。",
 		migrateOpen: "セーブデータを移行",
+		save: "Phigros のセーブデータ",
+		phibotSave: "PhiBot Save",
+		savePhibotLede:
+			"セーブデータは PhiBot Save に保存されていて、このサイトのカード、スコア、推移はここから読み込まれます。ゲームから同期するときは、そのつどトンネルを取得してください。",
+		saveTaptapLede: "セーブデータは TapTap のクラウドから読み込まれています。",
+		saveNone: "Phigros のセーブデータはまだ連携されていません。",
+		savePhibotOffer:
+			"PhiBot Save は、TapTap のクラウドを利用できないプレイヤーのために Phigros のクラウドセーブデータを保存します。スマートフォン用のトンネルを取得すると、ゲームがここに同期するようになります。",
+		deviceOpen: "同期用トンネルを取得",
+	},
+	device: {
+		title: "PhiBot Save でプレイ",
+		lede: "スマートフォンやタブレットを設定して、Phigros のクラウドセーブデータを PhiBot Save に同期させます。TapTap 中国版が対象です。トンネルを通るのはゲームのサインインとセーブデータの通信だけですが、オンの間は端末の名前解決もトンネルを通るため、同期が終わったらオフにしてください。",
+		guide: "手順ガイド（Android・iPhone・iPad の証明書の入れ方を含む）",
+		back: "アカウントに戻る",
+		discordOnly:
+			"PhiBot Save は Discord アカウントでプレイヤーを識別します。先にアカウントページで Discord を連携してください。",
+		appTitle: "1. WireGuard をインストール",
+		appBody:
+			"Phigros を動かすスマートフォンに WireGuard アプリをインストールします。",
+		profileTitle: "2. トンネルを取得",
+		profileBody:
+			"トンネルは {hours} 時間使え、その後は無効になります。端末に名前を付けて、WireGuard でコードを読み取ってください（+ → QR コードをスキャン）。その端末自身で開いている場合は、「WireGuard ファイルをダウンロード」をタップし、WireGuard でそのファイルをインポートします。",
+		nameLabel: "端末の名前",
+		namePlaceholder: "マイスマホ",
+		create: "トンネルを取得",
+		creating: "作成中…",
+		show: "コードを表示",
+		hide: "コードを隠す",
+		none: "使用中のトンネルはありません。",
+		qrAlt: "{device} の WireGuard トンネル",
+		download: "WireGuard ファイルをダウンロード",
+		keepPrivate:
+			"コードはあなたのトンネルの鍵です。コードもファイルも他人に渡さないでください。",
+		expiresIn: "残り {time}",
+		comeBack:
+			"次に同期するときは、このページに戻って新しいトンネルを読み取ってください。このトンネルはカウントダウンが終わると無効になり、その後は WireGuard から削除できます。",
+		expired:
+			"このトンネルは期限切れです。同期するには新しいトンネルを取得してください。",
+		certTitle: "3. 証明書を信頼する",
+		certBody:
+			"証明書をダウンロードし、端末の 設定 → セキュリティ → 証明書のインストール → CA 証明書 からインストールします。TapTap 自身のアドレスにしか有効でないため、ほかの通信を読み取ることには使えません。端末ごとに一度だけ必要です。",
+		certDownload: "証明書をダウンロード",
+		playTitle: "4. ゲームからサインイン",
+		playBody:
+			"トンネルをオンにして Phigros を開き、クラウドセーブ画面からログインします。Continue with Discord を選び、同じ Discord アカウントでサインインしてください。TapTap のログインページが表示された場合は、閉じてからもう一度ログインをタップします。同期が終わったらトンネルをオフにしてください。期限切れのトンネルをオンのままにすると、ゲームがオンラインに接続できません。",
+		claimTitle: "5. このサイトでセーブデータを使う",
+		claimBody:
+			"ゲームの同期が終わったら、そのセーブデータをこのログインに連携します。以後、このサイトのカード、スコア、推移は PhiBot Save から読み込まれます。",
+		claim: "PhiBot のセーブデータを連携",
+		claiming: "連携中…",
+		claimNoSave:
+			"この Discord アカウントのセーブデータはまだ PhiBot Save にありません。ゲームからサインインして同期してから、もう一度お試しください。",
+		claimFailed: "セーブデータを連携できませんでした。もう一度お試しください。",
+		revokeTitle: "ゲーム端末をサインアウト",
+		revokeBody:
+			"PhiBot Save のログインがほかの人に知られたかもしれないときは、すべての端末をサインアウトさせてください。そのあと各スマートフォンは、トンネルをオンにしてゲームからもう一度ログインする必要があります。セーブデータとトンネルはそのままで、このサイトは新しいログインに自動で切り替わります。",
+		revoke: "すべての端末をサインアウト",
+		revokeConfirm:
+			"PhiBot のセーブデータを使っているすべての端末をサインアウトしますか？各端末でゲームからもう一度ログインする必要があります。",
+		revokeYes: "サインアウトする",
+		revokeCancel: "キャンセル",
+		revoking: "サインアウトしています…",
+		revokeDone:
+			"すべての端末をサインアウトしました。同期するには、ゲームからもう一度ログインしてください。",
+		revokeRebind:
+			"すべての端末をサインアウトしましたが、このサイトは新しいログインに切り替えられませんでした。上の「PhiBot のセーブデータを連携」を押してください。",
+		revokeNoAccount:
+			"この Discord ログインの PhiBot Save アカウントはまだないため、サインアウトするものはありません。",
+		revokeFailed:
+			"端末をサインアウトできませんでした。もう一度お試しください。",
+		limit:
+			"すでに {max} 本のトンネルを使用中で、1 つのアカウントで同時に使える上限です。上のトンネルを使うか、期限が切れるまでお待ちください。",
+		full: "現在すべてのトンネルが使用中です。しばらくしてからもう一度お試しください。",
+		fullUntil:
+			"現在すべてのトンネルが使用中です。約 {minutes} 分後にもう一度お試しください。",
+		unavailable:
+			"PhiBot Save は現在トンネルを発行できません。しばらくしてからお試しください。",
+		failed: "トンネルを取得できませんでした。もう一度お試しください。",
+	},
+	saveGuide: {
+		title: "PhiBot Save 設定ガイド",
+		lede: "Phigros（TapTap 中国版）を PhiBot Save に同期するまでの手順です。WireGuard のトンネル、証明書、そしてゲームからの Discord サインインを順に行います。初回は 5 分ほどかかります。",
+		needTitle: "用意するもの",
+		need: [
+			"スマートフォンまたはタブレットの Phigros（TapTap 中国版）",
+			"同じ端末の WireGuard アプリ",
+			"このサイトにサインイン済みの Discord アカウント",
+		],
+		tunnelTitle: "1. トンネルを取得",
+		tunnelSteps: [
+			"Google Play または App Store から WireGuard をインストールします。",
+			"トンネルのページを開き、端末に名前を付けて「トンネルを取得」を押します。",
+			"別の画面で開いている場合は、WireGuard で + をタップして QR コードを読み取ります。その端末自身で開いている場合は、「WireGuard ファイルをダウンロード」をタップし、WireGuard で + をタップしてそのファイルをインポートします。",
+			"初回は、WireGuard が VPN を追加してよいか端末が確認します。許可してください。",
+		],
+		tunnelNote:
+			"トンネルは数時間使え、ページに残り時間が表示されます。同期するたびに新しいトンネルを取得してください。下の証明書は一度入れれば十分です。",
+		tunnelOpen: "トンネルのページを開く",
+		certTitle: "2. 証明書をインストール",
+		certLede:
+			"ゲームは証明書を信頼できるサーバーとしか通信しないため、端末に PhiBot Save の証明書を信頼させる必要があります。この証明書は TapTap 自身のアドレスにしか有効でなく、ほかの通信を読み取ることには使えません。端末ごとに一度だけインストールします。",
+		certDownload: "証明書をダウンロード",
+		androidTitle: "Android",
+		androidSteps: [
+			"上の「証明書をダウンロード」をタップします。ファイル名は phibot-save-ca.crt です。",
+			"設定を開き、「CA 証明書」を検索します。多くの端末では セキュリティ → その他のセキュリティ設定 → 暗号化と認証情報 → 証明書のインストール → CA 証明書 にあります。",
+			"データが非公開でなくなるという警告が表示されます。「インストールする」をタップし、PIN または指紋で確認します。",
+			"ダウンロードから phibot-save-ca.crt を選びます。CA 証明書をインストールしたと表示されます。",
+		],
+		androidNote:
+			"あとで確認・削除するには：暗号化と認証情報 → 信頼できる認証情報 → ユーザー。",
+		iosTitle: "iPhone と iPad",
+		iosSteps: [
+			"このページを Safari で開き、「証明書をダウンロード」をタップします。構成プロファイルのダウンロードについて Safari が確認したら「許可」をタップします。",
+			"設定を開き、上のほうにある「プロファイルがダウンロードされました」（または 一般 → VPN とデバイス管理）をタップし、PhiBot Save relay を選んで「インストール」をタップします。パスコードを入力し、もう一度「インストール」をタップします。",
+			"続けて設定の 一般 → 情報 → 証明書信頼設定 を開き、PhiBot Save relay をオンにします。この手順を行わないと、証明書はインストールされていても信頼されません。",
+		],
+		iosNote:
+			"あとで削除するには：一般 → VPN とデバイス管理 → PhiBot Save relay → プロファイルを削除。",
+		syncTitle: "3. ゲームからサインインして同期",
+		syncSteps: [
+			"WireGuard を開き、トンネルをオンにします。",
+			"Phigros を開き、クラウドセーブ画面からログインします。TapTap のログインの代わりに PhiBot Save の画面が表示されるので、Continue with Discord をタップします。",
+			"ブラウザーが開きます。このサイトで使っているのと同じ Discord アカウントでサインインし、4 桁のコードがゲームの表示と同じことを確かめて Continue をタップします。",
+			"ゲームに戻って同期します。これでセーブデータが PhiBot Save に保存されます。",
+			"WireGuard でトンネルをオフにします。",
+		],
+		bindTitle: "4. このサイトで見る",
+		bindBody:
+			"トンネルのページで「PhiBot のセーブデータを連携」を押します。以後、カード、スコア、推移はそのセーブデータから読み込まれ、それらのページに PhiBot Save のバッジが表示されます。",
+		troubleTitle: "うまくいかないとき",
+		trouble: [
+			"TapTap 自身のログインページが表示される、またはトークンを検証できないと表示される：トンネルがオフか、期限が切れています。新しいトンネルを取得してオンにし、もう一度ログインしてください。",
+			"ゲームがまったく接続できない：期限切れのトンネルがオンのままです。WireGuard でオフにしてください。",
+			"ログイン画面が真っ白、またはセキュリティの警告が出る：証明書がまだ信頼されていません。iPhone と iPad では「証明書信頼設定」を確認してください。",
+			"Android：「プライベート DNS」がプロバイダーのホスト名に設定されていると、ゲームの通信がトンネルに入りません。同期する間は 設定 → ネットワーク → プライベート DNS を「自動」または「オフ」にしてください。",
+		],
+		back: "トンネルのページに戻る",
 	},
 	migrate: {
 		title: "セーブデータを移行",
-		lede: "Phigros のクラウドセーブデータを、CN または Global サーバーの TapTap アカウントから別のアカウントへコピーします。移行元のセーブデータは読み取るだけです。移行先アカウントのクラウドセーブデータは置き換えられます。",
+		lede: "Phigros のクラウドセーブデータを、あるアカウントから別のアカウントへコピーします。CN または Global サーバーの公式 TapTap アカウントと、PhiBot Save が使えます。移行元のセーブデータは読み取るだけです。移行先アカウントのクラウドセーブデータは置き換えられます。",
 		back: "アカウントに戻る",
 		fromTitle: "1. 移行元",
 		fromLede: "セーブデータをコピーする元のアカウントです。",
@@ -953,6 +1097,29 @@ export const ja: ClientMessages = {
 			"TapTap でのサインインは、現在連携しているアカウントを通じてこの PhiBot アカウントを開きます。移行先アカウントを連携したあとは、代わりに移行先アカウントとして TapTap でサインインしてください。",
 		doneBind:
 			"PhiBot は連携中のアカウントに追従し続けます。ここで移行先アカウントを追跡するには、連携を解除してから連携し直してください。",
+		serverCn: "TapTap CN（公式）",
+		serverGb: "TapTap Global（公式）",
+		serverPhibot: "PhiBot Save",
+		whereLabel: "セーブサービス",
+		whereTap: "TapTap（公式）",
+		wherePhibot: "PhiBot Save",
+		phibotFrom:
+			"この Discord アカウントが PhiBot Save に持っているセーブデータです。",
+		phibotTo:
+			"セーブデータは PhiBot Save の、この Discord アカウントにコピーされます。すでにセーブデータがある場合は置き換えられます。",
+		phibotUse: "PhiBot Save を使う",
+		phibotSame:
+			"移行元がすでにあなたの PhiBot のセーブデータで、1 つの Discord アカウントが持てる PhiBot のセーブデータは 1 つです。別のセーブデータを PhiBot Save にコピーするには、移行元の横の「変更」を押して、そのセーブデータがあるアカウントにサインインしてください。",
+		phibotBoundHint:
+			"これはあなたの PhiBot のセーブデータです。別のセーブデータを PhiBot Save にコピーしたい場合は、下でそのセーブデータがあるアカウントにサインインしてください。移行先で PhiBot Save を選べるようになります。",
+		phibotNote:
+			"このセーブデータで遊ぶには、ゲームを PhiBot Save と同期させる必要があります。トンネルを取得し、ゲームからこの Discord アカウントでサインインしてください。手順は設定ガイドにあります。",
+		doneStepsPhibot: [
+			"設定ガイドに沿って、トンネルを取得し証明書をインストールします。",
+			"Phigros を開き、クラウドセーブ画面で Continue with Discord を選んで、この Discord アカウントでサインインします。",
+			"同期して、クラウドセーブデータのダウンロードを選びます。先にその端末からアップロードしないでください。古いローカルのセーブデータでコピーが置き換えられます。",
+		],
+		guide: "設定ガイドを開く",
 	},
 	public: {
 		hint: "これはそのプレイヤーのカードの公開コピーです。ページを開いても、そのセーブデータは更新されません。",
@@ -968,9 +1135,6 @@ export const ja: ClientMessages = {
 		savedWhere:
 			"変更はここにすぐ反映されます。ほかの端末や Discord ボットへの反映には、最大で 1 分ほどかかることがあります。",
 		charts: "譜面数",
-		quality: "画質",
-		qualityFast: "高速 · 標準",
-		qualityHigh: "高画質 · 低速",
 		background: "背景",
 		backgroundRandom: "ランダム",
 		backgroundSearch: "曲を検索",
@@ -1102,7 +1266,7 @@ export const ja: ClientMessages = {
 		diagnostics: "描画の詳細",
 		statsHit: "ヒット",
 		statsMiss: "未ヒット",
-		statsCache: "JPEG",
+		statsCache: "画像",
 		statsStoreR2: "R2",
 		statsStoreBrowser: "ブラウザーのコピー",
 		statsRender: "描画",
@@ -1119,17 +1283,17 @@ export const ja: ClientMessages = {
 		statsExternal: "phib19.top",
 		statsWait: "リクエスト",
 		statsHintCache:
-			"完成した JPEG。ヒットなら保存済みの画像を返し、未ヒットならこのリクエストで描画します。セーブデータ、言語、画質が同じなら再利用されます。",
+			"完成した画像。ヒットなら保存済みの画像を返し、未ヒットならこのリクエストで描画します。セーブデータと言語が同じなら再利用されます。",
 		statsHintHeight:
-			"このレイアウトのピクセル単位の高さ。ヒットなら計測を省略します。セーブデータ、言語、画質が同じなら再利用されます。",
-		statsHintLookup: "保存済みの JPEG の検索にかかった時間。",
+			"このレイアウトのピクセル単位の高さ。ヒットなら計測を省略します。セーブデータと言語が同じなら再利用されます。",
+		statsHintLookup: "保存済みの画像の検索にかかった時間。",
 		statsHintData: "セーブデータ、カタログ、譜面タグの読み込み。",
 		statsHintHtml: "カードの HTML の組み立て。",
 		statsHintAssets: "ジャケット、フォント、その他の画像の読み込み。",
 		statsHintMeasure:
 			"カードの高さの計測。高さのキャッシュがヒットした場合は省略されます。",
 		statsHintRaster: "カードをピクセルに描画。",
-		statsHintEncode: "JPEG のエンコード。",
+		statsHintEncode: "画像のエンコード。",
 		statsHintPaint: "計測、ラスタライズ、エンコードの合計。",
 		statsHintServer: "このリクエストのサーバー時間。",
 		statsHintExternal: "カードが phib19.top を待った時間：比較バッジと順位。",
@@ -1139,7 +1303,7 @@ export const ja: ClientMessages = {
 		save: "セーブデータを更新",
 		pending: "更新中…",
 		waitingTap: "TapTap を待っています…",
-		wait: "{seconds} 秒待つ",
+		wait: "{time} 待つ",
 		failed: "更新に失敗しました。",
 		bypass: "キャッシュを無視",
 		bypassPending: "無視中…",
@@ -1185,7 +1349,7 @@ export const ja: ClientMessages = {
 		refresh_cooldown:
 			"更新はクールダウン中です。数分後にもう一度お試しください。",
 		cache_bypass_cooldown:
-			"キャッシュの無視はクールダウン中です。数分後にもう一度お試しください。",
+			"キャッシュの無視はクールダウン中です。3 時間に 1 回まで使えます。",
 		refresh_failed: "更新に失敗しました。",
 		rate_limit: "リクエストが多すぎます。1 分ほど待ってください。",
 		share_not_found: "共有リンクが見つかりません",

@@ -19,7 +19,6 @@ import {
 import { lastSyncedIso } from "@/server/bound";
 import { isPublicKind } from "@/server/card-kinds";
 import { ogMetadata, pageOg } from "@/server/og-meta";
-import { parsePaintQuality } from "@/server/render/paint-budget";
 import { comparableUser } from "@/server/share";
 import { loadShared } from "./load-shared";
 
@@ -64,7 +63,7 @@ export default async function PublicKindPage({
 	searchParams,
 }: {
 	params: Promise<{ slug: string; kind: string }>;
-	searchParams: Promise<{ quality?: string; style?: string }>;
+	searchParams: Promise<{ style?: string }>;
 }) {
 	const { slug, kind } = await params;
 	if (!isPublicKind(kind)) notFound();
@@ -116,7 +115,6 @@ export default async function PublicKindPage({
 				rks={rks}
 				counted={false}
 				initialCount={33}
-				initialQuality={parsePaintQuality(q.quality ?? notes.cardQuality)}
 				styles={cardStyles(kind)}
 				initialStyle={parseCardStyle(
 					kind,

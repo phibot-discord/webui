@@ -3,10 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { SteadyButton } from "@/components/Tool";
-import {
-	cooldownSeconds,
-	useActionCooldown,
-} from "@/components/useActionCooldown";
+import { useActionCooldown } from "@/components/useActionCooldown";
 import { useI18n } from "@/i18n/provider";
 import {
 	cooldownMsFromServer,
@@ -15,7 +12,7 @@ import {
 	persistBypassCooldown,
 	persistCardReload,
 } from "@/lib/save-refresh";
-import { BYPASS_CACHE_COOLDOWN_MS } from "@/server/cooldown";
+import { BYPASS_CACHE_COOLDOWN_MS, cooldownClock } from "@/server/cooldown";
 
 export function BypassCacheButton() {
 	const { m } = useI18n();
@@ -25,13 +22,10 @@ export function BypassCacheButton() {
 	const { remaining, cooling, message, showError, clearError } =
 		useActionCooldown(0, getBypassUntil);
 
-	const wait = m.refresh.wait.replaceAll(
-		"{seconds}",
-		cooldownSeconds(remaining),
-	);
+	const wait = m.refresh.wait.replaceAll("{time}", cooldownClock(remaining));
 	const waitWide = m.refresh.wait.replaceAll(
-		"{seconds}",
-		cooldownSeconds(BYPASS_CACHE_COOLDOWN_MS),
+		"{time}",
+		cooldownClock(BYPASS_CACHE_COOLDOWN_MS),
 	);
 	const live = pending
 		? m.refresh.bypassPending

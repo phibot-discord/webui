@@ -3,6 +3,9 @@
 ![Coding with Cursor](https://cwab.nuclearrockstone.xyz/api/badge?name=Cursor&line1=Built+together+with&theme=dark)
 ![Coding with Claude](https://cwab.nuclearrockstone.xyz/api/badge?name=Claude&line1=Co-engineered+with&theme=dark)
 
+> This is part of the "PhiBot" project, in the "Main" scope
+> Which means we will try our best to keep this working
+
 Renders b30/hisb30/Player Info/x30/fc30/ct30 in web
 Uses [Takumi](https://takumi.kane.tw/) as renderer!
 

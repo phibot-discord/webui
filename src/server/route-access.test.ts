@@ -44,6 +44,8 @@ const PUBLIC_ROUTES = [
 
 const OWN_SESSION_CHECK = ["api/chart-board", "api/me/avatar"];
 
+const OWN_KEY_CHECK = ["api/bind/cloud-sync"];
+
 function wrapped(source: string): boolean {
 	if (UNREADABLE.some((form) => form.test(source))) return false;
 	const found = source.match(HANDLER_BODY) ?? [];
@@ -69,7 +71,7 @@ test("only the listed routes answer without a session", () => {
 		.sort();
 	assert.deepEqual(
 		unwrapped,
-		[...PUBLIC_ROUTES, ...OWN_SESSION_CHECK].sort(),
+		[...PUBLIC_ROUTES, ...OWN_SESSION_CHECK, ...OWN_KEY_CHECK].sort(),
 		"every handler of a new route must return authed(...) itself, or the route needs a place on one of the lists",
 	);
 });

@@ -157,7 +157,9 @@ export function MpBoard({ data }: { data: MpData }) {
 				)}
 			</section>
 			<p className="status-note">
-				<Link href="/status">{t.statusLink}</Link>
+				<Link href="/status" prefetch={false}>
+					{t.statusLink}
+				</Link>
 			</p>
 		</>
 	);

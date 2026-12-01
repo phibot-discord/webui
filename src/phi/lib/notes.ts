@@ -76,7 +76,6 @@ export type UserNotes = {
 	showTagAnalysis: boolean;
 	showRecordStats: boolean;
 	stddevExcludeP3?: boolean;
-	cardQuality: "high" | "fast";
 	cardBackground?: string;
 	cardStyle?: Partial<Record<StyledKind, CardStyle>>;
 	locale?: PhiLocale;
@@ -96,7 +95,6 @@ function defaults(): UserNotes {
 		showB30Analysis: true,
 		showTagAnalysis: true,
 		showRecordStats: true,
-		cardQuality: "fast",
 	};
 }
 
@@ -113,7 +111,6 @@ export async function getNotes(db: Kv, userId: string): Promise<UserNotes> {
 			sign_history: Array.isArray(rest.sign_history) ? rest.sign_history : [],
 			task: Array.isArray(rest.task) ? rest.task : [],
 			locale: isPhiLocale(rest.locale) ? rest.locale : undefined,
-			cardQuality: rest.cardQuality === "high" ? "high" : "fast",
 			cardBackground:
 				typeof rest.cardBackground === "string"
 					? rest.cardBackground
@@ -165,7 +162,6 @@ export type NotesPatch = {
 	showTagAnalysis?: boolean;
 	showRecordStats?: boolean;
 	stddevExcludeP3?: boolean;
-	cardQuality?: "high" | "fast";
 	cardBackground?: string;
 	cardStyle?: { kind: StyledKind; style: CardStyle };
 	b30AvgKind?: B30AvgKind;
@@ -194,7 +190,6 @@ export async function patchNotes(
 		if (patch.stddevExcludeP3 !== undefined) {
 			notes.stddevExcludeP3 = patch.stddevExcludeP3;
 		}
-		if (patch.cardQuality !== undefined) notes.cardQuality = patch.cardQuality;
 		if (patch.cardBackground !== undefined) {
 			notes.cardBackground = patch.cardBackground;
 		}
@@ -233,14 +228,6 @@ export async function setShowRecordStats(db: Kv, userId: string, on: boolean) {
 
 export async function setStddevExcludeP3(db: Kv, userId: string, on: boolean) {
 	await patchNotes(db, userId, { stddevExcludeP3: on });
-}
-
-export async function setCardQuality(
-	db: Kv,
-	userId: string,
-	cardQuality: "high" | "fast",
-) {
-	await patchNotes(db, userId, { cardQuality });
 }
 
 export async function setB30AvgKind(db: Kv, userId: string, kind: B30AvgKind) {

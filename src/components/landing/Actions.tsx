@@ -61,9 +61,13 @@ export function AgreeNote() {
 	return (
 		<p className="agree-note">
 			{a.before}
-			<Link href="/tos">{a.terms}</Link>
+			<Link href="/tos" prefetch={false}>
+				{a.terms}
+			</Link>
 			{a.and}
-			<Link href="/privacy">{a.privacy}</Link>
+			<Link href="/privacy" prefetch={false}>
+				{a.privacy}
+			</Link>
 			{a.after}
 		</p>
 	);

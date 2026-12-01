@@ -43,8 +43,10 @@ import {
 	writeCachedPng,
 } from "./cache";
 import {
+	CARD_DISPLAY,
 	cardCacheInput,
 	cardCacheParts,
+	cardEncodingPart,
 	cardSlot,
 	RENDER_VERSION,
 } from "./card-image-cache";
@@ -62,8 +64,8 @@ import { etagMatches } from "./http";
 import { prefetchIlls } from "./ill";
 import { logger, withDiscordUid } from "./logger";
 import { r2ErrorSince } from "./r2";
-import { type PaintQuality, parsePaintQuality } from "./render/paint-budget";
 import { withTimeout } from "./render-lock";
+import { formatExt, formatMime } from "./sdk";
 import { foolsPending, loadedLevelsRevision } from "./song-info";
 
 export type { BoundErr } from "./bound";
@@ -74,6 +76,9 @@ export {
 	isPublicKind,
 } from "./card-kinds";
 export { RENDER_VERSION };
+
+const DISPLAY_MIME = formatMime(CARD_DISPLAY.format);
+export const CARD_FILE_EXT = formatExt(CARD_DISPLAY.format);
 
 type RenderOk = {
 	bytes: Buffer;
@@ -94,7 +99,6 @@ type CardRenderOpts = {
 	locale?: PhiLocale;
 	fallbackLocale?: PhiLocale;
 	ifNoneMatch?: string | null;
-	paintQuality?: PaintQuality;
 	showTagAnalysis?: boolean;
 	showRecordStats?: boolean;
 	stddevExcludeP3?: boolean;
@@ -125,7 +129,6 @@ type CardPrep = {
 	token: string;
 	locale: PhiLocale;
 	nnum: number;
-	paintQuality: PaintQuality;
 	tagOn: boolean;
 	statsOn: boolean;
 	sdExcludeP3: boolean;
@@ -162,9 +165,6 @@ async function prepareCardCache(
 		opts.fallbackLocale,
 	);
 	const nnum = clampCount(opts.count != null ? String(opts.count) : "33");
-	const paintQuality = parsePaintQuality(
-		opts.paintQuality ?? notes.cardQuality,
-	);
 	notes.cardBackground = knownBackground(notes.cardBackground) || undefined;
 	const tagOn = opts.showTagAnalysis ?? notes.showTagAnalysis !== false;
 	const statsOn = opts.showRecordStats ?? notes.showRecordStats !== false;
@@ -189,8 +189,7 @@ async function prepareCardCache(
 		userId,
 		saveRevision: saveRevision(save),
 		locale,
-		paintQuality,
-		epoch: resolveCardEpoch(opts.epoch, epoch),
+		epoch: resolveCardEpoch(opts.epoch, epoch, userId),
 		count: nnum,
 		notes,
 		tagOn,
@@ -202,9 +201,11 @@ async function prepareCardCache(
 			: undefined,
 		levels: loadedLevelsRevision(),
 	});
-	const etag = cardEtag(cardCacheParts(cacheInput, "jpeg"));
+	const etag = cardEtag(
+		cardCacheParts(cacheInput, cardEncodingPart(CARD_DISPLAY)),
+	);
 	return {
-		slot: cardSlot(cacheInput),
+		slot: cardSlot(cacheInput, CARD_DISPLAY),
 		started,
 		data,
 		userId,
@@ -213,7 +214,6 @@ async function prepareCardCache(
 		token,
 		locale,
 		nnum,
-		paintQuality,
 		tagOn,
 		statsOn,
 		sdExcludeP3,
@@ -232,7 +232,7 @@ function hitResult(prep: CardPrep, hit: CachedCard, cacheMs: number): RenderOk {
 	return {
 		bytes: hit.bytes,
 		etag: prep.etag,
-		mime: "image/jpeg",
+		mime: DISPLAY_MIME,
 		stats: {
 			cache: "hit",
 			store: hit.store,
@@ -389,13 +389,9 @@ async function lookupOrPaint(
 }
 
 /** The signal fires with our own timeout, so the engine stops abandoned work and frees its raster slot */
-function renderOpts(
-	prep: CardPrep,
-	ms: number,
-	inputs: ReturnType<typeof heightInputs>,
-) {
+function renderOpts(ms: number, inputs: ReturnType<typeof heightInputs>) {
 	return {
-		paintQuality: prep.paintQuality,
+		encoding: CARD_DISPLAY,
 		...inputs,
 		signal: AbortSignal.timeout(ms),
 	};
@@ -453,7 +449,7 @@ async function paintFreshCard(
 				host.render(
 					built.templateId,
 					built.data,
-					renderOpts(prep, ms, heightInputs(partial, prep.heightId, height)),
+					renderOpts(ms, heightInputs(partial, prep.heightId, height)),
 				),
 				ms,
 				built.templateId,
@@ -472,7 +468,6 @@ async function paintFreshCard(
 					built.classicTemplateId,
 					built.data,
 					renderOpts(
-						prep,
 						fallbackMs,
 						heightInputs(partial, `${prep.heightId}:classic`, undefined),
 					),
@@ -503,7 +498,7 @@ async function paintFreshCard(
 			etag: transient ? `${prep.etag}-p` : prep.etag,
 			transient: transient || undefined,
 			imagesMissing: holed || undefined,
-			mime: img.mime ?? "image/jpeg",
+			mime: img.mime ?? DISPLAY_MIME,
 			stats: {
 				cache: "miss",
 				prepMs: prep.prepMs,

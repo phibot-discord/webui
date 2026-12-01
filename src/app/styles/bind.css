@@ -362,6 +362,77 @@
 	margin: 0;
 }
 
+.device-list {
+	align-self: stretch;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.device-list li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	padding: var(--space-2) 0;
+}
+
+.device-list li {
+	flex-wrap: wrap;
+}
+
+.device-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.device-time {
+	color: var(--muted);
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.save-guide h3 {
+	margin: var(--space-3) 0 0;
+	font-size: var(--text-md);
+}
+
+.guide-steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	margin: 0;
+	padding-left: 1.4em;
+	line-height: 1.55;
+}
+
+.device-qr {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-3);
+}
+
+.device-qr img {
+	width: min(20rem, 100%);
+	height: auto;
+	border-radius: var(--radius-md);
+	background: #fff;
+}
+
+.device-form {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	align-self: stretch;
+	gap: var(--space-3);
+}
+
+.device-form .field {
+	align-self: stretch;
+}
+
 .account-state {
 	color: var(--muted);
 	font-size: var(--text-sm);

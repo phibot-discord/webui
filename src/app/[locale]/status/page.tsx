@@ -6,7 +6,7 @@ import { pageMetadata } from "@/server/og-meta";
 import { keepLastPage, loadStatus } from "@/server/status";
 
 export const dynamic = "error";
-export const revalidate = 60;
+export const revalidate = 300;
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("status", { path: "/status" });

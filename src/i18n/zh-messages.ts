@@ -718,6 +718,7 @@ export const zh: ClientMessages = {
 		banned: "这个账号已被封禁，无法查看成绩图",
 		rks: "RKS",
 		lastSynced: "上次同步",
+		savePhibotHint: "这个存档保存在 PhiBot Save",
 		cachedSave: "缓存存档",
 		timeZone: "你的时区：{zone}",
 		more: "更多",
@@ -765,6 +766,10 @@ export const zh: ClientMessages = {
 		manualLede:
 			"不用 TapTap。按游戏内显示逐谱面填写准确率，就能生成同样的成绩图。",
 		manualStart: "手动录入成绩",
+		relayTitle: "PhiBot Save",
+		relayLede:
+			"没有可用的 TapTap 账号？可以改为把游戏同步到 PhiBot Save：为手机获取一条隧道，在游戏里用 Discord 登录，然后在这里绑定该存档。",
+		relayStart: "设置 PhiBot Save",
 		unbind: "解绑",
 		unbindConfirm: "从当前登录账号解除 Phigros 绑定？",
 		unbindYes: "解绑",
@@ -816,10 +821,141 @@ export const zh: ClientMessages = {
 		migrateLede:
 			"把 Phigros 云存档复制到另一个 TapTap 账号，国服或国际服都可以。",
 		migrateOpen: "迁移存档",
+		save: "Phigros 存档",
+		phibotSave: "PhiBot Save",
+		savePhibotLede:
+			"你的存档保存在 PhiBot Save，本站的成绩图、成绩和趋势都从它读取。每次要从游戏同步时，请先获取一条隧道。",
+		saveTaptapLede: "你的存档读取自 TapTap 云存档。",
+		saveNone: "还没有绑定 Phigros 存档。",
+		savePhibotOffer:
+			"PhiBot Save 为用不了 TapTap 云存档的玩家保存 Phigros 云存档。为手机获取一条隧道后，游戏就会同步到这里。",
+		deviceOpen: "获取同步隧道",
+	},
+	device: {
+		title: "在 PhiBot Save 上游玩",
+		lede: "设置一台手机或平板，让 Phigros 把云存档同步到 PhiBot Save。适用于 TapTap 国服版。隧道只承载游戏的登录和存档请求；开启期间，设备的域名解析也会经过它，所以同步完成后请关闭隧道。",
+		guide: "分步指南（含 Android、iPhone 和 iPad 的证书安装步骤）",
+		back: "返回账号",
+		discordOnly:
+			"PhiBot Save 通过 Discord 账号识别玩家。请先在账号页关联 Discord。",
+		appTitle: "1. 安装 WireGuard",
+		appBody: "在运行 Phigros 的手机上安装 WireGuard 应用。",
+		profileTitle: "2. 获取隧道",
+		profileBody:
+			"一条隧道可用 {hours} 小时，之后失效。给设备起个名字，然后在 WireGuard 里扫码（+ → 扫描二维码）。如果就在这台手机上操作，请点“下载 WireGuard 文件”，再在 WireGuard 里导入该文件。",
+		nameLabel: "设备名称",
+		namePlaceholder: "我的手机",
+		create: "获取隧道",
+		creating: "创建中…",
+		show: "显示二维码",
+		hide: "隐藏二维码",
+		none: "你现在没有可用的隧道。",
+		qrAlt: "{device} 的 WireGuard 隧道",
+		download: "下载 WireGuard 文件",
+		keepPrivate: "二维码就是你这条隧道的钥匙，二维码和文件都不要给别人。",
+		expiresIn: "{time} 后失效",
+		comeBack:
+			"下次需要同步时，请回到本页扫描新的隧道。这条隧道在倒计时结束后失效，之后可以在 WireGuard 里删除它。",
+		expired: "这条隧道已失效。需要同步时请获取新的隧道。",
+		certTitle: "3. 信任证书",
+		certBody:
+			"下载证书，然后在手机的 设置 → 安全 → 安装证书 → CA 证书 中安装。它只对 TapTap 自己的地址有效，无法用来查看你的其他流量。每台手机只需安装一次。",
+		certDownload: "下载证书",
+		playTitle: "4. 在游戏里登录",
+		playBody:
+			"打开隧道，启动 Phigros，在云存档界面登录。选择 Continue with Discord，并用同一个 Discord 账号登录。如果出现的是 TapTap 自己的登录页，关掉它再点一次登录。同步完成后请关闭隧道：失效的隧道如果一直开着，游戏会无法联网。",
+		claimTitle: "5. 在本站使用该存档",
+		claimBody:
+			"游戏同步完成后，把该存档绑定到当前登录。之后本站的成绩图、成绩和趋势都从 PhiBot Save 读取。",
+		claim: "绑定我的 PhiBot 存档",
+		claiming: "绑定中…",
+		claimNoSave:
+			"PhiBot Save 上还没有这个 Discord 账号的存档。请先在游戏里登录并同步，然后再试。",
+		claimFailed: "无法绑定存档，请重试。",
+		revokeTitle: "让游戏设备退出登录",
+		revokeBody:
+			"如果你的 PhiBot Save 登录可能已被别人拿到，可以让所有设备退出登录。之后每台手机都要在打开隧道的情况下，在游戏里重新登录。你的存档和隧道保持不变，本站会自动改用新的登录。",
+		revoke: "让所有设备退出登录",
+		revokeConfirm:
+			"要让所有使用你 PhiBot 存档的设备退出登录吗？每台设备都需要在游戏里重新登录。",
+		revokeYes: "退出登录",
+		revokeCancel: "取消",
+		revoking: "正在退出…",
+		revokeDone: "所有设备已退出登录。要同步，请在游戏里重新登录。",
+		revokeRebind:
+			"所有设备已退出登录，但本站没能改用新的登录。请点击上方的「绑定我的 PhiBot 存档」。",
+		revokeNoAccount:
+			"PhiBot Save 上还没有这个 Discord 登录的账号，没有需要退出的设备。",
+		revokeFailed: "无法让设备退出登录，请重试。",
+		limit:
+			"你已经有 {max} 条隧道在使用，这是一个账号同时可用的上限。请使用上面已有的隧道，或等其中一条失效。",
+		full: "隧道暂时都被占用了，请稍后再来试试。",
+		fullUntil: "隧道暂时都被占用了，请大约 {minutes} 分钟后再来试试。",
+		unavailable: "PhiBot Save 暂时无法发放隧道，请稍后再试。",
+		failed: "无法获取隧道，请重试。",
+	},
+	saveGuide: {
+		title: "PhiBot Save 设置指南",
+		lede: "一步步把 Phigros（TapTap 国服版）同步到 PhiBot Save：一条 WireGuard 隧道、一张证书，再在游戏里用 Discord 登录。第一次大约需要五分钟。",
+		needTitle: "需要准备",
+		need: [
+			"手机或平板上的 Phigros（TapTap 国服版）",
+			"同一台设备上的 WireGuard 应用",
+			"一个 Discord 账号，并已在本站登录",
+		],
+		tunnelTitle: "1. 获取隧道",
+		tunnelSteps: [
+			"从 Google Play 或 App Store 安装 WireGuard。",
+			"打开隧道页面，给设备起个名字，然后点“获取隧道”。",
+			"用另一个设备时：在 WireGuard 里点 +，扫描二维码。在同一台设备时：点“下载 WireGuard 文件”，再在 WireGuard 里点 + 导入该文件。",
+			"第一次使用时，设备会询问是否允许 WireGuard 添加 VPN，请允许。",
+		],
+		tunnelNote:
+			"一条隧道可用几个小时，页面上会显示倒计时。每次要同步时获取一条新的；下面的证书只需安装一次。",
+		tunnelOpen: "打开隧道页面",
+		certTitle: "2. 安装证书",
+		certLede:
+			"游戏只与它信任其证书的服务器通信，所以设备需要信任 PhiBot Save 的证书。这张证书只对 TapTap 自己的地址有效，无法用来查看你的其他流量。每台设备安装一次即可。",
+		certDownload: "下载证书",
+		androidTitle: "Android",
+		androidSteps: [
+			"点上面的“下载证书”。文件名是 phibot-save-ca.crt。",
+			"打开“设置”，搜索“CA 证书”。多数手机在 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书。",
+			"Android 会提示你的数据将不再私密。点“仍然安装”，并用 PIN 或指纹确认。",
+			"在“下载”里选择 phibot-save-ca.crt，随后会提示 CA 证书已安装。",
+		],
+		androidNote: "以后要查看或移除：加密与凭据 → 信任的凭据 → 用户。",
+		iosTitle: "iPhone 和 iPad",
+		iosSteps: [
+			"用 Safari 打开本页，点“下载证书”。Safari 询问是否允许下载配置描述文件时，点“允许”。",
+			"打开“设置”，点顶部附近的“已下载描述文件”（或 通用 → VPN 与设备管理），选择 PhiBot Save relay 并点“安装”。输入密码后再点一次“安装”。",
+			"继续在“设置”里，进入 通用 → 关于本机 → 证书信任设置，打开 PhiBot Save relay 的开关。少了这一步，证书虽已安装但不被信任。",
+		],
+		iosNote:
+			"以后要移除：通用 → VPN 与设备管理 → PhiBot Save relay → 移除描述文件。",
+		syncTitle: "3. 在游戏里登录并同步",
+		syncSteps: [
+			"打开 WireGuard，开启隧道。",
+			"打开 Phigros，在云存档界面登录。出现的不是 TapTap 登录页，而是 PhiBot Save 的页面：点 Continue with Discord。",
+			"浏览器会打开。用你在本站使用的同一个 Discord 账号登录，确认四位数字与游戏里显示的一致，然后点 Continue。",
+			"回到游戏，进行同步。你的存档现在就在 PhiBot Save 上了。",
+			"在 WireGuard 里关闭隧道。",
+		],
+		bindTitle: "4. 在本站查看",
+		bindBody:
+			"在隧道页面点“绑定我的 PhiBot 存档”。之后本站的成绩图、成绩和趋势都从该存档读取，这些页面上会显示 PhiBot Save 标记。",
+		troubleTitle: "遇到问题时",
+		trouble: [
+			"出现的是 TapTap 自己的登录页，或游戏提示无法验证 token：隧道没有开启，或已到期。请获取新的隧道并开启，然后重新登录。",
+			"游戏完全无法联网：一条已到期的隧道还开着。请在 WireGuard 里关闭它。",
+			"登录界面一片空白或出现安全警告：证书还没有被信任。iPhone 和 iPad 请检查“证书信任设置”。",
+			"Android：如果“私人 DNS”设置成了某个服务商的主机名，游戏的请求不会进入隧道。同步时请把 设置 → 网络 → 私人 DNS 设为“自动”或“关闭”。",
+		],
+		back: "返回隧道页面",
 	},
 	migrate: {
 		title: "迁移存档",
-		lede: "把一个 TapTap 账号的 Phigros 云存档复制到另一个账号，国服或国际服都可以。来源存档只会被读取，目标账号的云存档会被替换。",
+		lede: "把一个账号的 Phigros 云存档复制到另一个账号：可以是国服或国际服的官方 TapTap 账号，也可以是 PhiBot Save。来源存档只会被读取，目标账号的云存档会被替换。",
 		back: "返回账号",
 		fromTitle: "1. 来源",
 		fromLede: "要复制哪个账号的存档。",
@@ -880,6 +1016,28 @@ export const zh: ClientMessages = {
 			"现在用 TapTap 登录会通过你已绑定的账号进入这个 PhiBot 账号。绑定目标账号后，请改用目标账号的 TapTap 登录。",
 		doneBind:
 			"PhiBot 仍然跟踪你已绑定的账号。想在这里跟踪目标账号，请解绑后重新绑定它。",
+		serverCn: "TapTap 国服（官方）",
+		serverGb: "TapTap 国际服（官方）",
+		serverPhibot: "PhiBot Save",
+		whereLabel: "存档服务",
+		whereTap: "TapTap（官方）",
+		wherePhibot: "PhiBot Save",
+		phibotFrom: "这个 Discord 账号在 PhiBot Save 上的存档。",
+		phibotTo:
+			"存档会复制到 PhiBot Save，归属于这个 Discord 账号。如果那里已有存档，会被替换。",
+		phibotUse: "使用 PhiBot Save",
+		phibotSame:
+			"来源已经是你的 PhiBot 存档了，而一个 Discord 账号只有一份 PhiBot 存档。要把别的存档复制到 PhiBot Save，请点来源旁的“更换”，然后登录存有那份存档的账号。",
+		phibotBoundHint:
+			"这是你的 PhiBot 存档。如果想把别的存档复制到 PhiBot Save，请在下面登录存有那份存档的账号，之后就可以把 PhiBot Save 选为目标。",
+		phibotNote:
+			"要在游戏里用上这份存档，需要让游戏与 PhiBot Save 同步：获取隧道，并在游戏里用这个 Discord 账号登录。步骤见设置指南。",
+		doneStepsPhibot: [
+			"按设置指南操作：获取隧道并安装证书。",
+			"打开 Phigros，在云存档界面选择 Continue with Discord，用这个 Discord 账号登录。",
+			"同步并选择下载云存档。下载之前不要在那台设备上上传，否则它本地的旧存档会覆盖这份副本。",
+		],
+		guide: "打开设置指南",
 	},
 	public: {
 		hint: "这是他们成绩图的公开副本。打开页面不会刷新存档。",
@@ -895,9 +1053,6 @@ export const zh: ClientMessages = {
 		savedWhere:
 			"更改会立即在这里生效，你的其他设备和 Discord 机器人最多需要一分钟才会同步。",
 		charts: "谱面数",
-		quality: "画质",
-		qualityFast: "更快 · 普通",
-		qualityHigh: "高画质 · 较慢",
 		background: "背景",
 		backgroundRandom: "随机",
 		backgroundSearch: "搜索曲目",
@@ -1024,7 +1179,7 @@ export const zh: ClientMessages = {
 		diagnostics: "出图详情",
 		statsHit: "命中",
 		statsMiss: "未命中",
-		statsCache: "JPEG",
+		statsCache: "图片",
 		statsStoreR2: "R2",
 		statsStoreBrowser: "浏览器缓存",
 		statsRender: "渲染",
@@ -1041,16 +1196,16 @@ export const zh: ClientMessages = {
 		statsExternal: "phib19.top",
 		statsWait: "请求",
 		statsHintCache:
-			"成品 JPEG。命中直接返回已存图片；未命中则当场绘制。存档、语言、画质不变即可复用。",
+			"成品图片。命中直接返回已存图片；未命中则当场绘制。存档、语言不变即可复用。",
 		statsHintHeight:
-			"这张图的像素高度。命中可跳过测量。存档、语言、画质不变即可复用。",
-		statsHintLookup: "查找已存 JPEG 的耗时。",
+			"这张图的像素高度。命中可跳过测量。存档、语言不变即可复用。",
+		statsHintLookup: "查找已存图片的耗时。",
 		statsHintData: "加载存档、曲目目录和谱面标签。",
 		statsHintHtml: "生成卡片 HTML。",
 		statsHintAssets: "加载曲绘、字体和其他图片。",
 		statsHintMeasure: "测量卡片高度。高度缓存命中时可跳过。",
 		statsHintRaster: "把卡片画成像素。",
-		statsHintEncode: "编码 JPEG。",
+		statsHintEncode: "编码图片。",
 		statsHintPaint: "测量、栅格和编码合计。",
 		statsHintServer: "本次请求的服务端耗时。",
 		statsHintExternal: "出图时等待 phib19.top 的时间：对比标记与排名。",
@@ -1060,7 +1215,7 @@ export const zh: ClientMessages = {
 		save: "刷新存档",
 		pending: "正在刷新…",
 		waitingTap: "正在等待 TapTap…",
-		wait: "请等待 {seconds} 秒",
+		wait: "请等待 {time}",
 		failed: "刷新失败",
 		bypass: "绕过缓存",
 		bypassPending: "正在重绘…",
@@ -1102,7 +1257,7 @@ export const zh: ClientMessages = {
 		banned: "这个账号已被封禁",
 		no_save: "还没有缓存存档。请在本页刷新",
 		refresh_cooldown: "刷新仍在冷却中 请稍后再试",
-		cache_bypass_cooldown: "绕过缓存仍在冷却中 请稍后再试",
+		cache_bypass_cooldown: "绕过缓存仍在冷却中，每 3 小时只能使用一次",
 		refresh_failed: "刷新失败",
 		rate_limit: "请求过于频繁，请稍等一分钟",
 		share_not_found: "分享链接不存在",

@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import sharp from "sharp";
+import { GET as privateCard } from "@/app/api/card/[kind]/route";
 import { GET as publicCard } from "@/app/api/public/[slug]/card/[kind]/route";
+import { setSessionForTest } from "@/auth";
+import { setRequestLocaleForTest } from "@/i18n/server";
+import { signCardEpoch } from "./bound";
 import { cacheKey, readCachedPng } from "./cache";
 import { type CardKind, cardCacheKind } from "./card-kinds";
 import { renderCard } from "./cards";
 import { cardOgImage, cardOgResponse, titleCardImage } from "./og";
+import { resetRateLimitForTest } from "./rate-limit";
 import { createShare } from "./share";
 
 const TOKEN = "abcdefghijklmnopqrstuvwxy";
@@ -685,4 +690,247 @@ test("a title card painted with a missing image is not kept, and the next reques
 	const img = await titleCardImage("tags", "ja");
 	assert.ok(Buffer.isBuffer(img));
 	assert.equal(paint.calls(), 2);
+});
+
+test("a plain epoch is ignored and a signed one is a new card", async () => {
+	const paint = paintStub();
+	fakeHosts({ render: paint.render });
+	const own = { locale: "en" as const };
+	const first = ok(await renderCard("u-signed-epoch", "hisb30", own));
+	assert.equal(paint.calls(), 1);
+	await new Promise((r) => setTimeout(r, 5));
+	const plain = ok(
+		await renderCard("u-signed-epoch", "hisb30", {
+			...own,
+			epoch: "1764547200000",
+		}),
+	);
+	assert.equal(paint.calls(), 1, "an unsigned epoch is ignored");
+	assert.equal(plain.etag, first.etag);
+	const before = process.env.AUTH_SECRET;
+	process.env.AUTH_SECRET = "test-auth-secret";
+	try {
+		const other = ok(
+			await renderCard("u-signed-epoch", "hisb30", {
+				...own,
+				epoch: signCardEpoch("u-other-epoch", "1764547200000"),
+			}),
+		);
+		assert.equal(paint.calls(), 1, "another user's epoch is ignored");
+		assert.equal(other.etag, first.etag);
+		const signed = ok(
+			await renderCard("u-signed-epoch", "hisb30", {
+				...own,
+				epoch: signCardEpoch("u-signed-epoch", "1764547200000"),
+			}),
+		);
+		assert.equal(paint.calls(), 2);
+		assert.notEqual(signed.etag, first.etag);
+	} finally {
+		if (before === undefined) delete process.env.AUTH_SECRET;
+		else process.env.AUTH_SECRET = before;
+	}
+});
+
+async function shareRoute(slug: string, kind: string, query = "") {
+	resetRateLimitForTest();
+	setRequestLocaleForTest("en");
+	try {
+		return await publicCard(
+			new Request(
+				`https://example.test/api/public/${slug}/card/${kind}${query}`,
+				{ headers: { "x-forwarded-for": "203.0.113.9" } },
+			),
+			{ params: Promise.resolve({ slug, kind }) },
+		);
+	} finally {
+		setRequestLocaleForTest();
+	}
+}
+
+test("the share route sends junk queries to the clean URL before any lookup or limit; the site's own URLs are answered", async () => {
+	const paint = paintStub();
+	const h = fakeHosts({ render: paint.render });
+	const slug = await createShare("u-share-clean");
+	const path = `/api/public/${slug}/card/hisb30`;
+	for (const query of [
+		"",
+		"?locale=en&style=classic",
+		"?locale=zh&style=timeline",
+		"?locale=ja&style=summary",
+		"?style=classic&locale=en",
+		"?download=1",
+		"?locale=en&style=classic&download=1",
+	]) {
+		const res = await shareRoute(slug, "hisb30", query);
+		assert.equal(res.status, 200, query);
+		assert.equal(
+			res.headers.get("cache-control"),
+			"public, s-maxage=300, stale-while-revalidate=86400",
+			query,
+		);
+		assert.equal(res.headers.get("location"), null, query);
+	}
+	const reads = h.reads.length;
+	const paints = paint.calls();
+	const cases: [string, string][] = [
+		["?locale=en&style=classic&x=1", "?locale=en&style=classic"],
+		[
+			"?locale=en&style=classic&epoch=1764570000000.abc",
+			"?locale=en&style=classic",
+		],
+		["?locale=en&locale=en&style=classic", "?locale=en&style=classic"],
+		["?locale=ko&style=classic", "?style=classic"],
+		["?locale=en&quality=fast", "?locale=en"],
+		["?locale=en&quality=high&style=classic", "?locale=en&style=classic"],
+		["?quality=fast&style=classic&download=1", "?style=classic&download=1"],
+		["?locale=en&style=table", "?locale=en"],
+		["?download=0", ""],
+		["?download=1&download=1", "?download=1"],
+		["?_=1", ""],
+	];
+	for (const [query, want] of cases) {
+		const res = await shareRoute(slug, "hisb30", query);
+		assert.equal(res.status, 308, query);
+		assert.equal(res.headers.get("location"), `${path}${want}`, query);
+		assert.equal(res.headers.get("cache-control"), "public, max-age=3600");
+	}
+	const unknown = await shareRoute("no-such-slug", "hisb30", "?x=1");
+	assert.equal(unknown.status, 308);
+	assert.equal(h.reads.length, reads, "no lookup for junk");
+	assert.equal(paint.calls(), paints, "no render for junk");
+	for (const [, want] of cases) {
+		assert.equal((await shareRoute(slug, "hisb30", want)).status, 200, want);
+	}
+	resetRateLimitForTest();
+	setRequestLocaleForTest("en");
+	try {
+		const from = (query: string) =>
+			publicCard(
+				new Request(`https://example.test${path}${query}`, {
+					headers: { "x-forwarded-for": "203.0.113.19" },
+				}),
+				{ params: Promise.resolve({ slug, kind: "hisb30" }) },
+			);
+		for (let i = 0; i < 40; i++) {
+			assert.equal((await from(`?n=${i}`)).status, 308);
+		}
+		assert.equal(
+			(await from("?locale=en&style=classic")).status,
+			200,
+			"the redirects did not count against the limit",
+		);
+	} finally {
+		setRequestLocaleForTest();
+	}
+});
+
+const WEBP = Buffer.from("fake-webp");
+
+function encodedPaints() {
+	let calls = 0;
+	const seen: unknown[] = [];
+	return {
+		calls: () => calls,
+		seen,
+		render: async (_id: string, _data?: unknown, opts?: unknown) => {
+			calls += 1;
+			seen.push(opts);
+			return {
+				bytes: WEBP,
+				mime: "image/webp",
+				ext: "webp",
+				width: 800,
+				height: 900,
+			};
+		},
+	};
+}
+
+test("a paint asks for the WebP display only, and the display is what memory serves", async () => {
+	const paint = encodedPaints();
+	fakeHosts({ render: paint.render });
+	const out = ok(await renderCard("u-enc", "hisb30", { locale: "en" }));
+	const asked = paint.seen[0] as { encoding?: unknown; alternates?: unknown };
+	assert.deepEqual(asked.encoding, { format: "webp", quality: 80, effort: 2 });
+	assert.equal(asked.alternates, undefined);
+	assert.equal(out.mime, "image/webp");
+	assert.deepEqual(out.bytes, WEBP);
+	const hit = ok(await renderCard("u-enc", "hisb30", { locale: "en" }));
+	assert.equal(hit.stats.cache, "hit");
+	assert.equal(hit.mime, "image/webp");
+	assert.deepEqual(hit.bytes, WEBP);
+	assert.equal(paint.calls(), 1);
+});
+
+test("the private card route answers WebP, download=1 the same image as an attachment, and an old quality parameter changes nothing", async () => {
+	const paint = encodedPaints();
+	fakeHosts({ render: paint.render });
+	resetRateLimitForTest();
+	setRequestLocaleForTest("en");
+	setSessionForTest("u-private-route");
+	try {
+		const get = (query: string) =>
+			privateCard(new Request(`https://example.test/api/card/hisb30${query}`), {
+				params: Promise.resolve({ kind: "hisb30" }),
+			});
+		const view = await get("?locale=en");
+		assert.equal(view.status, 200);
+		assert.equal(view.headers.get("content-type"), "image/webp");
+		assert.equal(view.headers.get("cache-control"), "private, no-cache");
+		assert.equal(view.headers.get("content-disposition"), null);
+		assert.deepEqual(Buffer.from(await view.arrayBuffer()), WEBP);
+		const old = await get("?locale=en&quality=high");
+		assert.equal(old.status, 200);
+		assert.equal(old.headers.get("etag"), view.headers.get("etag"));
+		const dl = await get("?locale=en&download=1");
+		assert.equal(dl.status, 200);
+		assert.equal(dl.headers.get("content-type"), "image/webp");
+		assert.equal(
+			dl.headers.get("content-disposition"),
+			'attachment; filename="hisb30.webp"',
+		);
+		assert.equal(dl.headers.get("cache-control"), "private, no-cache");
+		assert.equal(dl.headers.get("etag"), view.headers.get("etag"));
+		assert.deepEqual(Buffer.from(await dl.arrayBuffer()), WEBP);
+		assert.equal(paint.calls(), 1);
+	} finally {
+		setSessionForTest();
+		setRequestLocaleForTest();
+	}
+});
+
+test("the share route answers WebP, and download=1 the same image as an attachment under its cache header", async () => {
+	const paint = encodedPaints();
+	fakeHosts({ render: paint.render });
+	const slug = await createShare("u-share-dl");
+	const view = await shareRoute(slug, "hisb30", "?locale=en");
+	assert.equal(view.status, 200);
+	assert.equal(view.headers.get("content-type"), "image/webp");
+	assert.deepEqual(Buffer.from(await view.arrayBuffer()), WEBP);
+	const dl = await shareRoute(slug, "hisb30", "?locale=en&download=1");
+	assert.equal(dl.status, 200);
+	assert.equal(dl.headers.get("content-type"), "image/webp");
+	assert.equal(
+		dl.headers.get("content-disposition"),
+		'attachment; filename="hisb30.webp"',
+	);
+	assert.equal(
+		dl.headers.get("cache-control"),
+		"public, s-maxage=300, stale-while-revalidate=86400",
+	);
+	assert.deepEqual(Buffer.from(await dl.arrayBuffer()), WEBP);
+	assert.equal(paint.calls(), 1);
+});
+
+test("a share preview is cropped from the WebP display bytes", async () => {
+	const webp = await sharp({
+		create: { width: 16, height: 16, channels: 3, background: "#406020" },
+	})
+		.webp()
+		.toBuffer();
+	fakeHosts({ render: paintsThen(0, webp).render });
+	const crop = await cardOgImage("u-og-webp", "hisb30", "en");
+	assert.ok(Buffer.isBuffer(crop));
+	assert.equal((await sharp(crop).metadata()).format, "jpeg");
 });

@@ -34,10 +34,10 @@ test("the home page is static and leaves the session to the browser", () => {
 	assert.ok(!page.includes("auth("), "home/page.tsx must not call auth()");
 });
 
-test("the status page is regenerated every minute from a source the framework does not cache", () => {
+test("the status page is regenerated every five minutes from a source the framework does not cache", () => {
 	const page = source("status/page.tsx");
 	assert.ok(page.includes('export const dynamic = "error";'));
-	assert.ok(page.includes("export const revalidate = 60;"));
+	assert.ok(page.includes("export const revalidate = 300;"));
 	assert.ok(page.includes("refreshMs={revalidate * 1000}"));
 	assert.ok(page.includes("if (!isLocale(locale)) notFound();"));
 	const data = source("../../server/status.ts");

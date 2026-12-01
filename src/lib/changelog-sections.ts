@@ -3,6 +3,65 @@ import type { ChangeRelease } from "./changelog";
 /** Every release's items, newest first, loaded only when the dialog opens */
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-02",
+		sections: [
+			{
+				heading: { en: "PhiBot Save", zh: "PhiBot Save", ja: "PhiBot Save" },
+				items: [
+					{
+						en: "New and experimental: PhiBot Save. If TapTap's cloud does not work for you, the TapTap CN build of Phigros can sync its cloud save to PhiBot's own server instead. Get a tunnel for your phone, log in from the game with Discord, and your cards are read from that save.",
+						zh: "新增实验性功能 PhiBot Save：如果 TapTap 云端用不了，TapTap 国服版 Phigros 可以改为把云存档同步到 PhiBot 自己的服务器。为手机获取一条隧道，在游戏里用 Discord 登录，你的成绩图就会从这份存档读取。",
+						ja: "試験的な新機能 PhiBot Save：TapTap のクラウドが使えないときは、TapTap 中国版の Phigros のクラウドセーブを PhiBot 自身のサーバーに同期できます。スマートフォン用のトンネルを取得し、ゲームから Discord でログインすると、そのセーブデータからカードが描かれます。",
+						href: "/save-guide",
+					},
+					{
+						en: "Move save can now copy a save into PhiBot Save, or out of it.",
+						zh: "「迁移存档」现在可以把存档复制到 PhiBot Save，或从中复制出来。",
+						ja: "「セーブデータを移行」で、PhiBot Save へのコピーや PhiBot Save からのコピーができるようになりました。",
+						href: "/account/migrate",
+					},
+					{
+						en: "Lost a phone? Sign every game device out of PhiBot Save from its tunnel page.",
+						zh: "手机丢了？可以在 PhiBot Save 的隧道页面让所有游戏设备退出登录。",
+						ja: "端末をなくしたときは、PhiBot Save のトンネルのページですべてのゲーム端末をサインアウトできます。",
+						href: "/account/device",
+					},
+					{
+						en: "The terms of use and the privacy policy now cover PhiBot Save.",
+						zh: "使用条款和隐私政策已加入 PhiBot Save 的相关内容。",
+						ja: "利用規約とプライバシーポリシーに PhiBot Save についての内容を追加しました。",
+						href: "/privacy",
+					},
+				],
+			},
+		],
+	},
+	{
+		date: "2026-12-01",
+		sections: [
+			{
+				heading: { en: "Cards", zh: "成绩图", ja: "カード" },
+				items: [
+					{
+						en: "Bypass cache can now be used once every 3 hours.",
+						zh: "「绕过缓存」现在每 3 小时只能使用一次。",
+						ja: "「キャッシュを無視」は 3 時間に 1 回まで使えるようになりました。",
+					},
+					{
+						en: "Cards now load as smaller WebP images, so they appear sooner on slow connections. Download saves that same image.",
+						zh: "成绩图现在以更小的 WebP 图片加载，网络较慢时也能更快显示。「下载」保存的就是这张图片。",
+						ja: "カードがより小さな WebP 画像で読み込まれるようになり、回線が遅いときも早く表示されます。「ダウンロード」ではその画像がそのまま保存されます。",
+					},
+					{
+						en: "The Quality option is gone from Card options: every card now uses the same setting.",
+						zh: "「成绩图选项」里的「画质」已移除，所有成绩图现在都使用同一设置。",
+						ja: "「カードの設定」から「画質」がなくなり、すべてのカードが同じ設定を使うようになりました。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-11-30",
 		sections: [
 			{

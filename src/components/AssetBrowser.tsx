@@ -211,8 +211,9 @@ export function AssetBrowser({
 		const ac = new AbortController();
 		setFailed(false);
 		if (retried.current) stateRef.current?.focus();
-		fetch(`/api/assets${attempt ? `?r=${attempt}` : ""}`, {
+		fetch("/api/assets", {
 			signal: ac.signal,
+			cache: attempt ? "reload" : "default",
 		})
 			.then(async (res) => {
 				if (!res.ok) throw new Error(String(res.status));

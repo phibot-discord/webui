@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Save } from "@/phi/lib/save";
-import { resolveCardEpoch, saveRevision } from "./bound";
+import { resolveCardEpoch, saveRevision, signCardEpoch } from "./bound";
 
 function save(over: {
 	url?: string;
@@ -47,11 +47,65 @@ test("saveRevision changes only when the file or modified time changes", () => {
 	);
 });
 
-test("bypass epoch from the client wins over a stale KV read", () => {
-	assert.equal(resolveCardEpoch("1710000000000", ""), "1710000000000");
-	assert.equal(resolveCardEpoch("1710000000000", "1"), "1710000000000");
-	assert.equal(resolveCardEpoch(undefined, "1"), "1");
-	assert.equal(resolveCardEpoch("nope", "1"), "1");
+function withSecret<T>(secret: string | undefined, run: () => T): T {
+	const before = process.env.AUTH_SECRET;
+	if (secret === undefined) delete process.env.AUTH_SECRET;
+	else process.env.AUTH_SECRET = secret;
+	try {
+		return run();
+	} finally {
+		if (before === undefined) delete process.env.AUTH_SECRET;
+		else process.env.AUTH_SECRET = before;
+	}
+}
+
+test("a signed bypass epoch from the client wins over a stale KV read", () => {
+	withSecret("test-auth-secret", () => {
+		const token = signCardEpoch("u1", "1710000000000");
+		assert.match(token, /^1710000000000\.[\w-]{22}$/);
+		assert.equal(resolveCardEpoch(token, "", "u1"), "1710000000000");
+		assert.equal(resolveCardEpoch(token, "1", "u1"), "1710000000000");
+		assert.equal(resolveCardEpoch(` ${token} `, "1", "u1"), "1710000000000");
+	});
+});
+
+test("an epoch the server did not issue falls back to the stored one", () => {
+	withSecret("test-auth-secret", () => {
+		const token = signCardEpoch("u1", "1710000000000");
+		const signature = token.split(".")[1] ?? "";
+		const swapped = `${signature[0] === "A" ? "B" : "A"}${signature.slice(1)}`;
+		for (const requested of [
+			undefined,
+			"",
+			"nope",
+			"1710000000000",
+			"1710000000001",
+			`1710000000001.${signature}`,
+			`1710000000000.${swapped}`,
+			`1710000000000.${signature}x`,
+			`1710000000000.`,
+			`.${signature}`,
+			signCardEpoch("u2", "1710000000000"),
+		]) {
+			assert.equal(
+				resolveCardEpoch(requested, "1", "u1"),
+				"1",
+				String(requested),
+			);
+		}
+		const other = withSecret("another-secret", () =>
+			signCardEpoch("u1", "1710000000000"),
+		);
+		assert.notEqual(other, token);
+		assert.equal(resolveCardEpoch(other, "1", "u1"), "1");
+	});
+	const token = withSecret("test-auth-secret", () =>
+		signCardEpoch("u1", "1710000000000"),
+	);
+	withSecret(undefined, () => {
+		assert.equal(resolveCardEpoch(token, "1", "u1"), "1");
+		assert.equal(signCardEpoch("u1", "1710000000000"), "1710000000000");
+	});
 });
 
 test("refresh hands its token to updateSave and reads the epoch during the TapTap work", async () => {
@@ -250,4 +304,61 @@ test("loadBound passes the memo choice to the manual profile read", async () => 
 	assert.ok(!("error" in page) && page.manual === true);
 	assert.equal(reads.length, 2, "a page reads KV");
 	resetManualMemForTest();
+});
+
+test("refresh and bypass hand out epoch tokens the card route accepts", async () => {
+	const { bypassCardCache, refreshSave } = await import("./bound");
+	const TOKEN = "abcdefghijklmnopqrstuvwxy";
+	const kv = new Map<string, string>([
+		["phi:userToken:t1", TOKEN],
+		["phi:webCardEpoch:t1", "1700000000000"],
+	]);
+	const store = {
+		get: async (key: string) => kv.get(key),
+		set: async (key: string, value: string, opts?: { nx?: boolean }) => {
+			if (opts?.nx && kv.has(key)) return null;
+			kv.set(key, value);
+			return "OK";
+		},
+		ttlMs: async () => 60_000,
+		del: async (key: string) => {
+			kv.delete(key);
+			return 1;
+		},
+	};
+	(globalThis as Record<string, unknown>).__phiDataHost = Promise.resolve({
+		db: store,
+		store,
+		rt: { store: { isSessionTokenBanned: async () => false } },
+		lib: {
+			getToken: async (_rt: unknown, userId: string) =>
+				store.get(`phi:userToken:${userId}`),
+			loadSaveByToken: async () => save({}),
+			updateSave: async () => save({ iso: "2026-02-01T00:00:00.000Z" }),
+		},
+	});
+	const before = process.env.AUTH_SECRET;
+	process.env.AUTH_SECRET = "test-auth-secret";
+	try {
+		const refreshed = await refreshSave("t1");
+		assert.ok(!("error" in refreshed));
+		assert.notEqual(refreshed.epoch, "1700000000000");
+		assert.equal(resolveCardEpoch(refreshed.epoch, "", "t1"), "1700000000000");
+		const bypassed = await bypassCardCache("t1");
+		assert.ok(!("error" in bypassed));
+		const stored = kv.get("phi:webCardEpoch:t1") ?? "";
+		assert.match(stored, /^\d{13}$/);
+		assert.ok(bypassed.epoch.startsWith(`${stored}.`));
+		assert.equal(
+			resolveCardEpoch(bypassed.epoch, "1700000000000", "t1"),
+			stored,
+		);
+		assert.equal(
+			resolveCardEpoch(bypassed.epoch, "1700000000000", "t2"),
+			"1700000000000",
+		);
+	} finally {
+		if (before === undefined) delete process.env.AUTH_SECRET;
+		else process.env.AUTH_SECRET = before;
+	}
 });

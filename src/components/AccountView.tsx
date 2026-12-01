@@ -6,6 +6,7 @@ import Link from "@/components/LocaleLink";
 import { SignInStatus } from "@/components/landing/SignIn";
 import { SessionTokenRow } from "@/components/SessionTokenRow";
 import { useI18n } from "@/i18n/provider";
+import type { SaveSource } from "@/phi/lib/cloud-sync";
 
 export type AccountLinkError = "discord_taken" | "link_expired" | "link_failed";
 
@@ -13,12 +14,16 @@ export function AccountView({
 	viaTap,
 	tapLinked,
 	hasToken,
+	saveSource,
+	deviceSetup,
 	linkError,
 	linkedOk,
 }: {
 	viaTap: boolean;
 	tapLinked: boolean;
 	hasToken: boolean;
+	saveSource?: SaveSource;
+	deviceSetup: boolean;
 	linkError?: AccountLinkError;
 	linkedOk: boolean;
 }) {
@@ -62,6 +67,37 @@ export function AccountView({
 							<LinkDiscordButton />
 							<SignInStatus />
 						</form>
+					) : null}
+				</li>
+				<li className="account-method">
+					<div className="account-method-head">
+						<h2 id="save">{t.save}</h2>
+						{saveSource === "phibot" ? (
+							<span className="save-badge">{t.phibotSave}</span>
+						) : (
+							<span className={`account-state${saveSource ? " is-on" : ""}`}>
+								{saveSource ? t.taptap : t.notLinked}
+							</span>
+						)}
+					</div>
+					<p>
+						{saveSource === "phibot"
+							? t.savePhibotLede
+							: saveSource
+								? t.saveTaptapLede
+								: t.saveNone}
+					</p>
+					{deviceSetup ? (
+						<>
+							{saveSource === "phibot" ? null : <p>{t.savePhibotOffer}</p>}
+							<Link
+								className="btn btn-ghost btn-sm"
+								href="/account/device"
+								prefetch={false}
+							>
+								{t.deviceOpen}
+							</Link>
+						</>
 					) : null}
 				</li>
 				<SessionTokenRow hasToken={hasToken} />

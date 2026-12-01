@@ -10,7 +10,6 @@ import {
 	type OgPageData,
 	ogPageHtml,
 } from "./render/og-page";
-import type { PaintQuality } from "./render/paint-budget";
 import {
 	type AchievementsSnap,
 	achievementsSnapHtml,
@@ -35,6 +34,7 @@ import {
 import {
 	type App,
 	defineTemplate,
+	type RenderEncoding,
 	type RenderedImage,
 	type TemplateDefinition,
 } from "./sdk";
@@ -42,7 +42,8 @@ import {
 type RenderOpts = {
 	heightKey?: string;
 	height?: number;
-	paintQuality?: PaintQuality;
+	encoding?: RenderEncoding;
+	alternates?: RenderEncoding[];
 	signal?: AbortSignal;
 };
 

@@ -5,10 +5,7 @@ import { useState } from "react";
 import Link from "@/components/LocaleLink";
 import { SteadyButton } from "@/components/Tool";
 import { ToolAlert } from "@/components/ToolAlert";
-import {
-	cooldownSeconds,
-	useActionCooldown,
-} from "@/components/useActionCooldown";
+import { useActionCooldown } from "@/components/useActionCooldown";
 import { useI18n } from "@/i18n/provider";
 import { apiErrorText } from "@/lib/api-error";
 import type { RefreshSummary } from "@/lib/refresh-summary";
@@ -20,7 +17,7 @@ import {
 } from "@/lib/save-refresh";
 import { readJsonWithTapWait, tapWaitFailed } from "@/lib/tap-wait";
 import { fill } from "@/phi/lib/card-i18n";
-import { REFRESH_COOLDOWN_MS } from "@/server/cooldown";
+import { cooldownClock, REFRESH_COOLDOWN_MS } from "@/server/cooldown";
 
 export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 	const { m } = useI18n();
@@ -32,13 +29,10 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 	const { remaining, cooling, message, showError, clearError } =
 		useActionCooldown(cooldownMs, getRefreshUntil);
 
-	const wait = m.refresh.wait.replaceAll(
-		"{seconds}",
-		cooldownSeconds(remaining),
-	);
+	const wait = m.refresh.wait.replaceAll("{time}", cooldownClock(remaining));
 	const waitWide = m.refresh.wait.replaceAll(
-		"{seconds}",
-		cooldownSeconds(REFRESH_COOLDOWN_MS),
+		"{time}",
+		cooldownClock(REFRESH_COOLDOWN_MS),
 	);
 	const live = pending
 		? waitingTap

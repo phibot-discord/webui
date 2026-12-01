@@ -6,6 +6,7 @@ import { authed } from "@/server/authed";
 import { cardDownloadFilename } from "@/server/cache";
 import { type PaintStream, paintStream } from "@/server/card-stream";
 import {
+	CARD_FILE_EXT,
 	clampCount,
 	isCardKind,
 	RENDER_VERSION,
@@ -21,7 +22,6 @@ import {
 } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
-import { parsePaintQuality } from "@/server/render/paint-budget";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -46,7 +46,6 @@ export async function GET(
 		const tags = url.searchParams.get("tags");
 		const stats = url.searchParams.get("stats");
 		const sdP3 = url.searchParams.get("sdp3");
-		const qualityParam = url.searchParams.get("quality");
 		const download = url.searchParams.get("download") === "1";
 		const acceptLanguage = request.headers.get("accept-language");
 		const uiCookie = cookieLocale(request.headers);
@@ -58,8 +57,6 @@ export async function GET(
 				uiCookie,
 			fallbackLocale: negotiateLocale(undefined, acceptLanguage),
 			ifNoneMatch: request.headers.get("if-none-match"),
-			paintQuality:
-				qualityParam == null ? undefined : parsePaintQuality(qualityParam),
 			showTagAnalysis: tags === "1" ? true : tags === "0" ? false : undefined,
 			showRecordStats: stats === "1" ? true : stats === "0" ? false : undefined,
 			stddevExcludeP3: sdP3 === "1" ? true : sdP3 === "0" ? false : undefined,
@@ -74,7 +71,9 @@ export async function GET(
 			if ("error" in result) return localizedRenderError(result);
 			const res = cardResultResponse(result, {
 				cacheControl: result.transient ? "no-store" : PRIVATE_CACHE,
-				filename: download ? cardDownloadFilename(kind) : undefined,
+				filename: download
+					? cardDownloadFilename(kind, CARD_FILE_EXT)
+					: undefined,
 				renderVersion: RENDER_VERSION,
 			});
 			// Pages pick the chrome locale from this cookie only; seed it from the notes we just read

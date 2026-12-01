@@ -35,7 +35,11 @@ function asSide(raw: unknown): SaveSide | undefined {
 	if (!raw || typeof raw !== "object") return;
 	const side = raw as SaveSide;
 	if (typeof side.player !== "string") return;
-	return side.server === "cn" || side.server === "gb" ? side : undefined;
+	return side.server === "cn" ||
+		side.server === "gb" ||
+		side.server === "phibot"
+		? side
+		: undefined;
 }
 
 function asPreview(raw: unknown): MigratePreview | undefined {
@@ -50,8 +54,12 @@ function settle(qr: TapQr) {
 	qr.setError(undefined);
 }
 
-function serverLabel(bind: { cn: string; gb: string }, server: Server) {
-	return server === "gb" ? bind.gb : bind.cn;
+function serverLabel(
+	t: { serverCn: string; serverGb: string; serverPhibot: string },
+	server: Server,
+) {
+	if (server === "phibot") return t.serverPhibot;
+	return server === "gb" ? t.serverGb : t.serverCn;
 }
 
 async function connectVia(
@@ -84,9 +92,11 @@ const focusOnMount = (el: HTMLElement | null) => {
 export function MigratePanel({
 	bound,
 	tapOpens,
+	phibot,
 }: {
 	bound?: BoundAccount;
 	tapOpens: boolean;
+	phibot: boolean;
 }) {
 	const { m } = useI18n();
 	const t = m.migrate;
@@ -348,12 +358,16 @@ export function MigratePanel({
 											</button>
 										}
 									/>
+									{phibot && bound.server === "phibot" ? (
+										<p className="migrate-note">{t.phibotBoundHint}</p>
+									) : null}
 									<p className="migrate-or">{t.otherFrom}</p>
 								</>
 							) : null}
 							<SignIn
 								slot="from"
 								qr={fromQr}
+								phibot={phibot && bound?.server !== "phibot" ? "offer" : false}
 								otherBusy={boundBusy || resetting}
 								onReady={(data) => ready("from", data)}
 							/>
@@ -372,6 +386,9 @@ export function MigratePanel({
 					<SignIn
 						slot="to"
 						qr={toQr}
+						phibot={
+							phibot ? (from?.server === "phibot" ? "same" : "offer") : false
+						}
 						otherBusy={resetting}
 						note={toQr.server === "cn" ? t.realName : undefined}
 						onReady={(data) => ready("to", data)}
@@ -404,7 +421,7 @@ export function MigratePanel({
 								<SideRow
 									label={m.bind.server}
 									view={view}
-									cell={(s) => serverLabel(m.bind, s.server)}
+									cell={(s) => serverLabel(t, s.server)}
 								/>
 								<SideRow
 									label={t.player}
@@ -446,6 +463,9 @@ export function MigratePanel({
 					{view.to.server === "cn" ? (
 						<p className="migrate-note">{t.realName}</p>
 					) : null}
+					{view.to.server === "phibot" ? (
+						<p className="migrate-note">{t.phibotNote}</p>
+					) : null}
 					{alert}
 					<div className="migrate-actions">
 						<SteadyButton
@@ -480,15 +500,29 @@ export function MigratePanel({
 						{t.doneLede}
 					</p>
 					<ol className="migrate-steps">
-						{t.doneSteps.map((line) => (
+						{(done.to.server === "phibot"
+							? t.doneStepsPhibot
+							: t.doneSteps
+						).map((line) => (
 							<li key={line}>
 								{line.replaceAll(
 									"{server}",
-									serverLabel(m.bind, done.to.server),
+									done.to.server === "gb" ? m.bind.gb : m.bind.cn,
 								)}
 							</li>
 						))}
 					</ol>
+					{done.to.server === "phibot" ? (
+						<p>
+							<Link
+								className="btn btn-ghost btn-sm"
+								href="/save-guide"
+								prefetch={false}
+							>
+								{t.guide}
+							</Link>
+						</p>
+					) : null}
 					{asked === "bound" ? (
 						<p ref={focusOnMount} className="account-notice" tabIndex={-1}>
 							{t.bindDone}
@@ -633,19 +667,36 @@ function SignIn({
 	qr,
 	otherBusy,
 	note,
+	phibot,
 	onReady,
 }: {
 	slot: Slot;
 	qr: TapQr;
 	otherBusy: boolean;
 	note?: string;
+	phibot: "offer" | "same" | false;
 	onReady: (data: TapData) => boolean;
 }) {
 	const { m } = useI18n();
 	const t = m.migrate;
 	const ids = useId();
 	const [tokenBusy, setTokenBusy] = useState(false);
+	const [where, setWhere] = useState<"tap" | "phibot">("tap");
+	const [phibotBusy, setPhibotBusy] = useState(false);
 	const busy = qr.busy || otherBusy;
+
+	async function takePhibot() {
+		if (busy) return;
+		setPhibotBusy(true);
+		await connectVia(
+			qr,
+			() => fetch(`/api/migrate/${slot}/phibot`, { method: "POST" }),
+			onReady,
+			t.failed,
+			m.errors.tapapi_unavailable,
+		);
+		setPhibotBusy(false);
+	}
 
 	async function submitToken(token: string) {
 		setTokenBusy(true);
@@ -673,8 +724,64 @@ function SignIn({
 		},
 	};
 
+	const service = phibot ? (
+		<div className="bind-server">
+			<span className="field-label" id={`${ids}-where`}>
+				{t.whereLabel}
+			</span>
+			<fieldset className="seg" aria-labelledby={`${ids}-where`}>
+				<button
+					type="button"
+					aria-pressed={where === "tap"}
+					disabled={qr.showQr || busy}
+					onClick={() => setWhere("tap")}
+				>
+					{t.whereTap}
+				</button>
+				<button
+					type="button"
+					aria-pressed={where === "phibot"}
+					disabled={qr.showQr || busy}
+					onClick={() => setWhere("phibot")}
+				>
+					{t.wherePhibot}
+				</button>
+			</fieldset>
+		</div>
+	) : null;
+
+	if (phibot === "same" && where === "phibot")
+		return (
+			<>
+				{service}
+				<p className="migrate-note">{t.phibotSame}</p>
+			</>
+		);
+
+	if (phibot && where === "phibot")
+		return (
+			<>
+				{service}
+				<p className="migrate-note">
+					{slot === "from" ? t.phibotFrom : t.phibotTo}
+				</p>
+				<div className="migrate-actions">
+					<button
+						className="btn btn-primary"
+						type="button"
+						aria-disabled={busy || undefined}
+						aria-busy={phibotBusy || undefined}
+						onClick={() => void takePhibot()}
+					>
+						{phibotBusy ? t.connecting : t.phibotUse}
+					</button>
+				</div>
+			</>
+		);
+
 	return (
 		<>
+			{service}
 			<TapServerSeg
 				id={`${ids}-server`}
 				server={qr.server}
@@ -734,7 +841,7 @@ function AccountCard({
 						{server ? (
 							<div>
 								<dt>{m.bind.server}</dt>
-								<dd>{serverLabel(m.bind, server)}</dd>
+								<dd>{serverLabel(t, server)}</dd>
 							</div>
 						) : null}
 						{rks != null ? (

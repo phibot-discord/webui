@@ -3,7 +3,9 @@ import test from "node:test";
 import {
 	BYPASS_CACHE_COOLDOWN_MS,
 	claimCooldown,
+	cooldownClock,
 	cooldownRemaining,
+	REFRESH_COOLDOWN_MS,
 	retryAfterSec,
 } from "./cooldown";
 
@@ -57,6 +59,20 @@ test("cooldownRemaining is 0 when unlocked", async () => {
 	assert.equal(await cooldownRemaining(store, "missing"), 0);
 });
 
-test("bypass cache cooldown is 5 minutes", () => {
-	assert.equal(BYPASS_CACHE_COOLDOWN_MS, 5 * 60 * 1000);
+test("cache bypass cools down for 3 hours, refresh for 2 minutes", () => {
+	assert.equal(BYPASS_CACHE_COOLDOWN_MS, 3 * 60 * 60 * 1000);
+	assert.equal(REFRESH_COOLDOWN_MS, 2 * 60 * 1000);
+});
+
+test("the countdown reads as minutes and seconds, with hours when there are any", () => {
+	assert.equal(cooldownClock(BYPASS_CACHE_COOLDOWN_MS), "3:00:00");
+	assert.equal(cooldownClock(BYPASS_CACHE_COOLDOWN_MS - 1), "3:00:00");
+	assert.equal(cooldownClock(2 * 3600_000 + 5 * 60_000 + 9_000), "2:05:09");
+	assert.equal(cooldownClock(3600_000), "1:00:00");
+	assert.equal(cooldownClock(3600_000 - 1_000), "59:59");
+	assert.equal(cooldownClock(REFRESH_COOLDOWN_MS), "2:00");
+	assert.equal(cooldownClock(61_000), "1:01");
+	assert.equal(cooldownClock(9_000), "0:09");
+	assert.equal(cooldownClock(1), "0:01");
+	assert.equal(cooldownClock(0), "0:01", "never 0 while still cooling");
 });

@@ -76,6 +76,7 @@ export const nonCardRoutes = [
 	"/api/practice-list",
 	"/api/preview-source",
 	"/api/refresh",
+	"/api/save-relay/**",
 	"/api/search",
 	"/api/share",
 	"/api/session",

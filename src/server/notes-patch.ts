@@ -33,9 +33,6 @@ export function parseNotesPatch(
 	if (typeof b.stddevExcludeP3 === "boolean") {
 		patch.stddevExcludeP3 = b.stddevExcludeP3;
 	}
-	if (b.cardQuality === "high" || b.cardQuality === "fast") {
-		patch.cardQuality = b.cardQuality;
-	}
 	if (typeof b.cardBackground === "string") {
 		if (b.cardBackground === "") patch.cardBackground = "";
 		else {

@@ -1,9 +1,13 @@
-export type RenderedImage = {
+export type EncodedImage = {
 	bytes: Buffer;
 	mime: string;
 	ext: string;
+};
+
+export type RenderedImage = EncodedImage & {
 	width: number;
 	height: number;
+	alternates?: EncodedImage[];
 	missingImages?: string[];
 	timings?: {
 		htmlMs?: number;
@@ -17,6 +21,24 @@ export type RenderedImage = {
 };
 
 export type RenderFormat = "png" | "jpeg" | "webp";
+
+export type RenderEncoding = {
+	format: RenderFormat;
+	quality?: number;
+	effort?: number;
+};
+
+export function formatMime(format: RenderFormat): string {
+	return format === "jpeg"
+		? "image/jpeg"
+		: format === "webp"
+			? "image/webp"
+			: "image/png";
+}
+
+export function formatExt(format: RenderFormat): string {
+	return format === "jpeg" ? "jpg" : format;
+}
 
 type TemplateHelpers = {
 	compileArt: (page: string, data: Record<string, unknown>) => string;

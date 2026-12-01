@@ -10,7 +10,6 @@ test("every valid field lands in one patch", () => {
 		showTagAnalysis: false,
 		showRecordStats: true,
 		stddevExcludeP3: true,
-		cardQuality: "high",
 		cardBackground: "Song.A",
 		cardStyle: { kind: "b30", style: "table" },
 		b30AvgKind: "rank",
@@ -70,6 +69,18 @@ test("values of the wrong type are ignored", () => {
 	assert.ok("patch" in parsed);
 	assert.deepEqual(parsed.patch, { peerWait: true });
 	assert.deepEqual(parsed.reply, { ok: true, peerWait: true });
+});
+
+test("a card quality is no longer a setting", () => {
+	const parsed = parseNotesPatch(
+		{ cardQuality: "high", peerWait: true },
+		knownBackground,
+	);
+	assert.ok("patch" in parsed);
+	assert.deepEqual(parsed.patch, { peerWait: true });
+	assert.deepEqual(parseNotesPatch({ cardQuality: "fast" }, knownBackground), {
+		error: "bad_request",
+	});
 });
 
 test("an empty background clears it", () => {

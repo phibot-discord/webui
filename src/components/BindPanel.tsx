@@ -16,7 +16,7 @@ import { localePath } from "@/lib/locale-path";
 import { persistCardReload } from "@/lib/save-refresh";
 import { readJsonWithTapWait, tapWaitFailed } from "@/lib/tap-wait";
 
-export function BindPanel() {
+export function BindPanel({ saveRelay = false }: { saveRelay?: boolean }) {
 	const { m, locale } = useI18n();
 	const router = useRouter();
 	const ids = useId();
@@ -139,6 +139,22 @@ export function BindPanel() {
 						{m.bind.manualStart}
 					</Link>
 				</section>
+				{saveRelay ? (
+					<section className="bind-manual-col" aria-labelledby={`${ids}-relay`}>
+						<p className="bind-or" aria-hidden="true">
+							{m.bind.or}
+						</p>
+						<h2 id={`${ids}-relay`}>{m.bind.relayTitle}</h2>
+						<p className="lede">{m.bind.relayLede}</p>
+						<Link
+							className="btn btn-ghost"
+							href="/account/device"
+							prefetch={false}
+						>
+							{m.bind.relayStart}
+						</Link>
+					</section>
+				) : null}
 			</div>
 		</section>
 	);

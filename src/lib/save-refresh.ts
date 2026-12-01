@@ -122,7 +122,7 @@ export function persistBypassCooldown(remainMs: number) {
 
 export function persistBustEpoch(epoch: string) {
 	hydrateFromSession();
-	if (!/^\d{10,16}$/.test(epoch)) return;
+	if (!/^[\w.-]{1,96}$/.test(epoch)) return;
 	bustEpoch = epoch;
 	writeSession(BUST_EPOCH_KEY, epoch);
 }

@@ -8,6 +8,7 @@ import {
 	type UnlocksError,
 } from "@/lib/unlocks";
 import { logger } from "@/server/logger";
+import { cloudSyncBase, cloudSyncUrl } from "./cloud-sync";
 import { fetchSaveFile } from "./save-host";
 import { bodyCode, tapFetch, tapRegion } from "./tapapi";
 
@@ -416,10 +417,10 @@ type TapRegion = {
 	headers: Record<string, string>;
 };
 
-export function cloudRegion(isGlobal: boolean): TapRegion {
+export function cloudRegion(isGlobal: boolean, session?: string): TapRegion {
 	const r = tapRegion(isGlobal);
 	return {
-		baseUrl: r.lcBase,
+		baseUrl: cloudSyncBase(session) ?? r.lcBase,
 		headers: {
 			"X-LC-Id": r.clientId,
 			"X-LC-Key": r.appKey,
@@ -501,8 +502,8 @@ class SaveManager {
 	userInfo: string;
 	save: string;
 
-	constructor(isGlobal: boolean) {
-		const r = cloudRegion(isGlobal);
+	constructor(isGlobal: boolean, session?: string) {
+		const r = cloudRegion(isGlobal, session);
 		this.baseUrl = r.baseUrl;
 		this.headers = r.headers;
 		this.userInfo = `${this.baseUrl}/users/me`;
@@ -521,7 +522,9 @@ class SaveManager {
 			`{"user":{"__type":"Pointer","className":"_User","objectId":"${objectId}"}}`,
 		);
 		const data = await jsonGet<{ results?: RawCloudSave[] }>(
-			`${this.save}?skip=0&limit=100&where=${where}&include=cover,gameFile`,
+			cloudSyncUrl(
+				`${this.save}?skip=0&limit=100&where=${where}&include=cover,gameFile`,
+			),
 			{
 				...this.headers,
 				"X-LC-Session": session,
@@ -581,7 +584,7 @@ export class PhigrosUser {
 
 	async getSaveInfo() {
 		if (!this.session) throw new Error("SessionToken未设置");
-		const saveManager = new SaveManager(this.global);
+		const saveManager = new SaveManager(this.global, this.session);
 		const { saveInfo, playerInfo } = await saveManager.saveCheck(this.session);
 		if (!saveInfo) throw new Error("未找到存档QAQ！");
 		this.saveInfo = saveInfo;

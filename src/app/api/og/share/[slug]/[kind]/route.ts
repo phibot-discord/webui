@@ -1,6 +1,7 @@
 import { isLocale } from "@/i18n/config";
-import { ogPageUrl } from "@/lib/og";
+import { OG_QUERY, ogPageUrl } from "@/lib/og";
 import { isPublicKind } from "@/server/cards";
+import { junkQueryRedirect } from "@/server/clean-query";
 import { localizedError } from "@/server/i18n-http";
 import { withDiscordUid } from "@/server/logger";
 import { cardOgImage, cardOgResponse, ogRedirect } from "@/server/og";
@@ -14,6 +15,8 @@ export async function GET(
 	request: Request,
 	ctx: { params: Promise<{ slug: string; kind: string }> },
 ) {
+	const junk = junkQueryRedirect(request, OG_QUERY);
+	if (junk) return junk;
 	const { slug, kind } = await ctx.params;
 	if (!isPublicKind(kind)) return localizedError(404, "unknown_card");
 	const raw = new URL(request.url).searchParams.get("lang");

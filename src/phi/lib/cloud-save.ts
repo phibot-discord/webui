@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import { logger } from "@/server/logger";
+import { cloudSyncUrl } from "./cloud-sync";
 import { cloudRegion } from "./phigros";
 import { fetchSaveFile } from "./save-host";
 import { QINIU_HOST, TAPAPI_SAVE_TIMEOUT_MS, tapFetch } from "./tapapi";
@@ -91,9 +92,9 @@ async function lcCall<T>(
 	path: string,
 	init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
-	const r = cloudRegion(global);
+	const r = cloudRegion(global, session);
 	const json = init.body !== undefined;
-	const res = await tapFetch(`${r.baseUrl}${path}`, {
+	const res = await tapFetch(cloudSyncUrl(`${r.baseUrl}${path}`), {
 		method: init.method ?? "GET",
 		headers: {
 			...r.headers,

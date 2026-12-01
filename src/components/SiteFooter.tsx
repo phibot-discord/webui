@@ -73,12 +73,18 @@ export function SiteFooter() {
 						>
 							{m.assetRefresh.label}
 						</button>
-						<Link href="/status">{m.status.title}</Link>
+						<Link href="/status" prefetch={false}>
+							{m.status.title}
+						</Link>
 						<a href={REPO_URL} rel="noopener noreferrer" target="_blank">
 							{m.footer.source}
 						</a>
-						<Link href="/tos">{m.legal.terms}</Link>
-						<Link href="/privacy">{m.legal.privacy}</Link>
+						<Link href="/tos" prefetch={false}>
+							{m.legal.terms}
+						</Link>
+						<Link href="/privacy" prefetch={false}>
+							{m.legal.privacy}
+						</Link>
 					</div>
 				</nav>
 			</div>

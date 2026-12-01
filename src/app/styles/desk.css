@@ -43,6 +43,15 @@
 	color: var(--ink);
 }
 
+.save-badge {
+	padding: 0.1em 0.55em;
+	border-radius: var(--radius-sm);
+	background: var(--primary-soft);
+	color: var(--primary);
+	font-weight: 500;
+	white-space: nowrap;
+}
+
 .desk-meta time[title] {
 	text-decoration: underline dotted var(--line-strong);
 	text-underline-offset: 0.2em;

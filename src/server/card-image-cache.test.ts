@@ -4,11 +4,14 @@ import {
 	cardDownloadFilename,
 	cardEtag,
 	cardFilenameFromCacheKey,
+	cardR2Keys,
 } from "./cache";
 import {
+	CARD_DISPLAY,
 	type CardImageCacheInput,
 	cardCacheInput,
 	cardCacheParts,
+	cardEncodingPart,
 	cardSlot,
 	parseCachedHeight,
 } from "./card-image-cache";
@@ -20,7 +23,6 @@ function sample(over: Partial<CardImageCacheInput> = {}): CardImageCacheInput {
 		userId: "user",
 		saveRevision: "save-a",
 		locale: "locale:zh",
-		quality: "fast",
 		epoch: "0",
 		count: "33",
 		theme: "default",
@@ -35,13 +37,13 @@ function sample(over: Partial<CardImageCacheInput> = {}): CardImageCacheInput {
 	};
 }
 
-test("same save + language + quality + bust epoch reuse the JPEG cache id", () => {
+test("same save + language + bust epoch reuse the JPEG cache id", () => {
 	const a = cardEtag(cardCacheParts(sample(), "jpeg"));
 	const b = cardEtag(cardCacheParts(sample(), "jpeg"));
 	assert.equal(a, b);
 });
 
-test("save, language, quality, or cache bypass each get a new JPEG cache id", () => {
+test("save, language, or cache bypass each get a new JPEG cache id", () => {
 	const base = cardEtag(cardCacheParts(sample(), "jpeg"));
 	assert.notEqual(
 		base,
@@ -50,10 +52,6 @@ test("save, language, quality, or cache bypass each get a new JPEG cache id", ()
 	assert.notEqual(
 		base,
 		cardEtag(cardCacheParts(sample({ locale: "locale:en" }), "jpeg")),
-	);
-	assert.notEqual(
-		base,
-		cardEtag(cardCacheParts(sample({ quality: "high" }), "jpeg")),
 	);
 	assert.notEqual(
 		base,
@@ -69,8 +67,14 @@ test("a new levels revision gets a new JPEG cache id and keeps the slot version"
 		cardEtag(cardCacheParts(a, "jpeg")),
 		cardEtag(cardCacheParts(b, "jpeg")),
 	);
-	assert.equal(cardSlot(a).version, cardSlot(b).version);
-	assert.equal(cardSlot(a).version, cardSlot(sample()).version);
+	assert.equal(
+		cardSlot(a, CARD_DISPLAY).version,
+		cardSlot(b, CARD_DISPLAY).version,
+	);
+	assert.equal(
+		cardSlot(a, CARD_DISPLAY).version,
+		cardSlot(sample(), CARD_DISPLAY).version,
+	);
 	const parts = cardCacheParts(a, "jpeg");
 	assert.equal(parts.at(-3), "lv:0123456789ab");
 	assert.equal(parts.at(-2), "v32");
@@ -101,14 +105,14 @@ test("no levels revision keeps today's id", () => {
 	);
 });
 
-test("same save + language + quality reuse the height cache id", () => {
+test("same save + language reuse the height cache id", () => {
 	const a = cardEtag(cardCacheParts(sample(), "height"));
 	const b = cardEtag(cardCacheParts(sample(), "height"));
 	assert.equal(a, b);
 	assert.notEqual(a, cardEtag(cardCacheParts(sample(), "jpeg")));
 });
 
-test("save, language, or quality each get a new height cache id", () => {
+test("save or language each get a new height cache id", () => {
 	const base = cardEtag(cardCacheParts(sample(), "height"));
 	assert.notEqual(
 		base,
@@ -118,13 +122,9 @@ test("save, language, or quality each get a new height cache id", () => {
 		base,
 		cardEtag(cardCacheParts(sample({ locale: "locale:en" }), "height")),
 	);
-	assert.notEqual(
-		base,
-		cardEtag(cardCacheParts(sample({ quality: "high" }), "height")),
-	);
 });
 
-test("cache bypass keeps the height id when save language and quality stay", () => {
+test("cache bypass keeps the height id when save and language stay", () => {
 	assert.equal(
 		cardEtag(cardCacheParts(sample(), "height")),
 		cardEtag(cardCacheParts(sample({ epoch: "123" }), "height")),
@@ -168,6 +168,34 @@ test("b30 avg bar setting changes get a new JPEG cache id", () => {
 	assert.notEqual(
 		base,
 		cardEtag(cardCacheParts(sample({ background: "Song.0" }), "jpeg")),
+	);
+});
+
+test("the display WebP gets a key of its own, apart from the Discord bot's JPEG, under one version prefix", () => {
+	const input = sample();
+	const display = cardSlot(input, CARD_DISPLAY);
+	const bot = {
+		...display,
+		variant: cardCacheParts(input, "jpeg").join("|"),
+		format: "jpeg" as const,
+	};
+	const shown = cardR2Keys(display);
+	const theirs = cardR2Keys(bot);
+	assert.match(shown.key, /\.webp$/);
+	assert.match(theirs.key, /\.jpg$/);
+	assert.notEqual(shown.key, theirs.key);
+	assert.equal(theirs.current, shown.current, "the stale sweep keeps both");
+	assert.ok(shown.key.startsWith(shown.current));
+	assert.ok(theirs.key.startsWith(shown.current));
+	assert.equal(cardEncodingPart(CARD_DISPLAY), "webp80");
+	assert.notEqual(
+		cardEtag(cardCacheParts(input, "jpeg")),
+		cardEtag(cardCacheParts(input, "webp80")),
+	);
+	assert.equal(
+		cardCacheParts(input, "height").includes("webp80"),
+		false,
+		"the height id does not follow the encoding",
 	);
 });
 
@@ -218,7 +246,6 @@ test("leaving P3 out of the SD adds a key part only while it is on", () => {
 			userId: "u",
 			saveRevision: "s",
 			locale: "en",
-			paintQuality: "fast",
 			epoch: "",
 			count: 33,
 			notes: {
@@ -253,7 +280,6 @@ test("the avg key follows the badge mode the card draws", () => {
 			userId: "u",
 			saveRevision: "s",
 			locale: "en",
-			paintQuality: "fast",
 			epoch: "",
 			count: 33,
 			notes: {

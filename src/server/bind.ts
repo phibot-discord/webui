@@ -1,3 +1,4 @@
+import { isCloudSyncToken } from "@/phi/lib/cloud-sync";
 import { kvKey } from "@/phi/lib/const";
 import { evictOldest } from "@/phi/lib/lru";
 import type { PhiRuntime } from "@/phi/lib/runtime";
@@ -19,6 +20,7 @@ const QR_KEY = (userId: string) => kvKey("webQr", userId);
 const QR_LOCK = (userId: string) => kvKey("qrbind", userId);
 const QR_FINISH_LOCK = (userId: string) => kvKey("webQrLock", userId);
 const QR_FINISH_LOCK_MS = 3 * 60_000;
+const SAVE_LEFT = (userId: string) => kvKey("webSaveLeft", userId);
 
 export type QrStored = {
 	deviceId: string;
@@ -427,6 +429,26 @@ export async function switchBind(
 	return save;
 }
 
+export async function bindCloudSync(
+	userId: string,
+	token: string,
+): Promise<{ status: "bound" | "unchanged" } | BindErr> {
+	return withDiscordUid(userId, async () => {
+		const host = await getDataHost();
+		if ((await getToken(host.rt, userId)) === token)
+			return { status: "unchanged" };
+		try {
+			await ensureSongInfo();
+			await switchBind(host, userId, token, false);
+			await noteTokenUser(userId, token);
+			await host.db.del(SAVE_LEFT(userId));
+			return { status: "bound" };
+		} catch (err) {
+			return failBind(err);
+		}
+	});
+}
+
 /** After the token is written the bind has happened, so a failure here is only logged */
 function leaveManual(userId: string, bindStarted: number) {
 	return leaveManualMode(userId, bindStarted).catch((err) =>
@@ -452,12 +474,14 @@ async function unbindAccountFor(
 ): Promise<{ ok: true } | BindErr> {
 	const host = await getDataHost();
 	try {
+		const before = await getToken(host.rt, userId);
 		const had = await clearUser(host.rt, userId);
 		await clearQr(userId);
 		if (!had && !(await clearManual(userId)))
 			return { error: "not_bound", status: 409 };
 		await setCompareOptIn(userId, false);
 		await clearPracticeList(userId);
+		if (isCloudSyncToken(before)) await host.db.set(SAVE_LEFT(userId), "1");
 		return { ok: true };
 	} catch (err) {
 		logger.error("unbind failed", err);
@@ -467,4 +491,9 @@ async function unbindAccountFor(
 
 function clearQr(userId: string) {
 	return clearQrAt(QR_KEY(userId), QR_LOCK(userId));
+}
+
+export async function leftCloudSync(userId: string): Promise<boolean> {
+	const host = await getDataHost();
+	return Boolean(await host.db.get(SAVE_LEFT(userId)));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { BackgroundOption } from "@/components/BackgroundPicker";
 import { CardOptions, useNoteSetting } from "@/components/CardOptions";
 import { type CardView, CardViewer } from "@/components/CardViewer";
@@ -19,6 +19,7 @@ import { SongPicker } from "@/components/SongPicker";
 import { useI18n } from "@/i18n/provider";
 import type { CardStats } from "@/lib/card-stats";
 import { bumpCardReload } from "@/lib/save-refresh";
+import { prepareShareImage } from "@/lib/share-image";
 import type { CardStyle } from "@/phi/lib/card-styles";
 import type { B30AvgKind, RankBandShow, RankScope } from "@/phi/lib/notes";
 import {
@@ -27,10 +28,6 @@ import {
 	SONG_LEVELS,
 	type SongLevel,
 } from "@/server/card-kinds";
-import {
-	type PaintQuality,
-	parsePaintQuality,
-} from "@/server/render/paint-budget";
 
 function setParam(key: string, value: string | undefined) {
 	const url = new URL(window.location.href);
@@ -64,7 +61,6 @@ type StageProps = {
 	tagProfile?: { on: boolean };
 	recordStats?: { on: boolean };
 	stddevExcludeP3?: { on: boolean };
-	initialQuality?: PaintQuality;
 	persist?: boolean;
 	backgrounds?: BackgroundOption[];
 	initialBackground?: string;
@@ -149,7 +145,6 @@ function StageBody({
 	tagProfile,
 	recordStats,
 	stddevExcludeP3,
-	initialQuality = "fast",
 	persist = false,
 	backgrounds,
 	initialBackground = "",
@@ -169,12 +164,19 @@ function StageBody({
 	const [open, setOpen] = useState(false);
 	const [count, setCount] = useState(initialCount);
 	const [stats, setStats] = useState<CardStats>();
-	const [file, setFile] = useState<string>();
+	const [loaded, setLoaded] = useState<{ url: string; src: string }>();
 	const [view, setView] = useState<CardView>();
 	const [zoomRequest, setZoomRequest] = useState(0);
 	const [canShare, setCanShare] = useState(false);
-	const [shareFile, setShareFile] = useState<File>();
-	const [shareError, setShareError] = useState<string>();
+	const [shareFile, setShareFile] = useState<{ url: string; file: File }>();
+	const [actionError, setActionError] = useState<string>();
+	const sharing = useRef(false);
+	const onFile = useCallback((url?: string, src?: string) => {
+		setLoaded((prev) => {
+			if (!url || !src) return undefined;
+			return prev?.url === url && prev.src === src ? prev : { url, src };
+		});
+	}, []);
 
 	const save = <T,>(body: (v: T) => object) => (persist ? body : undefined);
 	const style = useNoteSetting<CardStyle>(
@@ -183,11 +185,6 @@ function StageBody({
 			? save((s: CardStyle) => ({ cardStyle: { kind, style: s } }))
 			: undefined,
 		{ onApply: (s) => setParam("style", s) },
-	);
-	const quality = useNoteSetting<PaintQuality>(
-		parsePaintQuality(initialQuality),
-		save((q: PaintQuality) => ({ cardQuality: q })),
-		{ onApply: (q) => setParam("quality", q) },
 	);
 	const tags = useNoteSetting(
 		tagProfile?.on ?? true,
@@ -236,7 +233,6 @@ function StageBody({
 	const u = new URL(srcBase, "http://local.invalid");
 	if (counted) u.searchParams.set("count", String(count));
 	u.searchParams.set("locale", locale);
-	u.searchParams.set("quality", quality.applied);
 	if (tagProfile) u.searchParams.set("tags", tags.applied ? "1" : "0");
 	if (recordStats) u.searchParams.set("stats", recStats.applied ? "1" : "0");
 	if (stddevExcludeP3) {
@@ -269,7 +265,7 @@ function StageBody({
 	]
 		.filter(Boolean)
 		.join("-")
-		.concat(".jpg");
+		.concat(".webp");
 	const size =
 		view?.width && view.height
 			? m.card.size
@@ -301,31 +297,47 @@ function StageBody({
 
 	useEffect(() => {
 		setShareFile(undefined);
-		if (!canShare || !file) return;
+		if (!canShare || !loaded) return;
 		let dead = false;
-		fetch(file)
-			.then((res) => res.blob())
-			.then((blob) => {
-				if (!dead)
-					setShareFile(new File([blob], filename, { type: "image/jpeg" }));
-			})
-			.catch(() => {});
+		let idle: number | undefined;
+		let timer: number | undefined;
+		const prepare = () => {
+			prepareShareImage(loaded.url, filename).then(
+				(file) => {
+					if (!dead) setShareFile({ url: loaded.url, file });
+				},
+				() => undefined,
+			);
+		};
+		if (typeof window.requestIdleCallback === "function") {
+			idle = window.requestIdleCallback(prepare, { timeout: 2_000 });
+		} else {
+			timer = window.setTimeout(prepare, 250);
+		}
 		return () => {
 			dead = true;
+			if (idle !== undefined) window.cancelIdleCallback(idle);
+			window.clearTimeout(timer);
 		};
-	}, [canShare, file, filename]);
+	}, [canShare, loaded, filename]);
+
+	const readyFile =
+		loaded && shareFile?.url === loaded.url ? shareFile.file : undefined;
 
 	async function share() {
-		if (!shareFile) return;
-		setShareError(undefined);
+		if (!readyFile || sharing.current) return;
+		sharing.current = true;
+		setActionError(undefined);
 		try {
 			await navigator.share({
-				files: [shareFile],
+				files: [readyFile],
 				title: `${name} · ${player}`,
 			});
 		} catch (err) {
 			if (err instanceof Error && err.name === "AbortError") return;
-			setShareError(m.card.shareFailed);
+			setActionError(m.card.shareFailed);
+		} finally {
+			sharing.current = false;
 		}
 	}
 
@@ -391,8 +403,8 @@ function StageBody({
 						</button>
 					)}
 					<span className="card-actions-sep" aria-hidden="true" />
-					{file ? (
-						<a className="btn btn-ghost" href={file} download={filename}>
+					{loaded ? (
+						<a className="btn btn-ghost" href={loaded.url} download={filename}>
 							<DownloadSimple aria-hidden="true" size={18} />
 							<span className="btn-label">{m.card.download}</span>
 						</a>
@@ -410,7 +422,7 @@ function StageBody({
 						<button
 							type="button"
 							className="btn btn-ghost"
-							aria-disabled={!shareFile || undefined}
+							aria-disabled={!readyFile || undefined}
 							onClick={() => void share()}
 						>
 							<ShareNetwork aria-hidden="true" size={18} />
@@ -419,9 +431,9 @@ function StageBody({
 					) : null}
 				</div>
 			</div>
-			{shareError ? (
+			{actionError ? (
 				<p className="field-error card-share-error" role="alert">
-					{shareError}
+					{actionError}
 				</p>
 			) : null}
 			<div className="card-options-panel" id={panelId} hidden={!open}>
@@ -431,7 +443,6 @@ function StageBody({
 					style={style}
 					count={counted ? count : undefined}
 					onCount={counted ? onCount : undefined}
-					quality={quality}
 					backgrounds={persist ? backgrounds : undefined}
 					background={persist && backgrounds ? background : undefined}
 					tags={tagProfile ? tags : undefined}
@@ -453,7 +464,7 @@ function StageBody({
 				defaultSize={defaultCardSize(kind, shape)}
 				hold={hold}
 				onStats={setStats}
-				onFile={setFile}
+				onFile={onFile}
 				onView={setView}
 				zoomRequest={zoomRequest}
 			/>

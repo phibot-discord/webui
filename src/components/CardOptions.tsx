@@ -15,7 +15,6 @@ import { createNoteSaves } from "@/lib/note-saves";
 import type { CardStyle } from "@/phi/lib/card-styles";
 import type { B30AvgKind, RankBandShow, RankScope } from "@/phi/lib/notes";
 import type { CardKind } from "@/server/card-kinds";
-import type { PaintQuality } from "@/server/render/paint-budget";
 
 const PEER_KINDS = [
 	"none",
@@ -210,7 +209,6 @@ export function CardOptions({
 	style,
 	count,
 	onCount,
-	quality,
 	backgrounds,
 	background,
 	tags,
@@ -229,7 +227,6 @@ export function CardOptions({
 	style: NoteSetting<CardStyle>;
 	count?: number;
 	onCount?: (next: number) => void;
-	quality: NoteSetting<PaintQuality>;
 	backgrounds?: BackgroundOption[];
 	background?: NoteSetting<string>;
 	tags?: NoteSetting<boolean>;
@@ -286,17 +283,6 @@ export function CardOptions({
 			{count != null && onCount ? (
 				<CountSelect value={count} onChange={onCount} />
 			) : null}
-			<SegRadio
-				legend={card.quality}
-				value={quality.value}
-				status={saving(quality)}
-				error={failed(quality)}
-				options={[
-					{ value: "fast", label: card.qualityFast },
-					{ value: "high", label: card.qualityHigh },
-				]}
-				onChange={quality.set}
-			/>
 			{peer ? (
 				<SegRadio
 					legend={card.peer}

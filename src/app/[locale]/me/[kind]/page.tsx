@@ -22,7 +22,6 @@ import { clampCount, isCardKind, parseSongLevel } from "@/server/card-kinds";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { pageOg } from "@/server/og-meta";
-import { parsePaintQuality } from "@/server/render/paint-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +47,6 @@ export default async function KindPage({
 	params: Promise<{ kind: string }>;
 	searchParams: Promise<{
 		count?: string;
-		quality?: string;
 		style?: string;
 		chart?: string;
 		level?: string;
@@ -83,7 +81,6 @@ export default async function KindPage({
 					rks={rks}
 					counted={counted}
 					initialCount={clampCount(q.count)}
-					initialQuality={parsePaintQuality(q.quality ?? notes.cardQuality)}
 					persist
 					tagProfile={
 						tagged ? { on: notes.showTagAnalysis !== false } : undefined

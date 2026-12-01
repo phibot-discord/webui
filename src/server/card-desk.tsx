@@ -10,6 +10,7 @@ import { ShareToggle } from "@/components/ShareToggle";
 import { UnbindButton } from "@/components/UnbindButton";
 import { getMessages, localeHref } from "@/i18n/server";
 import { displayPlayerId, displayRks } from "@/lib/player-display";
+import { type SaveSource, saveSourceOf } from "@/phi/lib/cloud-sync";
 import {
 	type Bound,
 	lastSyncedIso,
@@ -23,6 +24,7 @@ export type CardDeskProps = {
 	title: string;
 	rks: string;
 	lastSyncedIso: string | undefined;
+	saveSource: SaveSource | undefined;
 	note: string | undefined;
 	tools: ReactNode;
 };
@@ -54,6 +56,7 @@ export async function loadCardDesk(
 			title: displayPlayerId(got.save.saveInfo.PlayerId),
 			rks: displayRks(got.save.saveInfo.summary?.rankingScore),
 			lastSyncedIso: lastSyncedIso(got.save),
+			saveSource: saveSourceOf(got.token),
 			note: got.manual ? m.manual.deskNote : undefined,
 			tools: (
 				<>

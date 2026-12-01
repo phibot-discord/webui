@@ -12,7 +12,7 @@ export type LegalDoc = {
 	sections: LegalSection[];
 };
 
-export const LEGAL_UPDATED = "2026-11-21";
+export const LEGAL_UPDATED = "2026-12-02";
 
 const GITHUB = "https://github.com/phibot-discord/webui";
 
@@ -42,12 +42,13 @@ export const terms: Record<Locale, LegalDoc> = {
 			{
 				id: "account",
 				title: "Your account and your save",
-				tldr: "Bind only your own save; PhiBot reads it, never changes it, and you can unbind any time.",
+				tldr: "Bind only your own save; PhiBot writes to a save only when you move it, and you can unbind any time.",
 				body: [
 					[
 						"You sign in with Discord or TapTap. Keep that account secure: what happens under it is your responsibility.",
 						"Bind only a Phigros save that is yours. Binding stores a session token that lets PhiBot read the save; the privacy policy explains what is kept.",
-						"PhiBot reads your save to draw cards. It does not change your save.",
+						"PhiBot reads your save to draw cards and does not change it. Only Move save writes a save, to the To account, and only when you start it.",
+						"PhiBot Save is optional and experimental. If you sync the game to it, your save is kept on PhiBot's own server, where it can be lost or stop working. Keep a copy elsewhere if the save matters to you.",
 						"You can unbind at any time. Unbinding deletes the stored token.",
 						"Scores you type in by hand are drawn as you typed them. You can clear them at any time.",
 					],
@@ -107,7 +108,7 @@ export const terms: Record<Locale, LegalDoc> = {
 				tldr: "Free and as is: it can break, be wrong or shut down.",
 				body: [
 					"PhiBot is provided as is, for free. It may be slow or down, lose data, or show wrong numbers. RKS, rankings and estimates are worked out by PhiBot or come from third parties such as phib19.top and kyou.net.cn, and can differ from the game.",
-					"Binding uses the same cloud login as the game. PhiBot only reads your save, but nobody can promise how Pigeon Games or TapTap treat third-party tools.",
+					"Binding uses the same cloud login as the game. Nobody can promise how Pigeon Games or TapTap treat third-party tools, PhiBot Save included, which stands in for TapTap's own cloud.",
 					"Features can change or stop at any time, the whole service included.",
 				],
 			},
@@ -164,12 +165,13 @@ export const terms: Record<Locale, LegalDoc> = {
 			{
 				id: "account",
 				title: "你的账号和存档",
-				tldr: "只绑定自己的存档；PhiBot 只读不改，你可以随时解绑。",
+				tldr: "只绑定自己的存档；只有在你迁移存档时 PhiBot 才会写入存档，你可以随时解绑。",
 				body: [
 					[
 						"你通过 Discord 或 TapTap 登录。请保管好账号，账号下发生的操作由你负责。",
 						"只绑定属于你自己的 Phigros 存档。绑定会保存一个会话令牌，PhiBot 用它读取存档；具体保存哪些内容见隐私政策。",
-						"PhiBot 只读取存档来生成成绩图，不会修改你的存档。",
+						"PhiBot 读取存档来生成成绩图，不会修改它。只有「迁移存档」会写入存档，而且只在你开始迁移时写入「目标」账号。",
+						"PhiBot Save 是可选的实验性功能。如果你把游戏同步到它，你的存档会保存在 PhiBot 自己的服务器上，可能丢失或无法使用。如果这份存档对你很重要，请在别处另留一份。",
 						"你可以随时解绑。解绑会删除保存的令牌。",
 						"手动录入的成绩按你填写的内容出图，你可以随时清除。",
 					],
@@ -229,7 +231,7 @@ export const terms: Record<Locale, LegalDoc> = {
 				tldr: "免费、按现状提供：可能出错、宕机或停止服务。",
 				body: [
 					"PhiBot 免费提供，按现状提供。它可能变慢、宕机、丢失数据或显示错误的数字。RKS、排名和估算由 PhiBot 计算或来自 phib19.top、kyou.net.cn 等第三方，可能与游戏内不同。",
-					"绑定使用与游戏相同的云端登录。PhiBot 只读取存档，但无法保证 Pigeon Games 或 TapTap 如何看待第三方工具。",
+					"绑定使用与游戏相同的云端登录。无法保证 Pigeon Games 或 TapTap 如何看待第三方工具，包括代替 TapTap 云端的 PhiBot Save。",
 					"功能可能随时变更或停止，包括整个服务。",
 				],
 			},
@@ -286,12 +288,13 @@ export const terms: Record<Locale, LegalDoc> = {
 			{
 				id: "account",
 				title: "あなたのアカウントとセーブデータ",
-				tldr: "連携できるのはご自身のセーブデータだけです。PhiBot は読み取るだけで変更せず、連携はいつでも解除できます。",
+				tldr: "連携できるのはご自身のセーブデータだけです。PhiBot がセーブデータに書き込むのはセーブデータの移行のときだけで、連携はいつでも解除できます。",
 				body: [
 					[
 						"Discord または TapTap でサインインします。そのアカウントは安全に管理してください。アカウントで行われた操作の責任はあなたにあります。",
 						"連携できるのは、あなた自身の Phigros セーブデータのみです。連携すると、PhiBot がセーブデータを読み取るためのセッショントークンが保存されます。保存される内容はプライバシーポリシーに記載しています。",
-						"PhiBot はカードを描くためにセーブデータを読み取りますが、セーブデータを変更することはありません。",
+						"PhiBot はカードを描くためにセーブデータを読み取りますが、変更はしません。セーブデータに書き込むのは「セーブデータを移行」だけで、あなたが開始したときに移行先のアカウントへ書き込みます。",
+						"PhiBot Save は任意で使える試験的な機能です。ゲームを同期すると、セーブデータは PhiBot 自身のサーバーに保存され、失われたり使えなくなったりすることがあります。大切なセーブデータは、別の場所にも残しておいてください。",
 						"連携はいつでも解除できます。解除すると、保存されたトークンは削除されます。",
 						"手入力したスコアは入力したとおりに描かれます。いつでも消去できます。",
 					],
@@ -351,7 +354,7 @@ export const terms: Record<Locale, LegalDoc> = {
 				tldr: "無料かつ現状有姿での提供です。不具合、誤り、サービス終了が起こることがあります。",
 				body: [
 					"PhiBot は現状有姿で、無料で提供されます。動作が遅い、停止する、データが失われる、数値が誤っているといったことが起こりえます。RKS、ランキング、推定値は PhiBot が計算するか、phib19.top や kyou.net.cn などの第三者から取得したもので、ゲーム内の値と異なる場合があります。",
-					"連携にはゲームと同じクラウドログインを使います。PhiBot はセーブデータを読み取るだけですが、Pigeon Games や TapTap がサードパーティ製ツールをどう扱うかは、誰にも保証できません。",
+					"連携にはゲームと同じクラウドログインを使います。Pigeon Games や TapTap がサードパーティ製ツールをどう扱うかは、誰にも保証できません。TapTap のクラウドの代わりになる PhiBot Save も同様です。",
 					"機能は、サービス全体を含め、いつでも変更または終了されることがあります。",
 				],
 			},
@@ -399,6 +402,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"PhiBot keeps what it needs to draw your cards: who you are signed in as, a session token for your Phigros save, and your card settings.",
 						"Some card features send scores to phib19.top to work out ranks and comparisons. Your name and account are not sent. The tag profile is worked out by PhiBot itself and sends nothing.",
 						"Extras you switch on yourself (comparing, the RKS badge, the Guess the song leaderboard) show more to other people, and each can be switched off.",
+						"If you sync the game to PhiBot Save, your Phigros save itself is kept on PhiBot's own server; the PhiBot Save section below says what that adds.",
 						"Nothing is sold, and there are no ads or tracking cookies.",
 						"You can unbind your save at any time, and ask for everything else to be deleted.",
 					],
@@ -421,10 +425,26 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**Guess the song.** When you play a daily puzzle signed in, by illustration or by ear (each is kept on its own): when you pressed Start, your guesses and skips, and the result. If you solve it with “Show me on the leaderboard” ticked, your display name, number of tries and time go on that puzzle's leaderboard for the day.",
 						"**Card images.** Drawn cards are cached so the same card is not drawn twice.",
 						"**Logs.** Server logs record requests and errors with your user ID, to find and fix problems.",
-						"**Page views.** Vercel Analytics counts page views without cookies.",
 					],
 					"Cookies keep you signed in and remember your language and theme; short-lived ones carry a sign-in from one step to the next. Your browser also remembers small choices, such as a dismissed notice, and your Guess the song progress when you play practice puzzles or play signed out.",
 					"**Score downloads** (CSV or JSON from the More menu) are made when you ask and are not kept. Song pages, chart versions, targets, progress and the RKS trend are worked out from the data above and keep nothing new. The practice list on the Targets page is the one exception and is listed above.",
+				],
+			},
+			{
+				id: "phibot-save",
+				title: "PhiBot Save",
+				tldr: "If you sync the game to PhiBot Save, your save and the game's sign-in for it are kept on PhiBot's own server.",
+				body: [
+					"PhiBot Save is an optional, experimental save server that PhiBot runs at save.phibot.dev for the TapTap CN build of Phigros. Nothing below is kept unless you use it.",
+					[
+						"**Account.** Your Discord user ID and display name, plus IDs and a session token made up for you there. If the game sets a nickname, that too.",
+						"**Your save.** The save records the game writes and the save files themselves: the current file, and the one before it as a backup. Older files are deleted when a newer save replaces them.",
+						"**Game sign-ins.** A sign-in in progress (10 minutes), a one-time code (5 minutes), and the login the game keeps on each device (the 10 newest).",
+						"**Tunnels.** The device name you type, the tunnel's keys and when it ends. A tunnel is deleted a day after it ends.",
+						"**Diagnostics.** The newest few hundred game requests the server refused or could not answer: their path, query, status and app name, without bodies, file keys or tokens. Rate limits count requests per IP address for a minute and keep nothing.",
+						"**The relay.** While a tunnel is on, the game's sign-in and save requests to TapTap's addresses go through PhiBot's relay, which unwraps them and passes them to the save server. Other apps' name lookups pass through it too and are answered as usual. Apart from error messages, the relay keeps no record of either. Its certificate is only valid for TapTap's own addresses.",
+					],
+					"**Cloudflare** hosts the save server, its database and its logs, which are kept for a few days. Discord is used for sign-in. Unbinding on this site only removes the link to your PhiBot save: the save stays on PhiBot Save until you ask for it to be deleted. Signing your devices out on the tunnel page ends every game login at once.",
 				],
 			},
 			{
@@ -458,7 +478,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 				title: "How long it is kept",
 				tldr: "Kept while you use PhiBot; unbinding deletes your token and save at once; Guess the song data goes after 60 days.",
 				body: [
-					"Your data stays while you use PhiBot. Unbinding deletes the session token and the cached save straight away. Unbinding on the site also deletes your practice list. Score history, settings, manual scores and your share link stay until you clear them or ask for deletion. Turning sharing off also removes the compare setting, and unbinding turns comparing off. Guess the song runs and leaderboard entries are deleted after 60 days. Cached card images and logs are removed over time. A dare link stops working 30 days after you made it.",
+					"Your data stays while you use PhiBot. Unbinding deletes the session token and the cached save straight away. Unbinding on the site also deletes your practice list. Score history, settings, manual scores and your share link stay until you clear them or ask for deletion. Turning sharing off also removes the compare setting, and unbinding turns comparing off. Guess the song runs and leaderboard entries are deleted after 60 days. Cached card images and logs are removed over time. A dare link stops working 30 days after you made it. Your PhiBot Save account and save stay until you ask for them to be deleted.",
 				],
 			},
 			{
@@ -472,6 +492,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"Turn Allow compare off from the Share link menu.",
 						"Untick “Show me on the leaderboard” on the Guess the song page to take your entry off.",
 						"Download your scores from More, then Download scores.",
+						"Sign every game device out of PhiBot Save on its tunnel page.",
 						"Ask for a copy of your data, a correction, or deletion of everything tied to your account on [GitHub](" +
 							GITHUB +
 							"). Depending on where you live (under the GDPR, for example), these are also legal rights.",
@@ -523,6 +544,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"PhiBot 只保存生成成绩图所需的数据：你的登录身份、Phigros 存档的会话令牌，以及你的成绩图设置。",
 						"部分成绩图功能会把成绩发送到 phib19.top，用于计算排名和对比，不会发送你的名字或账号。标签画像由 PhiBot 自行计算，不会发送任何数据。",
 						"你自己打开的附加功能（对比、RKS 徽章、猜曲绘排行榜）会向他人展示更多信息，每一项都可以关闭。",
+						"如果你把游戏同步到 PhiBot Save，你的 Phigros 存档本身会保存在 PhiBot 自己的服务器上；下面的「PhiBot Save」一节说明了因此多保存的内容。",
 						"不出售数据，没有广告，也没有追踪 Cookie。",
 						"你可以随时解绑存档，也可以要求删除其余所有数据。",
 					],
@@ -545,10 +567,26 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**猜曲绘与听歌识曲**：登录后玩任一每日题时，分别保存你点击「开始」的时间、你的答案（包括跳过）和结果。如果你勾选了「在排行榜上显示我」并猜中，你的显示名称、尝试次数和用时会出现在该题当天的排行榜上。",
 						"**成绩图图片**：生成的成绩图会被缓存，避免重复生成。",
 						"**日志**：服务器日志会记录请求和错误以及你的用户 ID，用于排查问题。",
-						"**页面访问**：Vercel Analytics 统计页面访问量，不使用 Cookie。",
 					],
 					"Cookie 用于保持登录、记住你的语言和主题；登录过程中还会用到短期 Cookie。浏览器也会记住一些小选择，例如已关闭的通知，以及你玩练习题或未登录时的猜曲绘进度。",
 					"**成绩下载**（在「更多」菜单中导出 CSV 或 JSON）在你请求时生成，不会保存。曲目页、谱面版本、推分目标、完成度和 RKS 走势都由上述数据计算得出，不会额外保存任何内容。推分目标页面上的练习清单是唯一的例外，已在上面列出。",
+				],
+			},
+			{
+				id: "phibot-save",
+				title: "PhiBot Save",
+				tldr: "如果你把游戏同步到 PhiBot Save，你的存档以及游戏为此保存的登录会存放在 PhiBot 自己的服务器上。",
+				body: [
+					"PhiBot Save 是 PhiBot 在 save.phibot.dev 运营的可选、实验性存档服务器，面向 TapTap 国服版 Phigros。不使用它，下面的内容都不会保存。",
+					[
+						"**账号**：你的 Discord 用户 ID 和显示名称，以及在那里为你生成的 ID 和会话令牌。如果游戏设置了昵称，也会保存。",
+						"**你的存档**：游戏写入的存档记录和存档文件本身：当前文件，以及作为备份的上一个文件。新的存档替换它们后，更早的文件会被删除。",
+						"**游戏登录**：进行中的登录（10 分钟）、一次性登录码（5 分钟），以及游戏在每台设备上保存的登录（保留最新 10 个）。",
+						"**隧道**：你填写的设备名称、隧道密钥和到期时间。隧道结束一天后删除。",
+						"**诊断记录**：服务器拒绝或无法处理的最近几百条游戏请求：路径、查询参数、状态和应用名称，不含请求内容、文件密钥或令牌。频率限制按 IP 地址统计一分钟内的请求数，不保存任何内容。",
+						"**中转服务器**：隧道开启时，游戏发往 TapTap 地址的登录和存档请求会经过 PhiBot 的中转服务器，由它解开后转交给存档服务器。其他应用的域名解析也会经过它，并照常应答。除错误信息外，中转服务器不记录这两类内容。它的证书只对 TapTap 自己的地址有效。",
+					],
+					"**Cloudflare** 托管存档服务器、它的数据库和日志，日志保留数天。登录使用 Discord。在本站解绑只会解除与 PhiBot 存档的关联：存档会一直留在 PhiBot Save 上，直到你要求删除。在隧道页面让设备退出登录，会一次结束所有游戏登录。",
 				],
 			},
 			{
@@ -582,7 +620,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 				title: "保存多久",
 				tldr: "使用期间保留；解绑立即删除令牌和存档缓存；猜曲绘数据 60 天后删除。",
 				body: [
-					"你使用 PhiBot 期间数据会一直保留。解绑会立即删除会话令牌和存档缓存。在网站上解绑还会删除你的练习清单。成绩历史、设置、手动成绩和分享链接会保留到你清除或要求删除为止。关闭分享会同时删除对比设置，解绑会关闭对比。猜曲绘记录和排行榜条目会在 60 天后删除。成绩图缓存和日志会随时间清理。挑战链接在创建 30 天后失效。",
+					"你使用 PhiBot 期间数据会一直保留。解绑会立即删除会话令牌和存档缓存。在网站上解绑还会删除你的练习清单。成绩历史、设置、手动成绩和分享链接会保留到你清除或要求删除为止。关闭分享会同时删除对比设置，解绑会关闭对比。猜曲绘记录和排行榜条目会在 60 天后删除。成绩图缓存和日志会随时间清理。挑战链接在创建 30 天后失效。PhiBot Save 上的账号和存档会保留到你要求删除为止。",
 				],
 			},
 			{
@@ -596,6 +634,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"在「分享链接」菜单中关闭允许对比。",
 						"在猜曲绘页面取消勾选「在排行榜上显示我」即可移除你的条目。",
 						"在「更多」菜单中选择「下载成绩」导出你的成绩。",
+						"在 PhiBot Save 的隧道页面让所有游戏设备退出登录。",
 						"在 [GitHub](" +
 							GITHUB +
 							") 上要求导出、更正或删除与你账号相关的全部数据。根据你所在地区的法律（例如 GDPR），这些也是你的法定权利。",
@@ -647,6 +686,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"PhiBot は、カードを描くのに必要なものだけを保存します。サインインしているアカウント、Phigros セーブデータのセッショントークン、カードの設定です。",
 						"一部のカード機能は、ランクや比較を計算するために phib19.top へスコアを送ります。あなたの名前やアカウントは送られません。タグプロフィールは PhiBot 自身が計算し、何も送信しません。",
 						"ご自身でオンにする追加機能（比較、RKS バッジ、曲当てクイズのランキング）は、他の人により多くの情報を見せます。いずれもオフにできます。",
+						"ゲームを PhiBot Save に同期すると、Phigros のセーブデータそのものが PhiBot 自身のサーバーに保存されます。それによって増えるものは、下の「PhiBot Save」の節にあります。",
 						"何も販売せず、広告や追跡用 Cookie もありません。",
 						"セーブデータの連携はいつでも解除でき、それ以外のすべてについても削除を依頼できます。",
 					],
@@ -669,10 +709,26 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**曲当てクイズ。** サインインしてデイリー問題（イラストで当てる・耳で当てる、それぞれ別々）をプレイしたときの、スタートを押した時刻、推測とスキップ、結果。「ランキングに表示する」にチェックを入れて正解した場合は、表示名、試行回数、所要時間がその問題のその日のランキングに載ります。",
 						"**カード画像。** 同じカードを二度描かないよう、描いたカードはキャッシュされます。",
 						"**ログ。** 問題を見つけて修正するため、サーバーログにリクエストとエラーがユーザー ID とともに記録されます。",
-						"**ページビュー。** Vercel Analytics が Cookie を使わずにページビュー数を集計します。",
 					],
 					"Cookie は、サインイン状態の維持と、言語やテーマの記憶に使います。サインインの途中経過を次のステップへ引き継ぐ短期間の Cookie もあります。ブラウザには、閉じた通知などの小さな選択や、練習問題をプレイしたとき、またはサインインせずにプレイしたときの曲当てクイズの進行状況も保存されます。",
 					"**スコアのダウンロード**（「その他」メニューの CSV または JSON）は、ご依頼のときに作成され、保存されません。曲ページ、譜面バージョン、目標、進捗、RKS の推移は、上記のデータから計算されるもので、新たに保存されるものはありません。目標ページの練習リストだけは例外で、上の一覧に含まれています。",
+				],
+			},
+			{
+				id: "phibot-save",
+				title: "PhiBot Save",
+				tldr: "ゲームを PhiBot Save に同期すると、セーブデータと、そのためのゲームのログインが PhiBot 自身のサーバーに保存されます。",
+				body: [
+					"PhiBot Save は、PhiBot が save.phibot.dev で運営する、任意で使える試験的なセーブサーバーで、TapTap 中国版の Phigros 向けです。使わない限り、以下のものは何も保存されません。",
+					[
+						"**アカウント。** Discord のユーザー ID と表示名、そこであなた用に作られた ID とセッショントークン。ゲームがニックネームを設定した場合はそれも保存されます。",
+						"**セーブデータ。** ゲームが書き込むセーブの記録とセーブファイルそのもの。現在のファイルと、バックアップとしてその一つ前のファイルを保存します。新しいセーブに置き換わると、それより古いファイルは削除されます。",
+						"**ゲームのログイン。** 進行中のサインイン（10 分）、使い捨てのコード（5 分）、各端末にゲームが保持するログイン（新しい 10 件）。",
+						"**トンネル。** 入力した端末名、トンネルの鍵、終了時刻。トンネルは終了の 1 日後に削除されます。",
+						"**診断記録。** サーバーが拒否した、または応答できなかったゲームのリクエストの直近数百件：パス、クエリ、ステータス、アプリ名。本文、ファイルの鍵、トークンは含みません。レート制限は IP アドレスごとに 1 分間のリクエスト数を数えるだけで、何も保存しません。",
+						"**中継サーバー。** トンネルがオンの間、TapTap のアドレスへ向かうゲームのサインインとセーブの通信は PhiBot の中継サーバーを通り、そこで復号されてセーブサーバーへ渡されます。ほかのアプリの名前解決も中継サーバーを通り、通常どおり応答されます。エラーメッセージを除き、中継サーバーはどちらも記録しません。証明書は TapTap 自身のアドレスにだけ有効です。",
+					],
+					"**Cloudflare** がセーブサーバー、そのデータベース、ログ（数日間保存）をホストしています。サインインには Discord を使います。このサイトで連携を解除しても、PhiBot のセーブデータとのつながりが外れるだけで、セーブデータは削除を依頼するまで PhiBot Save に残ります。トンネルのページで端末をサインアウトさせると、ゲームのログインがすべて一度に終わります。",
 				],
 			},
 			{
@@ -706,7 +762,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 				title: "保存期間",
 				tldr: "PhiBot をお使いの間は保存されます。連携を解除するとトークンとセーブデータはすぐに削除され、曲当てクイズのデータは 60 日後に削除されます。",
 				body: [
-					"データは、PhiBot をお使いの間は保存されます。連携を解除すると、セッショントークンとキャッシュされたセーブデータはすぐに削除されます。サイトで連携を解除すると、練習リストも削除されます。スコア履歴、設定、手入力のスコア、共有リンクは、あなたが消去するか削除を依頼するまで残ります。共有をオフにすると比較の設定も削除され、連携を解除すると比較はオフになります。曲当てクイズのプレイ記録とランキングの記録は 60 日後に削除されます。キャッシュされたカード画像とログは、時間をかけて削除されます。挑戦リンクは作成から 30 日で無効になります。",
+					"データは、PhiBot をお使いの間は保存されます。連携を解除すると、セッショントークンとキャッシュされたセーブデータはすぐに削除されます。サイトで連携を解除すると、練習リストも削除されます。スコア履歴、設定、手入力のスコア、共有リンクは、あなたが消去するか削除を依頼するまで残ります。共有をオフにすると比較の設定も削除され、連携を解除すると比較はオフになります。曲当てクイズのプレイ記録とランキングの記録は 60 日後に削除されます。キャッシュされたカード画像とログは、時間をかけて削除されます。挑戦リンクは作成から 30 日で無効になります。PhiBot Save のアカウントとセーブデータは、削除を依頼されるまで残ります。",
 				],
 			},
 			{
@@ -720,6 +776,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"「比較を許可」のオフは、「共有リンク」メニューから行えます。",
 						"曲当てクイズのページで「ランキングに表示する」のチェックを外すと、自分の記録をランキングから外せます。",
 						"スコアは「その他」の「スコアをダウンロード」からダウンロードできます。",
+						"PhiBot Save のトンネルのページで、すべてのゲーム端末をサインアウトさせられます。",
 						"データのコピー、訂正、またはアカウントに紐づくすべてのデータの削除は、[GitHub](" +
 							GITHUB +
 							") で依頼できます。お住まいの地域によっては（たとえば GDPR のもとで）、これらは法的な権利でもあります。",

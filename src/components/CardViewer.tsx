@@ -68,6 +68,7 @@ export type CardView = { url: string; width?: number; height?: number };
 type Shown = {
 	url: string;
 	from: string;
+	src: string;
 	owned: boolean;
 	width?: number;
 	height?: number;
@@ -92,7 +93,7 @@ export function CardViewer({
 	defaultSize: CardSize;
 	hold?: boolean;
 	onStats?: (stats: CardStats | undefined) => void;
-	onFile?: (url: string | undefined) => void;
+	onFile?: (url: string | undefined, src?: string) => void;
 	onView?: (view: CardView | undefined) => void;
 	zoomRequest?: number;
 }) {
@@ -105,7 +106,9 @@ export function CardViewer({
 	const client = useHydrated();
 	const fetchSrc = cardFetchUrl(src, {
 		locale,
-		epoch: getBustEpoch() || undefined,
+		epoch: src.startsWith("/api/card/")
+			? getBustEpoch() || undefined
+			: undefined,
 	});
 	const [attempt, setAttempt] = useState(0);
 	const [shown, setShown] = useState<Shown>();
@@ -154,14 +157,16 @@ export function CardViewer({
 			}
 			const t = live.current;
 			const url = same && t.shown ? t.shown.url : (own ?? out.url);
-			if (!same) setShown({ url, from: out.url, owned: Boolean(own) });
+			if (!same) {
+				setShown({ url, from: out.url, src: fetchSrc, owned: Boolean(own) });
+			}
 			setPhase("ready");
 			setError(undefined);
 			setMissing(out.stats?.missing ?? []);
 			setAnnounce(t.m.card.ready.replaceAll("{name}", t.name));
 			shownStats.current = out.stats;
 			t.onStats?.(out.stats);
-			t.onFile?.(url);
+			t.onFile?.(url, fetchSrc);
 		};
 		const onPhase = (next: CardPhase) => {
 			if (dead) return;
@@ -189,7 +194,7 @@ export function CardViewer({
 					setAnnounce("");
 					if (t.shown) {
 						t.onStats?.(shownStats.current);
-						t.onFile?.(t.shown.url);
+						t.onFile?.(t.shown.url, t.shown.src);
 					}
 				});
 		const hit = hold ? undefined : peekCardBlob(fetchSrc);

@@ -2003,6 +2003,10 @@ export const toolsEn: ToolsMessages = {
 			manual:
 				"enter scores, type scores, no account mode, without taptap, offline",
 			migrate: "transfer save, copy save, migrate, change account, new account",
+			device:
+				"phibot save, wireguard, tunnel, vpn, own cloud save, sync without taptap, relay",
+			saveGuide:
+				"phibot save guide, setup guide, certificate, ca certificate, install certificate, how to sync",
 			status: "uptime, server status, outage, down, is it down",
 			mp: "multiplayer, phira mp, rooms, play online, play together",
 			terms: "terms, tos, terms of service, rules",

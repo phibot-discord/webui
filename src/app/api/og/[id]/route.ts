@@ -1,5 +1,6 @@
 import { isLocale } from "@/i18n/config";
-import { isOgPage } from "@/lib/og";
+import { isOgPage, OG_QUERY } from "@/lib/og";
+import { junkQueryRedirect } from "@/server/clean-query";
 import {
 	cardOgImage,
 	cardOgResponse,
@@ -18,6 +19,8 @@ export async function GET(
 	request: Request,
 	ctx: { params: Promise<{ id: string }> },
 ) {
+	const junk = junkQueryRedirect(request, OG_QUERY);
+	if (junk) return junk;
 	const limited = rateLimitBy(`og:${clientIp(request.headers)}`, 30);
 	if (!limited.ok) return ogRedirect(STATIC_OG);
 	const { id } = await ctx.params;

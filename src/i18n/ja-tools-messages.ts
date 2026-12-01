@@ -1097,6 +1097,10 @@ export const toolsJa: ToolsMessages = {
 			bind: "セーブ連携, qr コード, qr, token, sessiontoken",
 			manual: "手入力, スコア入力, アカウントなし",
 			migrate: "引き継ぎ, セーブ移行, データ移行, 移行",
+			device:
+				"phibot save, クラウドセーブ, 同期, wireguard, トンネル, vpn, taptap なし",
+			saveGuide:
+				"phibot save ガイド, 設定ガイド, 証明書, ca 証明書, 証明書のインストール, 同期のしかた",
 			status: "稼働状況, 障害, サーバー状態, 落ちてる",
 			mp: "マルチ, マルチプレイ, ルーム, オンライン",
 			terms: "規約, 利用条件",

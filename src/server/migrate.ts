@@ -10,6 +10,7 @@ import {
 	uploadCloudSave,
 	verifyCloudSave,
 } from "@/phi/lib/cloud-save";
+import { cloudSyncReady, isCloudSyncToken } from "@/phi/lib/cloud-sync";
 import { kvKey } from "@/phi/lib/const";
 import { Summary } from "@/phi/lib/phigros";
 import {
@@ -38,10 +39,11 @@ import {
 import { playerFromSave } from "./bound";
 import { type DataHost, getDataHost } from "./data-host";
 import { logger, withDiscordUid } from "./logger";
+import { cloudSyncAccount, cloudSyncSession } from "./save-relay";
 import { ensureSongInfo } from "./song-info";
 
 export type Slot = "from" | "to";
-export type Server = BindServer;
+export type Server = BindServer | "phibot";
 
 export function asSlot(raw: unknown): Slot | undefined {
 	return raw === "from" || raw === "to" ? raw : undefined;
@@ -126,7 +128,13 @@ export async function boundAccount(
 	const raw = await readSaveRaw(host.db, token);
 	const region = blobRegion(raw);
 	const out: BoundAccount = {
-		server: region == null ? undefined : region ? "gb" : "cn",
+		server: isCloudSyncToken(token)
+			? "phibot"
+			: region == null
+				? undefined
+				: region
+					? "gb"
+					: "cn",
 	};
 	try {
 		const blob = JSON.parse(raw ?? "{}") as {
@@ -170,6 +178,7 @@ function rowRev(row: CloudRow | undefined): string {
 }
 
 function serverOf(account: Account): Server {
+	if (isCloudSyncToken(account.token)) return "phibot";
 	return account.global ? "gb" : "cn";
 }
 
@@ -226,7 +235,7 @@ async function readPair(
 	if ("error" in a) return a;
 	if ("error" in b) return b;
 	if (!hasSource(a)) return { error: "migrate_no_source_save", status: 409 };
-	if (from.global === to.global && a.save.userId === b.save.userId)
+	if (serverOf(from) === serverOf(to) && a.save.userId === b.save.userId)
 		return { error: "migrate_same_account", status: 409 };
 	return { from: a, to: b };
 }
@@ -425,6 +434,35 @@ export async function connectMigrateToken(
 					token,
 					global: asServer(server) === "gb",
 				}),
+			]);
+			return ready;
+		} catch (err) {
+			return failMigrate(err);
+		}
+	});
+}
+
+export async function connectPhibot(
+	userId: string,
+	slot: Slot,
+	name?: string,
+): Promise<SlotReady | MigrateErr> {
+	return withDiscordUid(userId, async () => {
+		if (!cloudSyncReady() || isTapUserId(userId))
+			return { error: "migrate_rejected", status: 400 };
+		const found =
+			slot === "from"
+				? await cloudSyncSession(userId)
+				: await cloudSyncAccount(userId, name);
+		if ("error" in found)
+			return found.error === "no_save"
+				? { error: "migrate_no_source_save", status: 409 }
+				: { error: "migrate_failed", status: 502, detail: found.error };
+		const host = await getDataHost();
+		try {
+			const [, ready] = await Promise.all([
+				host.db.del(QR_KEY(userId, slot)).catch(() => undefined),
+				connectSlot(host, userId, slot, { token: found.token, global: false }),
 			]);
 			return ready;
 		} catch (err) {

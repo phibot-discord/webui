@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import {
 	type RefreshSide,
 	type RefreshSummary,
@@ -88,13 +89,50 @@ export function playerFromSave(save: Save): PlayerSummary {
 	};
 }
 
+const EPOCH_LABEL = "phi-card-epoch";
+const EPOCH_DIGITS = /^\d{10,16}$/;
+const epochKeys = new Map<string, Buffer>();
+
+function epochKey(): Buffer | undefined {
+	const secret = process.env.AUTH_SECRET?.trim();
+	if (!secret) return undefined;
+	const known = epochKeys.get(secret);
+	if (known) return known;
+	const key = createHmac("sha256", secret).update(EPOCH_LABEL).digest();
+	epochKeys.clear();
+	epochKeys.set(secret, key);
+	return key;
+}
+
+function epochSignature(key: Buffer, userId: string, epoch: string): string {
+	return createHmac("sha256", key)
+		.update(`${userId}\n${epoch}`)
+		.digest()
+		.subarray(0, 16)
+		.toString("base64url");
+}
+
+export function signCardEpoch(userId: string, epoch: string): string {
+	const key = epochKey();
+	if (!key || !EPOCH_DIGITS.test(epoch)) return epoch;
+	return `${epoch}.${epochSignature(key, userId, epoch)}`;
+}
+
 export function resolveCardEpoch(
 	requested: string | undefined,
 	stored: string,
+	userId: string,
 ): string {
-	const q = requested?.trim() ?? "";
-	if (/^\d{10,16}$/.test(q)) return q;
-	return stored;
+	const token = requested?.trim() ?? "";
+	const cut = token.indexOf(".");
+	const epoch = token.slice(0, cut);
+	const key = epochKey();
+	if (cut < 0 || !key || !EPOCH_DIGITS.test(epoch)) return stored;
+	const got = Buffer.from(token.slice(cut + 1));
+	const want = Buffer.from(epochSignature(key, userId, epoch));
+	return got.length === want.length && timingSafeEqual(got, want)
+		? epoch
+		: stored;
 }
 
 export { getCardEpoch };
@@ -228,7 +266,7 @@ async function refreshSaveFor(userId: string): Promise<
 		return {
 			ok: true,
 			lastSynced: lastSyncedIso(save),
-			epoch,
+			epoch: signCardEpoch(userId, epoch),
 			cooldownMs: claimed.remainMs,
 			summary,
 		};
@@ -273,7 +311,11 @@ async function bypassCardCacheFor(
 	const epoch = await bumpCardEpoch(host.store, userId);
 	// Every cached card is stale now; the new ones take their place as they render
 	runInBackground(dropUserCards(userId));
-	return { ok: true, epoch, cooldownMs: claimed.remainMs };
+	return {
+		ok: true,
+		epoch: signCardEpoch(userId, epoch),
+		cooldownMs: claimed.remainMs,
+	};
 }
 
 export async function refreshCooldownRemaining(

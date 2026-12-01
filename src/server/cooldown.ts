@@ -1,5 +1,5 @@
 export const REFRESH_COOLDOWN_MS = 120_000;
-export const BYPASS_CACHE_COOLDOWN_MS = 5 * 60 * 1000;
+export const BYPASS_CACHE_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 
 export type CooldownStore = {
 	set: (
@@ -37,4 +37,13 @@ export async function claimCooldown(
 
 export function retryAfterSec(remainMs: number) {
 	return Math.max(1, Math.ceil(remainMs / 1000));
+}
+
+export function cooldownClock(remainMs: number): string {
+	const total = retryAfterSec(remainMs);
+	const hours = Math.floor(total / 3600);
+	const minutes = Math.floor((total % 3600) / 60);
+	const seconds = String(total % 60).padStart(2, "0");
+	if (!hours) return `${minutes}:${seconds}`;
+	return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`;
 }

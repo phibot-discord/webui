@@ -494,6 +494,7 @@ export type ClientMessages = ToolsMessages & {
 		banned: string;
 		rks: string;
 		lastSynced: string;
+		savePhibotHint: string;
 		cachedSave: string;
 		timeZone: string;
 		more: string;
@@ -539,6 +540,9 @@ export type ClientMessages = ToolsMessages & {
 		manualTitle: string;
 		manualLede: string;
 		manualStart: string;
+		relayTitle: string;
+		relayLede: string;
+		relayStart: string;
 		unbind: string;
 		unbindConfirm: string;
 		unbindYes: string;
@@ -584,6 +588,90 @@ export type ClientMessages = ToolsMessages & {
 		migrateTitle: string;
 		migrateLede: string;
 		migrateOpen: string;
+		save: string;
+		phibotSave: string;
+		savePhibotLede: string;
+		saveTaptapLede: string;
+		saveNone: string;
+		savePhibotOffer: string;
+		deviceOpen: string;
+	};
+	device: {
+		title: string;
+		lede: string;
+		guide: string;
+		back: string;
+		discordOnly: string;
+		appTitle: string;
+		appBody: string;
+		profileTitle: string;
+		profileBody: string;
+		nameLabel: string;
+		namePlaceholder: string;
+		create: string;
+		creating: string;
+		show: string;
+		hide: string;
+		none: string;
+		qrAlt: string;
+		download: string;
+		keepPrivate: string;
+		certTitle: string;
+		certBody: string;
+		certDownload: string;
+		playTitle: string;
+		playBody: string;
+		limit: string;
+		full: string;
+		unavailable: string;
+		failed: string;
+		expiresIn: string;
+		comeBack: string;
+		expired: string;
+		fullUntil: string;
+		claimTitle: string;
+		claimBody: string;
+		claim: string;
+		claiming: string;
+		claimNoSave: string;
+		claimFailed: string;
+		revokeTitle: string;
+		revokeBody: string;
+		revoke: string;
+		revokeConfirm: string;
+		revokeYes: string;
+		revokeCancel: string;
+		revoking: string;
+		revokeDone: string;
+		revokeRebind: string;
+		revokeNoAccount: string;
+		revokeFailed: string;
+	};
+	saveGuide: {
+		title: string;
+		lede: string;
+		needTitle: string;
+		need: string[];
+		tunnelTitle: string;
+		tunnelSteps: string[];
+		tunnelNote: string;
+		tunnelOpen: string;
+		certTitle: string;
+		certLede: string;
+		certDownload: string;
+		androidTitle: string;
+		androidSteps: string[];
+		androidNote: string;
+		iosTitle: string;
+		iosSteps: string[];
+		iosNote: string;
+		syncTitle: string;
+		syncSteps: string[];
+		bindTitle: string;
+		bindBody: string;
+		troubleTitle: string;
+		trouble: string[];
+		back: string;
 	};
 	migrate: {
 		title: string;
@@ -637,6 +725,20 @@ export type ClientMessages = ToolsMessages & {
 		bindTap: string;
 		bindTapMoves: string;
 		doneBind: string;
+		serverCn: string;
+		serverGb: string;
+		serverPhibot: string;
+		whereLabel: string;
+		whereTap: string;
+		wherePhibot: string;
+		phibotFrom: string;
+		phibotTo: string;
+		phibotUse: string;
+		phibotSame: string;
+		phibotBoundHint: string;
+		phibotNote: string;
+		doneStepsPhibot: string[];
+		guide: string;
 	};
 	public: {
 		hint: string;
@@ -650,9 +752,6 @@ export type ClientMessages = ToolsMessages & {
 		saveFailed: string;
 		savedWhere: string;
 		charts: string;
-		quality: string;
-		qualityFast: string;
-		qualityHigh: string;
 		background: string;
 		backgroundRandom: string;
 		backgroundSearch: string;
@@ -1622,6 +1721,7 @@ export const en: ClientMessages = {
 		banned: "This account is banned. Cards are not available.",
 		rks: "RKS",
 		lastSynced: "Last synced",
+		savePhibotHint: "This save is kept on PhiBot Save",
 		cachedSave: "cached save",
 		timeZone: "Your time zone: {zone}",
 		more: "More",
@@ -1669,6 +1769,10 @@ export const en: ClientMessages = {
 		manualLede:
 			"Skip TapTap. Type the accuracy you see in game for each chart and the same cards are drawn from that.",
 		manualStart: "Enter scores by hand",
+		relayTitle: "PhiBot Save",
+		relayLede:
+			"No TapTap account that works? Sync the game to PhiBot Save instead: get a tunnel for your phone, sign in from the game with Discord, then bind that save here.",
+		relayStart: "Set up PhiBot Save",
 		unbind: "Unbind",
 		unbindConfirm: "Remove the Phigros bind from this login?",
 		unbindYes: "Unbind",
@@ -1721,10 +1825,147 @@ export const en: ClientMessages = {
 		migrateLede:
 			"Copy a Phigros cloud save to another TapTap account, on the CN or Global server.",
 		migrateOpen: "Move save",
+		save: "Phigros save",
+		phibotSave: "PhiBot Save",
+		savePhibotLede:
+			"Your save is kept on PhiBot Save, and your cards, scores and trends here are read from it. To sync from the game, get a tunnel each time.",
+		saveTaptapLede: "Your save is read from TapTap's cloud.",
+		saveNone: "No Phigros save is bound yet.",
+		savePhibotOffer:
+			"PhiBot Save keeps a Phigros cloud save for players TapTap's cloud does not serve. Get a tunnel for your phone and the game syncs to it.",
+		deviceOpen: "Get a tunnel to sync",
+	},
+	device: {
+		title: "Play on PhiBot Save",
+		lede: "Set up a phone or tablet so that Phigros syncs its cloud save to PhiBot Save. This is for the TapTap CN build of the game. The tunnel carries only the game's sign-in and save requests; while it is on, the device also looks up names through it, so turn it off when the sync is done.",
+		guide:
+			"Step-by-step guide, with the certificate steps for Android, iPhone and iPad",
+		back: "Back to account",
+		discordOnly:
+			"PhiBot Save knows players by their Discord account. Link Discord on the account page first.",
+		appTitle: "1. Install WireGuard",
+		appBody: "Install the WireGuard app on the phone that runs Phigros.",
+		profileTitle: "2. Get a tunnel",
+		profileBody:
+			"A tunnel works for {hours} hours and then stops. Name the device, then scan the code in WireGuard (+ → Scan from QR code). On the phone itself, tap Download WireGuard file and import that file in WireGuard instead.",
+		nameLabel: "Device name",
+		namePlaceholder: "My phone",
+		create: "Get a tunnel",
+		creating: "Creating…",
+		show: "Show code",
+		hide: "Hide code",
+		none: "You have no tunnel running.",
+		qrAlt: "WireGuard tunnel for {device}",
+		download: "Download WireGuard file",
+		keepPrivate:
+			"The code is the key to your tunnel. Keep it and the file to yourself.",
+		expiresIn: "Expires in {time}",
+		comeBack:
+			"Next time you need to sync, come back to this page and scan a new tunnel. This one stops working when the countdown ends, and you can then delete it in WireGuard.",
+		expired: "That tunnel has expired. Get a new one to sync again.",
+		certTitle: "3. Trust the certificate",
+		certBody:
+			"Download the certificate, then install it on the phone under Settings → Security → Install a certificate → CA certificate. It is only valid for TapTap's own addresses, so it cannot be used to read anything else you do. You only need to do this once on each phone.",
+		certDownload: "Download certificate",
+		playTitle: "4. Sign in from the game",
+		playBody:
+			"Turn the tunnel on, open Phigros and log in from its cloud save screen. Choose Continue with Discord and sign in with this same Discord account. If TapTap's own login page appears instead, close it and tap login again. Turn the tunnel off when the sync is done: an expired tunnel left on keeps the game offline.",
+		claimTitle: "5. Use the save here",
+		claimBody:
+			"Once the game has synced, bind the save to this login. Your cards, scores and trends are then read from PhiBot Save.",
+		claim: "Bind my PhiBot save",
+		claiming: "Binding…",
+		claimNoSave:
+			"PhiBot Save has no save from this Discord account yet. Sign in from the game, sync, and try again.",
+		claimFailed: "Could not bind the save. Try again.",
+		revokeTitle: "Sign out game devices",
+		revokeBody:
+			"If someone else may have got hold of your PhiBot Save login, sign every device out. Each phone then has to log in from the game again, with a tunnel on. Your save and your tunnels stay as they are, and this site switches to the new login by itself.",
+		revoke: "Sign out all devices",
+		revokeConfirm:
+			"Sign out every device that uses your PhiBot save? Each one has to log in from the game again.",
+		revokeYes: "Sign out devices",
+		revokeCancel: "Cancel",
+		revoking: "Signing out…",
+		revokeDone:
+			"Every device is signed out. Log in from the game again to sync.",
+		revokeRebind:
+			"Every device is signed out, but this site could not switch to the new login. Press Bind my PhiBot save above.",
+		revokeNoAccount:
+			"PhiBot Save has no account for this Discord login yet, so there is nothing to sign out.",
+		revokeFailed: "Could not sign the devices out. Try again.",
+		limit:
+			"You already have {max} tunnels running, the most one account can have at once. Use one of those above, or wait for one to expire.",
+		full: "Every tunnel is in use right now. Come back later and try again.",
+		fullUntil:
+			"Every tunnel is in use right now. Come back in about {minutes} min and try again.",
+		unavailable:
+			"PhiBot Save cannot hand out tunnels right now. Try again later.",
+		failed: "Could not get a tunnel. Try again.",
+	},
+	saveGuide: {
+		title: "PhiBot Save: setup guide",
+		lede: "How to sync Phigros (the TapTap CN build) to PhiBot Save, step by step: a WireGuard tunnel, a certificate, and a Discord sign-in from the game. It takes about five minutes the first time.",
+		needTitle: "What you need",
+		need: [
+			"Phigros, the TapTap CN build, on a phone or tablet",
+			"The WireGuard app on that device",
+			"A Discord account, signed in on this site",
+		],
+		tunnelTitle: "1. Get a tunnel",
+		tunnelSteps: [
+			"Install WireGuard from Google Play or the App Store.",
+			"Open the tunnel page, name the device and press Get a tunnel.",
+			"On another screen: in WireGuard tap + and scan the QR code. On the device itself: tap Download WireGuard file, then in WireGuard tap + and import that file.",
+			"The first time, the device asks whether WireGuard may add a VPN. Allow it.",
+		],
+		tunnelNote:
+			"A tunnel works for a few hours, and the page counts down. Get a new one each time you want to sync; the certificate below is only needed once.",
+		tunnelOpen: "Open the tunnel page",
+		certTitle: "2. Install the certificate",
+		certLede:
+			"The game only talks to servers whose certificate it trusts, so the device has to trust PhiBot Save's. The certificate is limited to TapTap's own addresses and cannot be used to read anything else you do. Install it once on each device.",
+		certDownload: "Download certificate",
+		androidTitle: "Android",
+		androidSteps: [
+			"Tap Download certificate above. The file is called phibot-save-ca.crt.",
+			"Open Settings and search for CA certificate. On most phones it is under Security → More security settings → Encryption & credentials → Install a certificate → CA certificate.",
+			"Android warns that your data won't be private. Tap Install anyway and confirm with your PIN or fingerprint.",
+			"Pick phibot-save-ca.crt from Downloads. A message says the CA certificate is installed.",
+		],
+		androidNote:
+			"To check or remove it later: Encryption & credentials → Trusted credentials → User.",
+		iosTitle: "iPhone and iPad",
+		iosSteps: [
+			"Open this page in Safari and tap Download certificate. Tap Allow when Safari asks about a configuration profile.",
+			"Open Settings. Tap Profile Downloaded near the top (or General → VPN & Device Management), choose PhiBot Save relay and tap Install. Enter your passcode and tap Install again.",
+			"Still in Settings, go to General → About → Certificate Trust Settings and turn on PhiBot Save relay. Without this step the certificate is installed but not trusted.",
+		],
+		iosNote:
+			"To remove it later: General → VPN & Device Management → PhiBot Save relay → Remove Profile.",
+		syncTitle: "3. Sign in from the game and sync",
+		syncSteps: [
+			"Open WireGuard and turn the tunnel on.",
+			"Open Phigros and log in from its cloud save screen. Instead of TapTap's login you get a PhiBot Save screen: tap Continue with Discord.",
+			"Your browser opens. Sign in to Discord with the same account you use on this site, check that the four-digit code matches the one in the game, and tap Continue.",
+			"Back in the game, sync. Your save is now on PhiBot Save.",
+			"Turn the tunnel off in WireGuard.",
+		],
+		bindTitle: "4. See it on this site",
+		bindBody:
+			"On the tunnel page, press Bind my PhiBot save. Your cards, scores and trends are then read from that save, and those pages show a PhiBot Save badge.",
+		troubleTitle: "If something goes wrong",
+		trouble: [
+			"TapTap's own login page appears, or the game says the token could not be verified: the tunnel is off or its time is up. Get a new tunnel, turn it on, and log in again.",
+			"The game cannot connect at all: a tunnel whose time is up is still switched on. Turn it off in WireGuard.",
+			"The login screen stays blank or shows a security warning: the certificate is not trusted yet. On iPhone and iPad, check Certificate Trust Settings.",
+			"Android: with Private DNS set to a provider's hostname, the game's requests never enter the tunnel. Set Settings → Network → Private DNS to Automatic or Off while you sync.",
+		],
+		back: "Back to the tunnel page",
 	},
 	migrate: {
 		title: "Move save",
-		lede: "Copy a Phigros cloud save from one TapTap account to another, on the CN or Global server. The From save is only read. The To account's cloud save is replaced.",
+		lede: "Copy a Phigros cloud save from one account to another: an official TapTap account on the CN or Global server, or PhiBot Save. The From save is only read. The To account's cloud save is replaced.",
 		back: "Back to account",
 		fromTitle: "1. From",
 		fromLede: "The account whose save is copied.",
@@ -1790,6 +2031,28 @@ export const en: ClientMessages = {
 			"TapTap sign-in opens this PhiBot account through the account you have bound now. After you bind the To account, sign in with TapTap as the To account instead.",
 		doneBind:
 			"PhiBot keeps following the account you have bound. To track the To account here, unbind and bind it.",
+		serverCn: "TapTap CN (official)",
+		serverGb: "TapTap Global (official)",
+		serverPhibot: "PhiBot Save",
+		whereLabel: "Save service",
+		whereTap: "TapTap (official)",
+		wherePhibot: "PhiBot Save",
+		phibotFrom: "The save this Discord account has on PhiBot Save.",
+		phibotTo:
+			"The save is copied to PhiBot Save, under this Discord account. If it already has a save there, that save is replaced.",
+		phibotUse: "Use PhiBot Save",
+		phibotSame:
+			"The From save is already your PhiBot save, and a Discord account has one PhiBot save. To copy another save into PhiBot Save, press Change next to From and sign in to the account that has it.",
+		phibotBoundHint:
+			"This is your PhiBot save. To copy a save into PhiBot Save instead, sign in below to the account that has it; PhiBot Save is then offered as To.",
+		phibotNote:
+			"To play from this save, the game has to sync with PhiBot Save: get a tunnel and sign in from the game with this Discord account. The setup guide has the steps.",
+		doneStepsPhibot: [
+			"Follow the setup guide: get a tunnel and install the certificate.",
+			"Open Phigros and log in from its cloud save screen with Continue with Discord, using this Discord account.",
+			"Sync and choose to download the cloud save. Do not upload from that device first, or its old local save replaces the copy.",
+		],
+		guide: "Open the setup guide",
 	},
 	public: {
 		hint: "This is a public copy of their cards. Opening the page does not refresh their save.",
@@ -1805,9 +2068,6 @@ export const en: ClientMessages = {
 		savedWhere:
 			"Changes show here right away. Your other devices and the Discord bot can take up to a minute.",
 		charts: "Charts",
-		quality: "Quality",
-		qualityFast: "Faster · normal",
-		qualityHigh: "High quality · slower",
 		background: "Background",
 		backgroundRandom: "Random",
 		backgroundSearch: "Search songs",
@@ -1938,7 +2198,7 @@ export const en: ClientMessages = {
 		diagnostics: "Render details",
 		statsHit: "Hit",
 		statsMiss: "Miss",
-		statsCache: "JPEG",
+		statsCache: "Image",
 		statsStoreR2: "R2",
 		statsStoreBrowser: "Browser copy",
 		statsRender: "Render",
@@ -1955,17 +2215,17 @@ export const en: ClientMessages = {
 		statsExternal: "phib19.top",
 		statsWait: "Request",
 		statsHintCache:
-			"Finished JPEG. Hit returns the stored image. Miss paints it this request. Same save, language, and quality reuse it.",
+			"Finished image. Hit returns the stored image. Miss paints it this request. Same save and language reuse it.",
 		statsHintHeight:
-			"Pixel height of this layout. Hit skips measuring. Same save, language, and quality reuse it.",
-		statsHintLookup: "Time spent looking up the stored JPEG.",
+			"Pixel height of this layout. Hit skips measuring. Same save and language reuse it.",
+		statsHintLookup: "Time spent looking up the stored image.",
 		statsHintData: "Loading save data, catalog, and chart tags.",
 		statsHintHtml: "Building the card HTML.",
 		statsHintAssets: "Loading jackets, fonts, and other images.",
 		statsHintMeasure:
 			"Measuring how tall the card is. Skipped when height cache hits.",
 		statsHintRaster: "Painting the card into pixels.",
-		statsHintEncode: "Encoding the JPEG.",
+		statsHintEncode: "Encoding the image.",
 		statsHintPaint: "Measure, raster, and encode together.",
 		statsHintServer: "Server time for this request.",
 		statsHintExternal:
@@ -1976,7 +2236,7 @@ export const en: ClientMessages = {
 		save: "Refresh save",
 		pending: "Refreshing…",
 		waitingTap: "Waiting for TapTap…",
-		wait: "Wait {seconds}s",
+		wait: "Wait {time}",
 		failed: "Refresh failed.",
 		bypass: "Bypass cache",
 		bypassPending: "Bypassing…",
@@ -2021,7 +2281,7 @@ export const en: ClientMessages = {
 		refresh_cooldown:
 			"Refresh is on cooldown. Try again in a couple of minutes.",
 		cache_bypass_cooldown:
-			"Cache bypass is on cooldown. Try again in a few minutes.",
+			"Cache bypass is on cooldown. It can be used once every 3 hours.",
 		refresh_failed: "Refresh failed.",
 		rate_limit: "Too many requests. Wait a minute.",
 		share_not_found: "This share link does not exist.",

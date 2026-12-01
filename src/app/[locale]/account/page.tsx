@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { type AccountLinkError, AccountView } from "@/components/AccountView";
 import { signInHref } from "@/i18n/server";
+import { cloudSyncReady, saveSourceOf } from "@/phi/lib/cloud-sync";
 import { tapSignInOpens } from "@/server/account-link";
 import { isTapUserId } from "@/server/auth-tickets";
 import { getDataHost } from "@/server/data-host";
@@ -34,13 +35,15 @@ export default async function AccountPage({
 		const viaTap = isTapUserId(userId);
 		const tapLinked = !viaTap && (await tapSignInOpens(userId));
 		const host = await getDataHost();
-		const hasToken = Boolean(await host.lib.getToken(host.rt, userId));
+		const token = await host.lib.getToken(host.rt, userId);
 		return (
 			<main id="content" className="page page-bind">
 				<AccountView
 					viaTap={viaTap}
 					tapLinked={tapLinked}
-					hasToken={hasToken}
+					hasToken={Boolean(token)}
+					saveSource={saveSourceOf(token)}
+					deviceSetup={cloudSyncReady() && !viaTap}
 					linkError={LINK_ERRORS.find((code) => code === params.link)}
 					linkedOk={params.linked === "discord" && !viaTap}
 				/>

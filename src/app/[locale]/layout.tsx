@@ -1,4 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
@@ -80,7 +79,6 @@ export default async function RootLayout({
 						<BackToTop />
 					</div>
 				</I18nProvider>
-				<Analytics />
 				<SpeedInsights />
 			</body>
 		</html>

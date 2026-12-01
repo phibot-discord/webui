@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { MigratePanel } from "@/components/MigratePanel";
 import { signInHref } from "@/i18n/server";
+import { cloudSyncReady } from "@/phi/lib/cloud-sync";
 import { tapSignInOpens } from "@/server/account-link";
 import { isTapUserId } from "@/server/auth-tickets";
 import { withDiscordUid } from "@/server/logger";
@@ -24,6 +25,7 @@ export default async function MigratePage() {
 			<MigratePanel
 				bound={await boundAccount(userId)}
 				tapOpens={!isTapUserId(userId) && (await tapSignInOpens(userId))}
+				phibot={cloudSyncReady() && !isTapUserId(userId)}
 			/>
 		</main>
 	));

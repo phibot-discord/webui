@@ -8,6 +8,7 @@ import { UnbindButton } from "@/components/UnbindButton";
 import { localeTag } from "@/i18n/config";
 import { formatDateTime } from "@/i18n/datetime";
 import { useI18n } from "@/i18n/provider";
+import type { SaveSource } from "@/phi/lib/cloud-sync";
 
 export function SyncTime({ iso }: { iso: string }) {
 	const { locale, m } = useI18n();
@@ -32,6 +33,7 @@ export function Desk({
 	title,
 	rks,
 	lastSyncedIso,
+	saveSource,
 	publicHint,
 	note,
 	tools,
@@ -41,6 +43,7 @@ export function Desk({
 	title: string;
 	rks?: string;
 	lastSyncedIso?: string;
+	saveSource?: SaveSource;
 	publicHint?: boolean;
 	note?: string;
 	tools?: ReactNode;
@@ -69,6 +72,13 @@ export function Desk({
 									)}
 								</span>
 							</span>
+							{saveSource === "phibot" ? (
+								<span>
+									<span className="save-badge" title={m.me.savePhibotHint}>
+										{m.account.phibotSave}
+									</span>
+								</span>
+							) : null}
 						</p>
 					) : null}
 					{publicHint ? (

@@ -1,6 +1,8 @@
-import { resolvePhiLocale } from "@/phi/lib/card-i18n";
+import { isPhiLocale, resolvePhiLocale } from "@/phi/lib/card-i18n";
+import { cardStyles } from "@/phi/lib/card-styles";
 import { cardDownloadFilename } from "@/server/cache";
-import { isPublicKind, renderCard } from "@/server/cards";
+import { CARD_FILE_EXT, isPublicKind, renderCard } from "@/server/cards";
+import { junkQueryRedirect } from "@/server/clean-query";
 import { cardResultResponse } from "@/server/http";
 import {
 	localizedError,
@@ -9,7 +11,6 @@ import {
 } from "@/server/i18n-http";
 import { withDiscordUid } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
-import { parsePaintQuality } from "@/server/render/paint-budget";
 import { userIdForSlug } from "@/server/share";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,12 @@ export async function GET(
 	ctx: { params: Promise<{ slug: string; kind: string }> },
 ) {
 	const { slug, kind } = await ctx.params;
+	const junk = junkQueryRedirect(request, {
+		locale: (value) => isPhiLocale(value),
+		style: (value) => cardStyles(kind)?.some((s) => s === value) ?? false,
+		download: (value) => value === "1",
+	});
+	if (junk) return junk;
 	if (!isPublicKind(kind)) return localizedError(404, "unknown_card");
 	// Before the slug lookup, so guessing slugs is limited too
 	const limited = rateLimit({ ip: clientIp(request.headers) });
@@ -31,7 +38,6 @@ export async function GET(
 
 	return withDiscordUid(userId, async () => {
 		const url = new URL(request.url);
-		const qualityParam = url.searchParams.get("quality");
 		const download = url.searchParams.get("download") === "1";
 		const localeParam = url.searchParams.get("locale");
 		const result = await renderCard(userId, kind, {
@@ -40,15 +46,15 @@ export async function GET(
 				request.headers.get("accept-language"),
 			),
 			ifNoneMatch: request.headers.get("if-none-match"),
-			paintQuality:
-				qualityParam == null ? undefined : parsePaintQuality(qualityParam),
 			download,
 			style: url.searchParams.get("style") ?? undefined,
 		});
 		if ("error" in result) return localizedRenderError(result);
 		return cardResultResponse(result, {
 			cacheControl: result.transient ? "no-store" : PUBLIC_CACHE,
-			filename: download ? cardDownloadFilename(kind) : undefined,
+			filename: download
+				? cardDownloadFilename(kind, CARD_FILE_EXT)
+				: undefined,
 			vary: localeParam ? undefined : "Accept-Language",
 		});
 	});

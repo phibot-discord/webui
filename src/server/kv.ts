@@ -245,6 +245,7 @@ export const FRESH_KINDS: ReadonlySet<string> = new Set([
 	"webRefresh",
 	"webCardBust",
 	"webCardEpoch",
+	"webSaveLeft",
 ]);
 export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"cardHeight",

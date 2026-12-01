@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { subscribeSaveRefresh } from "@/lib/save-refresh";
-import { retryAfterSec } from "@/server/cooldown";
 
 /** The action's error is kept until cleared (WCAG 2.2.1) */
 export function useActionCooldown(
@@ -45,9 +44,4 @@ export function useActionCooldown(
 		showError: (text: string) => setMessage(text),
 		clearError: () => setMessage(undefined),
 	};
-}
-
-/** Whole seconds left, never 0 while still cooling */
-export function cooldownSeconds(remaining: number) {
-	return String(retryAfterSec(remaining));
 }
