@@ -44,7 +44,10 @@
 }
 
 .save-badge {
+	display: inline-flex;
+	align-items: center;
 	padding: 0.1em 0.55em;
+	text-decoration: none;
 	border-radius: var(--radius-sm);
 	background: var(--primary-soft);
 	color: var(--primary);
@@ -1143,4 +1146,10 @@
 	margin: var(--space-2) 0 var(--space-2);
 	font-size: var(--text-xl);
 	font-weight: 700;
+}
+
+@media (hover: hover) {
+	a.save-badge:hover {
+		background: color-mix(in oklch, var(--primary) 26%, transparent);
+	}
 }

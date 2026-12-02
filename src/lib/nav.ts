@@ -26,7 +26,8 @@ type NavItemId =
 	| "timeline"
 	| "texts"
 	| "versions"
-	| "review";
+	| "review"
+	| "save";
 
 type NavItem = { id: NavItemId; href: string; match: string[] };
 export type NavGroup = { id: NavGroupId; items: NavItem[] };
@@ -49,6 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
 			page("guess", "/guess"),
 			page("timing", "/timing"),
 			page("tiers", "/tiers"),
+			page("save", "/account/tunnels"),
 		],
 	},
 	{

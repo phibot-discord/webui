@@ -330,6 +330,7 @@ export const ja: ClientMessages = {
 		texts: "その他のリソース",
 		versions: "バージョン間の変更",
 		charts: "譜面ブラウザー",
+		save: "PhiBot Save",
 		b30: "B30",
 		hisb30: "履歴",
 		info: "情報",
@@ -892,52 +893,121 @@ export const ja: ClientMessages = {
 		saveNone: "Phigros のセーブデータはまだ連携されていません。",
 		savePhibotOffer:
 			"PhiBot Save は、TapTap のクラウドを利用できないプレイヤーのために Phigros のクラウドセーブデータを保存します。スマートフォン用のトンネルを取得すると、ゲームがここに同期するようになります。",
-		deviceOpen: "同期用トンネルを取得",
+		deviceOpen: "トンネルとバックアップ",
 	},
-	device: {
-		title: "PhiBot Save でプレイ",
-		lede: "スマートフォンやタブレットを設定して、Phigros のクラウドセーブデータを PhiBot Save に同期させます。TapTap 中国版が対象です。トンネルを通るのはゲームのサインインとセーブデータの通信だけですが、オンの間は端末の名前解決もトンネルを通るため、同期が終わったらオフにしてください。",
-		guide: "手順ガイド（Android・iPhone・iPad の証明書の入れ方を含む）",
+	tunnels: {
+		title: "トンネルとバックアップ",
+		lede: "Phigros を PhiBot Save に同期するスマートフォンやタブレットには、それぞれ専用のトンネルが必要です。トンネルは {days} 日間使え、残り {renew} 日になったら延長できます。WireGuard 側の変更は不要です。",
+		guide: "設定ガイド",
 		back: "アカウントに戻る",
-		discordOnly:
-			"PhiBot Save は Discord アカウントでプレイヤーを識別します。先にアカウントページで Discord を連携してください。",
-		appTitle: "1. WireGuard をインストール",
-		appBody:
-			"Phigros を動かすスマートフォンに WireGuard アプリをインストールします。",
-		profileTitle: "2. トンネルを取得",
-		profileBody:
-			"トンネルは {hours} 時間使え、その後は無効になります。端末に名前を付けて、WireGuard でコードを読み取ってください（+ → QR コードをスキャン）。その端末自身で開いている場合は、「WireGuard ファイルをダウンロード」をタップし、WireGuard でそのファイルをインポートします。",
+		loading: "読み込み中…",
+		unavailable:
+			"現在 PhiBot Save に接続できません。しばらくしてからお試しください。",
+		endingOne: "{device} のトンネルは{when}に期限が切れます。",
+		endingMany: "{count} 本のトンネルが数日以内に期限切れになります。",
+		endingBody:
+			"延長すると、今の WireGuard の設定のまま同期を続けられます。延長したトンネルはさらに {days} 日使えます。",
+		renew: "{days} 日延長",
+		renewAll: "すべて {days} 日延長",
+		renewing: "延長中…",
+		renewDone: "延長しました。期限は {date} です。",
+		renewFrom: "{date} から延長できます。",
+		devicesTitle: "端末",
+		count: "{count} / {max}",
+		none: "トンネルはまだありません。下で端末に名前を付けて取得してください。",
+		stateActive: "使用中",
+		stateEnding: "まもなく期限切れ",
+		stateNew: "未使用",
+		stateIdle: "待機中",
+		ends: "期限",
+		lastUsed: "最終使用",
+		never: "なし",
+		made: "作成",
+		renewedOn: "延長",
+		port: "ポート",
+		show: "QR コードを表示",
+		hide: "QR コードを隠す",
+		download: "ファイルをダウンロード",
+		copy: "設定をコピー",
+		copied: "コピーしました",
+		copyFailed:
+			"コピーできませんでした。「ファイルをダウンロード」を使ってください。",
+		qrAlt: "{device} の WireGuard 設定",
+		keepPrivate:
+			"コードとファイルはこのトンネルの鍵です。他人に渡さないでください。",
+		rename: "名前を変更",
+		renameLabel: "端末の名前",
+		save: "保存",
+		cancel: "キャンセル",
+		invalidate: "無効にする",
+		invalidateConfirm:
+			"{device} のトンネルを無効にしますか？1 分以内に使えなくなり、その端末で同期するには新しいトンネルが必要です。",
+		invalidateYes: "トンネルを無効にする",
+		invalidating: "無効にしています…",
+		addTitle: "端末を追加",
+		addBody:
+			"端末に名前を付けてトンネルを取得し、WireGuard に追加します。別の画面から QR コードを読み取るか、その端末自身で「ファイルをダウンロード」をタップしてください。",
 		nameLabel: "端末の名前",
 		namePlaceholder: "マイスマホ",
 		create: "トンネルを取得",
 		creating: "作成中…",
-		show: "コードを表示",
-		hide: "コードを隠す",
-		none: "使用中のトンネルはありません。",
-		qrAlt: "{device} の WireGuard トンネル",
-		download: "WireGuard ファイルをダウンロード",
-		keepPrivate:
-			"コードはあなたのトンネルの鍵です。コードもファイルも他人に渡さないでください。",
-		expiresIn: "残り {time}",
-		comeBack:
-			"次に同期するときは、このページに戻って新しいトンネルを読み取ってください。このトンネルはカウントダウンが終わると無効になり、その後は WireGuard から削除できます。",
-		expired:
-			"このトンネルは期限切れです。同期するには新しいトンネルを取得してください。",
-		certTitle: "3. 証明書を信頼する",
+		limit:
+			"すでに {max} 本のトンネルがあり、1 つのアカウントの上限です。使わなくなったものを先に無効にしてください。",
+		full: "現在 PhiBot Save にトンネルの空きがありません。しばらくしてからお試しください。",
+		fullUntil:
+			"現在 PhiBot Save にトンネルの空きがありません。約 {minutes} 分後にお試しください。",
+		nameTaken: "その名前はほかのトンネルで使われています。",
+		notYet: "トンネルは残り 5 日になってから延長できます。",
+		notYetUntil: "このトンネルは {date} から延長できます。",
+		gone: "そのトンネルはもうありません。一覧を更新しました。",
+		failed: "うまくいきませんでした。もう一度お試しください。",
+		certTitle: "証明書",
 		certBody:
-			"証明書をダウンロードし、端末の 設定 → セキュリティ → 証明書のインストール → CA 証明書 からインストールします。TapTap 自身のアドレスにしか有効でないため、ほかの通信を読み取ることには使えません。端末ごとに一度だけ必要です。",
+			"各端末には PhiBot Save の証明書も一度だけインストールします。TapTap 自身のアドレスにしか有効でないため、ほかの内容を読み取ることには使えません。",
 		certDownload: "証明書をダウンロード",
-		playTitle: "4. ゲームからサインイン",
-		playBody:
-			"トンネルをオンにして Phigros を開き、クラウドセーブ画面からログインします。Continue with Discord を選び、同じ Discord アカウントでサインインしてください。TapTap のログインページが表示された場合は、閉じてからもう一度ログインをタップします。同期が終わったらトンネルをオフにしてください。期限切れのトンネルをオンのままにすると、ゲームがオンラインに接続できません。",
-		claimTitle: "5. このサイトでセーブデータを使う",
-		claimBody:
-			"ゲームの同期が終わったら、そのセーブデータをこのログインに連携します。以後、このサイトのカード、スコア、推移は PhiBot Save から読み込まれます。",
-		claim: "PhiBot のセーブデータを連携",
-		claiming: "連携中…",
-		claimNoSave:
-			"この Discord アカウントのセーブデータはまだ PhiBot Save にありません。ゲームからサインインして同期してから、もう一度お試しください。",
-		claimFailed: "セーブデータを連携できませんでした。もう一度お試しください。",
+		certHow: "インストール方法",
+		backupsTitle: "セーブデータのバックアップ",
+		backupsBody:
+			"ゲームが新しいセーブデータを同期すると、PhiBot Save は置き換えられたほうをバックアップとして残します。同期がうまくいかなかったときは、ここで以前のセーブデータを復元できます。",
+		keepLabel: "残すバックアップの数",
+		keepHint:
+			"保存されるのは最大 {total} 件（クラウドセーブとそのバックアップ）です。ピン留めしたバックアップも数に含まれ、同期で消えることはありません。",
+		saving: "保存中…",
+		current: "現在のクラウドセーブ",
+		backup: "バックアップ",
+		pinned: "ピン留め中",
+		noDetails: "このバックアップの詳細はありません",
+		savedAt: "{date} に保存",
+		replacedAt: "{date} に置き換え",
+		rks: "RKS {rks}",
+		challenge: "課題 {rank}",
+		size: "{size} KB",
+		noBackups: "バックアップはまだありません。ゲームの次の同期で作られます。",
+		noSave:
+			"この Discord アカウントのセーブデータはまだ PhiBot Save にありません。先にゲームからログインして同期してください。",
+		downloadSave: "ダウンロード",
+		restore: "復元",
+		restoreConfirm:
+			"このバックアップをクラウドセーブにしますか？今のクラウドセーブはバックアップになるので失われません。そのあと Phigros を開いて「今すぐ同期」をタップし、クラウドセーブのダウンロードを選んでください。",
+		restoreYes: "バックアップを復元",
+		restoring: "復元中…",
+		restored:
+			"復元しました。Phigros を開いて「今すぐ同期」をタップし、クラウドセーブのダウンロードを選んでください。",
+		restoredHere:
+			"このサイトにはすでに復元したセーブデータが表示されています。",
+		pin: "ピン留め",
+		unpin: "ピン留めを外す",
+		pinLimit:
+			"ピン留めできるのは {keep} 件までです。残す数を増やすか、先にどれかのピン留めを外してください。",
+		unpinFirst: "残す数を減らす前に、バックアップのピン留めを外してください。",
+		delete: "削除",
+		deleteConfirm: "このバックアップを削除しますか？元に戻せません。",
+		deleteYes: "バックアップを削除",
+		deleting: "削除中…",
+		noSummary:
+			"このバックアップは復元機能ができる前のものなので復元できません。ダウンロードはできます。",
+		isCurrent: "そのセーブデータはすでにクラウドセーブです。",
+		backupGone: "そのバックアップはもうありません。",
 		revokeTitle: "ゲーム端末をサインアウト",
 		revokeBody:
 			"PhiBot Save のログインがほかの人に知られたかもしれないときは、すべての端末をサインアウトさせてください。そのあと各スマートフォンは、トンネルをオンにしてゲームからもう一度ログインする必要があります。セーブデータとトンネルはそのままで、このサイトは新しいログインに自動で切り替わります。",
@@ -945,47 +1015,80 @@ export const ja: ClientMessages = {
 		revokeConfirm:
 			"PhiBot のセーブデータを使っているすべての端末をサインアウトしますか？各端末でゲームからもう一度ログインする必要があります。",
 		revokeYes: "サインアウトする",
-		revokeCancel: "キャンセル",
 		revoking: "サインアウトしています…",
 		revokeDone:
 			"すべての端末をサインアウトしました。同期するには、ゲームからもう一度ログインしてください。",
 		revokeRebind:
-			"すべての端末をサインアウトしましたが、このサイトは新しいログインに切り替えられませんでした。上の「PhiBot のセーブデータを連携」を押してください。",
+			"すべての端末をサインアウトしましたが、このサイトはまだ新しいログインに切り替えられていません。少し待ってからもう一度お試しください。",
 		revokeNoAccount:
 			"この Discord ログインの PhiBot Save アカウントはまだないため、サインアウトするものはありません。",
 		revokeFailed:
 			"端末をサインアウトできませんでした。もう一度お試しください。",
-		limit:
-			"すでに {max} 本のトンネルを使用中で、1 つのアカウントで同時に使える上限です。上のトンネルを使うか、期限が切れるまでお待ちください。",
-		full: "現在すべてのトンネルが使用中です。しばらくしてからもう一度お試しください。",
-		fullUntil:
-			"現在すべてのトンネルが使用中です。約 {minutes} 分後にもう一度お試しください。",
-		unavailable:
-			"PhiBot Save は現在トンネルを発行できません。しばらくしてからお試しください。",
-		failed: "トンネルを取得できませんでした。もう一度お試しください。",
+		discordOnly:
+			"PhiBot Save は Discord アカウントでプレイヤーを識別します。先にアカウントページで Discord を連携してください。",
+		eyebrow: "PhiBot Save",
+		statDevices: "端末",
+		statNext: "次の期限",
+		statSync: "最終同期",
+		statBackups: "バックアップ",
+		statNone: "なし",
+		statBackupsValue: "{count} 件保存",
+		statPinned: "{count} 件ピン留め",
+		checklistTitle: "端末の設定",
+		checklist: [
+			"端末に WireGuard をインストールします。",
+			"ここでトンネルを追加し、WireGuard に取り込みます。",
+			"証明書をインストールします（端末ごとに一度）。",
+			"トンネルをオンにして、Phigros から Discord でログインします。",
+		],
+		checklistGuide: "動画付きの手順",
+		more: "その他の操作",
+		addCta: "端末を追加",
+		lifeLeft: "残り {days} / {total} 日",
+	},
+	tunnelReminder: {
+		label: "PhiBot Save トンネルのお知らせ",
+		soon: "PhiBot Save のトンネルは{when}に期限切れになります。延長すると同期を続けられます。",
+		lastDay:
+			"PhiBot Save のトンネルは 1 日以内に期限切れになります。今のうちに延長してください。",
+		open: "延長する",
+		later: "後で",
 	},
 	saveGuide: {
 		title: "PhiBot Save 設定ガイド",
-		lede: "Phigros（TapTap 中国版）を PhiBot Save に同期するまでの手順です。WireGuard のトンネル、証明書、そしてゲームからの Discord サインインを順に行います。初回は 5 分ほどかかります。",
-		needTitle: "用意するもの",
+		lede: "PhiBot Save は、Phigros（TapTap 中国版）のクラウドセーブを TapTap ではなく PhiBot 自身のサーバーに保存します。スマートフォンやタブレット 1 台の設定は 5 分ほどで、一度済ませればあとは不要です。",
+		howTitle: "しくみ",
+		how: [
+			"無料の VPN アプリ WireGuard が、Phigros のサインインとセーブデータの通信だけを PhiBot Save に送ります。ほかのアプリやブラウジングは通りません。",
+			"証明書によって、ゲームが PhiBot Save を信頼します。この証明書は TapTap 自身のアドレスにしか有効ではありません。",
+			"ゲームからは Discord でログインします。このサイトと同じアカウントを使います。",
+		],
+		needTitle: "始める前に",
 		need: [
 			"スマートフォンまたはタブレットの Phigros（TapTap 中国版）",
 			"同じ端末の WireGuard アプリ",
 			"このサイトにサインイン済みの Discord アカウント",
 		],
-		tunnelTitle: "1. トンネルを取得",
-		tunnelSteps: [
-			"Google Play または App Store から WireGuard をインストールします。",
-			"トンネルのページを開き、端末に名前を付けて「トンネルを取得」を押します。",
-			"別の画面で開いている場合は、WireGuard で + をタップして QR コードを読み取ります。その端末自身で開いている場合は、「WireGuard ファイルをダウンロード」をタップし、WireGuard で + をタップしてそのファイルをインポートします。",
-			"初回は、WireGuard が VPN を追加してよいか端末が確認します。許可してください。",
+		videosTitle: "まずは動画で流れを確認",
+		videoAndroid: "Android スマートフォン",
+		videoIpad: "iPad（iPhone も同じ手順です）",
+		step1Title: "1. WireGuard をインストール",
+		step1: [
+			"Phigros を動かす端末に、Google Play または App Store から WireGuard をインストールします。無料です。",
 		],
-		tunnelNote:
-			"トンネルは数時間使え、ページに残り時間が表示されます。同期するたびに新しいトンネルを取得してください。下の証明書は一度入れれば十分です。",
+		step2Title: "2. トンネルを取得",
+		step2: [
+			"このサイトでトンネルのページを開きます。求められたら Discord でサインインします。",
+			"端末の名前（例：「マイスマホ」）を入力し、「トンネルを取得」をタップします。",
+			"トンネルを WireGuard に追加します。別の画面で開いている場合：WireGuard で + をタップし、「QR コードをスキャン」でコードを読み取ります。その端末自身で開いている場合：「ファイルをダウンロード」をタップし、WireGuard で + →「ファイルからインポート」で phibot-save.conf を選びます。",
+			"WireGuard でトンネルをオンにします。初回は、WireGuard が VPN を追加してよいか端末が確認するので、許可してください。",
+		],
+		step2Note:
+			"トンネルは 30 日間使えます。残り 5 日になるとこのサイトがお知らせし、「延長」をタップするだけでさらに 30 日使えます。WireGuard 側の変更は不要です。1 つのアカウントで最大 5 本、端末ごとに 1 本です。",
 		tunnelOpen: "トンネルのページを開く",
-		certTitle: "2. 証明書をインストール",
-		certLede:
-			"ゲームは証明書を信頼できるサーバーとしか通信しないため、端末に PhiBot Save の証明書を信頼させる必要があります。この証明書は TapTap 自身のアドレスにしか有効でなく、ほかの通信を読み取ることには使えません。端末ごとに一度だけインストールします。",
+		step3Title: "3. 証明書を信頼する（端末ごとに一度）",
+		step3Lede:
+			"Phigros は信頼できるサーバーとしか通信しないため、端末に PhiBot Save の証明書を信頼させる必要があります。この証明書は TapTap 自身のアドレスにしか有効でなく、ほかの通信を読み取ることには使えません。",
 		certDownload: "証明書をダウンロード",
 		androidTitle: "Android",
 		androidSteps: [
@@ -1004,25 +1107,35 @@ export const ja: ClientMessages = {
 		],
 		iosNote:
 			"あとで削除するには：一般 → VPN とデバイス管理 → PhiBot Save relay → プロファイルを削除。",
-		syncTitle: "3. ゲームからサインインして同期",
-		syncSteps: [
-			"WireGuard を開き、トンネルをオンにします。",
-			"Phigros を開き、クラウドセーブ画面からログインします。TapTap のログインの代わりに PhiBot Save の画面が表示されるので、Continue with Discord をタップします。",
-			"ブラウザーが開きます。このサイトで使っているのと同じ Discord アカウントでサインインし、4 桁のコードがゲームの表示と同じことを確かめて Continue をタップします。",
-			"ゲームに戻って同期します。これでセーブデータが PhiBot Save に保存されます。",
-			"WireGuard でトンネルをオフにします。",
+		step4Title: "4. ゲームからログイン",
+		step4: [
+			"WireGuard でトンネルがオンになっていることを確かめてから、Phigros を開きます。",
+			"ゲームの設定でアカウントのタブを開き、ログインをタップします。TapTap のページの代わりに PhiBot Save のページが開くので、Continue with Discord をタップします。4 桁のコードが表示されます。",
+			"ブラウザーが開きます。このサイトと同じ Discord アカウントでサインインし、コードがゲームの表示と同じことを確かめて Continue をタップします。",
+			"ゲームに戻り、「今すぐ同期」をタップします。これでセーブデータが PhiBot Save に保存されます。",
 		],
-		bindTitle: "4. このサイトで見る",
-		bindBody:
-			"トンネルのページで「PhiBot のセーブデータを連携」を押します。以後、カード、スコア、推移はそのセーブデータから読み込まれ、それらのページに PhiBot Save のバッジが表示されます。",
+		step5Title: "5. このサイトで見る",
+		step5Body:
+			"ゲームの同期が終わったら、同じ Discord アカウントでこのサイトにサインインすると、カード・スコア・推移が自動でそのセーブデータから読み込まれます。そのセーブデータから作ったカードには小さな PhiBot Save のバッジが付きます。",
+		afterTitle: "2 回目以降",
+		after: [
+			"トンネルをオンにして Phigros で同期し、終わったらトンネルをオフにします。",
+			"トンネルをオンのままにもできますが、その間は端末のアドレスの名前解決が PhiBot Save を通ります。",
+			"同期がうまくいかなかったときは、トンネルのページの「セーブデータのバックアップ」から以前のセーブデータを復元できます。",
+		],
 		troubleTitle: "うまくいかないとき",
 		trouble: [
-			"TapTap 自身のログインページが表示される、またはトークンを検証できないと表示される：トンネルがオフか、期限が切れています。新しいトンネルを取得してオンにし、もう一度ログインしてください。",
+			"TapTap 自身のログインページが表示される、またはトークンを検証できないと表示される：トンネルがオフか、期限切れか、無効にされています。WireGuard を確認し、トンネルを延長するか新しいトンネルを取得して、もう一度ログインしてください。",
 			"ゲームがまったく接続できない：期限切れのトンネルがオンのままです。WireGuard でオフにしてください。",
 			"ログイン画面が真っ白、またはセキュリティの警告が出る：証明書がまだ信頼されていません。iPhone と iPad では「証明書信頼設定」を確認してください。",
-			"Android：「プライベート DNS」がプロバイダーのホスト名に設定されていると、ゲームの通信がトンネルに入りません。同期する間は 設定 → ネットワーク → プライベート DNS を「自動」または「オフ」にしてください。",
+			"Android でトンネルをオンにしても TapTap につながる：「プライベート DNS」がプロバイダーのホスト名に設定されていると、ゲームの通信がトンネルに入りません。同期する間は 設定 → ネットワーク → プライベート DNS を「自動」または「オフ」にしてください。",
 		],
-		back: "トンネルのページに戻る",
+		back: "トンネルのページへ",
+		eyebrow: "PhiBot Save",
+		facts: ["約 5 分", "端末ごとに一度", "トンネルは 30 日間有効"],
+		toc: "このページの内容",
+		stepsTitle: "手順",
+		certTabs: "お使いの端末",
 	},
 	migrate: {
 		title: "セーブデータを移行",

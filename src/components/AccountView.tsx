@@ -92,7 +92,7 @@ export function AccountView({
 							{saveSource === "phibot" ? null : <p>{t.savePhibotOffer}</p>}
 							<Link
 								className="btn btn-ghost btn-sm"
-								href="/account/device"
+								href="/account/tunnels"
 								prefetch={false}
 							>
 								{t.deviceOpen}

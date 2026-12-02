@@ -2003,8 +2003,7 @@ export const toolsEn: ToolsMessages = {
 			manual:
 				"enter scores, type scores, no account mode, without taptap, offline",
 			migrate: "transfer save, copy save, migrate, change account, new account",
-			device:
-				"phibot save, wireguard, tunnel, vpn, own cloud save, sync without taptap, relay",
+			save: "phibot save, wireguard, tunnel, tunnels, vpn, own cloud save, sync without taptap, relay, renew tunnel, backup, save backup, restore save",
 			saveGuide:
 				"phibot save guide, setup guide, certificate, ca certificate, install certificate, how to sync",
 			status: "uptime, server status, outage, down, is it down",

@@ -14,7 +14,6 @@ export type FeatureId =
 	| "bind"
 	| "manual"
 	| "migrate"
-	| "device"
 	| "saveGuide"
 	| "status"
 	| "mp"
@@ -130,12 +129,6 @@ const DEFS: Record<FeatureId, Def> = {
 		href: "/account/migrate",
 		gate: "account",
 		name: (m) => m.migrate.title,
-		where: on("account"),
-	},
-	device: {
-		href: "/account/device",
-		gate: "account",
-		name: (m) => m.device.title,
 		where: on("account"),
 	},
 	saveGuide: { href: "/save-guide", name: (m) => m.saveGuide.title },
@@ -432,7 +425,11 @@ function buildIndex(m: ClientMessages): Feature[] {
 		where,
 		words: words(id),
 		nav: true,
-		...(PLAYER_PAGES.has(id) ? { gate: "player" as const } : {}),
+		...(id === "save"
+			? { gate: "account" as const }
+			: PLAYER_PAGES.has(id)
+				? { gate: "player" as const }
+				: {}),
 	});
 	const out: Feature[] = navGroupsAt(null).flatMap((group) =>
 		group.items.map((item) => page(item.id, item.href, m.nav.groups[group.id])),

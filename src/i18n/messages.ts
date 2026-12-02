@@ -192,6 +192,7 @@ export type ClientMessages = ToolsMessages & {
 		texts: string;
 		versions: string;
 		charts: string;
+		save: string;
 		b30: string;
 		hisb30: string;
 		info: string;
@@ -596,68 +597,153 @@ export type ClientMessages = ToolsMessages & {
 		savePhibotOffer: string;
 		deviceOpen: string;
 	};
-	device: {
+	tunnels: {
 		title: string;
 		lede: string;
 		guide: string;
 		back: string;
 		discordOnly: string;
-		appTitle: string;
-		appBody: string;
-		profileTitle: string;
-		profileBody: string;
+		loading: string;
+		unavailable: string;
+		endingOne: string;
+		endingMany: string;
+		endingBody: string;
+		renew: string;
+		renewAll: string;
+		renewing: string;
+		renewDone: string;
+		renewFrom: string;
+		devicesTitle: string;
+		count: string;
+		none: string;
+		stateActive: string;
+		stateEnding: string;
+		stateNew: string;
+		stateIdle: string;
+		ends: string;
+		lastUsed: string;
+		never: string;
+		made: string;
+		renewedOn: string;
+		port: string;
+		show: string;
+		hide: string;
+		download: string;
+		copy: string;
+		copied: string;
+		copyFailed: string;
+		qrAlt: string;
+		keepPrivate: string;
+		rename: string;
+		renameLabel: string;
+		save: string;
+		cancel: string;
+		invalidate: string;
+		invalidateConfirm: string;
+		invalidateYes: string;
+		invalidating: string;
+		addTitle: string;
+		addBody: string;
 		nameLabel: string;
 		namePlaceholder: string;
 		create: string;
 		creating: string;
-		show: string;
-		hide: string;
-		none: string;
-		qrAlt: string;
-		download: string;
-		keepPrivate: string;
+		limit: string;
+		full: string;
+		fullUntil: string;
+		nameTaken: string;
+		notYet: string;
+		notYetUntil: string;
+		gone: string;
+		failed: string;
 		certTitle: string;
 		certBody: string;
 		certDownload: string;
-		playTitle: string;
-		playBody: string;
-		limit: string;
-		full: string;
-		unavailable: string;
-		failed: string;
-		expiresIn: string;
-		comeBack: string;
-		expired: string;
-		fullUntil: string;
-		claimTitle: string;
-		claimBody: string;
-		claim: string;
-		claiming: string;
-		claimNoSave: string;
-		claimFailed: string;
+		certHow: string;
+		backupsTitle: string;
+		backupsBody: string;
+		keepLabel: string;
+		keepHint: string;
+		saving: string;
+		current: string;
+		backup: string;
+		pinned: string;
+		noDetails: string;
+		savedAt: string;
+		replacedAt: string;
+		rks: string;
+		challenge: string;
+		size: string;
+		noBackups: string;
+		noSave: string;
+		downloadSave: string;
+		restore: string;
+		restoreConfirm: string;
+		restoreYes: string;
+		restoring: string;
+		restored: string;
+		restoredHere: string;
+		pin: string;
+		unpin: string;
+		pinLimit: string;
+		unpinFirst: string;
+		delete: string;
+		deleteConfirm: string;
+		deleteYes: string;
+		deleting: string;
+		noSummary: string;
+		isCurrent: string;
+		backupGone: string;
 		revokeTitle: string;
 		revokeBody: string;
 		revoke: string;
 		revokeConfirm: string;
 		revokeYes: string;
-		revokeCancel: string;
 		revoking: string;
 		revokeDone: string;
 		revokeRebind: string;
 		revokeNoAccount: string;
 		revokeFailed: string;
+		eyebrow: string;
+		statDevices: string;
+		statNext: string;
+		statSync: string;
+		statBackups: string;
+		statNone: string;
+		statBackupsValue: string;
+		statPinned: string;
+		checklistTitle: string;
+		checklist: string[];
+		checklistGuide: string;
+		more: string;
+		addCta: string;
+		lifeLeft: string;
+	};
+	tunnelReminder: {
+		label: string;
+		soon: string;
+		lastDay: string;
+		open: string;
+		later: string;
 	};
 	saveGuide: {
 		title: string;
 		lede: string;
+		howTitle: string;
+		how: string[];
 		needTitle: string;
 		need: string[];
-		tunnelTitle: string;
-		tunnelSteps: string[];
-		tunnelNote: string;
+		videosTitle: string;
+		videoAndroid: string;
+		videoIpad: string;
+		step1Title: string;
+		step1: string[];
+		step2Title: string;
+		step2: string[];
+		step2Note: string;
 		tunnelOpen: string;
-		certTitle: string;
-		certLede: string;
+		step3Title: string;
+		step3Lede: string;
 		certDownload: string;
 		androidTitle: string;
 		androidSteps: string[];
@@ -665,13 +751,20 @@ export type ClientMessages = ToolsMessages & {
 		iosTitle: string;
 		iosSteps: string[];
 		iosNote: string;
-		syncTitle: string;
-		syncSteps: string[];
-		bindTitle: string;
-		bindBody: string;
+		step4Title: string;
+		step4: string[];
+		step5Title: string;
+		step5Body: string;
+		afterTitle: string;
+		after: string[];
 		troubleTitle: string;
 		trouble: string[];
 		back: string;
+		eyebrow: string;
+		facts: string[];
+		toc: string;
+		stepsTitle: string;
+		certTabs: string;
 	};
 	migrate: {
 		title: string;
@@ -1280,6 +1373,7 @@ export const en: ClientMessages = {
 		texts: "Other resources",
 		versions: "Version changes",
 		charts: "Chart browser",
+		save: "PhiBot Save",
 		b30: "B30",
 		hisb30: "History",
 		info: "Info",
@@ -1833,98 +1927,198 @@ export const en: ClientMessages = {
 		saveNone: "No Phigros save is bound yet.",
 		savePhibotOffer:
 			"PhiBot Save keeps a Phigros cloud save for players TapTap's cloud does not serve. Get a tunnel for your phone and the game syncs to it.",
-		deviceOpen: "Get a tunnel to sync",
+		deviceOpen: "Tunnels and backups",
 	},
-	device: {
-		title: "Play on PhiBot Save",
-		lede: "Set up a phone or tablet so that Phigros syncs its cloud save to PhiBot Save. This is for the TapTap CN build of the game. The tunnel carries only the game's sign-in and save requests; while it is on, the device also looks up names through it, so turn it off when the sync is done.",
-		guide:
-			"Step-by-step guide, with the certificate steps for Android, iPhone and iPad",
+	tunnels: {
+		title: "Tunnels and backups",
+		lede: "Every phone or tablet that syncs Phigros to PhiBot Save needs a tunnel of its own. A tunnel lasts {days} days and can be renewed during its last {renew} days, with nothing to change in WireGuard.",
+		guide: "Setup guide",
 		back: "Back to account",
 		discordOnly:
 			"PhiBot Save knows players by their Discord account. Link Discord on the account page first.",
-		appTitle: "1. Install WireGuard",
-		appBody: "Install the WireGuard app on the phone that runs Phigros.",
-		profileTitle: "2. Get a tunnel",
-		profileBody:
-			"A tunnel works for {hours} hours and then stops. Name the device, then scan the code in WireGuard (+ → Scan from QR code). On the phone itself, tap Download WireGuard file and import that file in WireGuard instead.",
+		loading: "Loading…",
+		unavailable: "PhiBot Save can't be reached right now. Try again later.",
+		endingOne: "The tunnel for {device} ends {when}.",
+		endingMany: "{count} of your tunnels end within a few days.",
+		endingBody:
+			"Renew to keep syncing with the same WireGuard setup. A renewed tunnel lasts another {days} days.",
+		renew: "Renew for {days} days",
+		renewAll: "Renew all for {days} days",
+		renewing: "Renewing…",
+		renewDone: "Renewed. It now ends on {date}.",
+		renewFrom: "You can renew it from {date}.",
+		devicesTitle: "Devices",
+		count: "{count} of {max}",
+		none: "No tunnels yet. Name a device below to get one.",
+		stateActive: "In use",
+		stateEnding: "Ends soon",
+		stateNew: "Not used yet",
+		stateIdle: "Ready",
+		ends: "Ends",
+		lastUsed: "Last used",
+		never: "Never",
+		made: "Created",
+		renewedOn: "Renewed",
+		port: "Port",
+		show: "Show QR code",
+		hide: "Hide QR code",
+		download: "Download file",
+		copy: "Copy profile",
+		copied: "Copied",
+		copyFailed: "Couldn't copy. Use Download file instead.",
+		qrAlt: "WireGuard profile for {device}",
+		keepPrivate:
+			"This code and the file are the key to your tunnel. Don't share them.",
+		rename: "Rename",
+		renameLabel: "Device name",
+		save: "Save",
+		cancel: "Cancel",
+		invalidate: "Invalidate",
+		invalidateConfirm:
+			"Invalidate the tunnel for {device}? It stops working within a minute, and that device needs a new tunnel to sync again.",
+		invalidateYes: "Invalidate tunnel",
+		invalidating: "Invalidating…",
+		addTitle: "Add a device",
+		addBody:
+			"Name the device and get its tunnel, then add it to WireGuard: scan the QR code from another screen, or tap Download file on the device itself.",
 		nameLabel: "Device name",
 		namePlaceholder: "My phone",
 		create: "Get a tunnel",
 		creating: "Creating…",
-		show: "Show code",
-		hide: "Hide code",
-		none: "You have no tunnel running.",
-		qrAlt: "WireGuard tunnel for {device}",
-		download: "Download WireGuard file",
-		keepPrivate:
-			"The code is the key to your tunnel. Keep it and the file to yourself.",
-		expiresIn: "Expires in {time}",
-		comeBack:
-			"Next time you need to sync, come back to this page and scan a new tunnel. This one stops working when the countdown ends, and you can then delete it in WireGuard.",
-		expired: "That tunnel has expired. Get a new one to sync again.",
-		certTitle: "3. Trust the certificate",
+		limit:
+			"You already have {max} tunnels, the most one account can have. Invalidate one you no longer use first.",
+		full: "PhiBot Save has no room for another tunnel right now. Try again later.",
+		fullUntil:
+			"PhiBot Save has no room for another tunnel right now. Try again in about {minutes} min.",
+		nameTaken: "Another of your tunnels already has that name.",
+		notYet: "A tunnel can be renewed during its last 5 days.",
+		notYetUntil: "This tunnel can be renewed from {date}.",
+		gone: "That tunnel no longer exists. The list has been updated.",
+		failed: "That didn't work. Try again.",
+		certTitle: "Certificate",
 		certBody:
-			"Download the certificate, then install it on the phone under Settings → Security → Install a certificate → CA certificate. It is only valid for TapTap's own addresses, so it cannot be used to read anything else you do. You only need to do this once on each phone.",
+			"Each device also needs PhiBot Save's certificate, installed once. It only works for TapTap's own addresses, so it can't be used to read anything else.",
 		certDownload: "Download certificate",
-		playTitle: "4. Sign in from the game",
-		playBody:
-			"Turn the tunnel on, open Phigros and log in from its cloud save screen. Choose Continue with Discord and sign in with this same Discord account. If TapTap's own login page appears instead, close it and tap login again. Turn the tunnel off when the sync is done: an expired tunnel left on keeps the game offline.",
-		claimTitle: "5. Use the save here",
-		claimBody:
-			"Once the game has synced, bind the save to this login. Your cards, scores and trends are then read from PhiBot Save.",
-		claim: "Bind my PhiBot save",
-		claiming: "Binding…",
-		claimNoSave:
-			"PhiBot Save has no save from this Discord account yet. Sign in from the game, sync, and try again.",
-		claimFailed: "Could not bind the save. Try again.",
+		certHow: "How to install it",
+		backupsTitle: "Save backups",
+		backupsBody:
+			"When the game syncs a new save, PhiBot Save keeps the one it replaces as a backup. If a sync went wrong, restore an earlier save here.",
+		keepLabel: "Backups to keep",
+		keepHint:
+			"At most {total} saves are stored: the cloud save and its backups. Pinned backups count too, and syncing never removes them.",
+		saving: "Saving…",
+		current: "Cloud save now",
+		backup: "Backup",
+		pinned: "Pinned",
+		noDetails: "No details for this backup",
+		savedAt: "Saved {date}",
+		replacedAt: "replaced {date}",
+		rks: "RKS {rks}",
+		challenge: "Challenge {rank}",
+		size: "{size} KB",
+		noBackups: "No backups yet. The next sync from the game makes one.",
+		noSave:
+			"PhiBot Save has no save from this Discord account yet. Log in from the game and sync first.",
+		downloadSave: "Download",
+		restore: "Restore",
+		restoreConfirm:
+			"Make this backup the cloud save? The current cloud save becomes a backup, so nothing is lost. Then open Phigros, tap Sync now and choose to download the cloud save.",
+		restoreYes: "Restore backup",
+		restoring: "Restoring…",
+		restored:
+			"Restored. Open Phigros, tap Sync now and choose to download the cloud save.",
+		restoredHere: "This site already shows the restored save.",
+		pin: "Pin",
+		unpin: "Unpin",
+		pinLimit:
+			"You can pin up to {keep} backups. Keep more backups, or unpin one first.",
+		unpinFirst: "Unpin a backup before keeping fewer.",
+		delete: "Delete",
+		deleteConfirm: "Delete this backup? It can't be brought back.",
+		deleteYes: "Delete backup",
+		deleting: "Deleting…",
+		noSummary:
+			"This backup is from before restoring was possible, so it can't be restored. You can still download it.",
+		isCurrent: "That save is the cloud save already.",
+		backupGone: "That backup no longer exists.",
 		revokeTitle: "Sign out game devices",
 		revokeBody:
-			"If someone else may have got hold of your PhiBot Save login, sign every device out. Each phone then has to log in from the game again, with a tunnel on. Your save and your tunnels stay as they are, and this site switches to the new login by itself.",
+			"If someone else may have got hold of your PhiBot Save login, sign every device out. Each phone then has to log in from the game again, with its tunnel on. Your save and your tunnels stay as they are, and this site switches to the new login by itself.",
 		revoke: "Sign out all devices",
 		revokeConfirm:
 			"Sign out every device that uses your PhiBot save? Each one has to log in from the game again.",
 		revokeYes: "Sign out devices",
-		revokeCancel: "Cancel",
 		revoking: "Signing out…",
 		revokeDone:
 			"Every device is signed out. Log in from the game again to sync.",
 		revokeRebind:
-			"Every device is signed out, but this site could not switch to the new login. Press Bind my PhiBot save above.",
+			"Every device is signed out, but this site could not switch to the new login yet. Try again in a moment.",
 		revokeNoAccount:
 			"PhiBot Save has no account for this Discord login yet, so there is nothing to sign out.",
 		revokeFailed: "Could not sign the devices out. Try again.",
-		limit:
-			"You already have {max} tunnels running, the most one account can have at once. Use one of those above, or wait for one to expire.",
-		full: "Every tunnel is in use right now. Come back later and try again.",
-		fullUntil:
-			"Every tunnel is in use right now. Come back in about {minutes} min and try again.",
-		unavailable:
-			"PhiBot Save cannot hand out tunnels right now. Try again later.",
-		failed: "Could not get a tunnel. Try again.",
+		eyebrow: "PhiBot Save",
+		statDevices: "Devices",
+		statNext: "Next to end",
+		statSync: "Last sync",
+		statBackups: "Backups",
+		statNone: "None",
+		statBackupsValue: "{count} kept",
+		statPinned: "{count} pinned",
+		checklistTitle: "Setting up a device",
+		checklist: [
+			"Install WireGuard on the device.",
+			"Add a tunnel here and import it in WireGuard.",
+			"Install the certificate, once per device.",
+			"Turn the tunnel on and log in from Phigros with Discord.",
+		],
+		checklistGuide: "Step by step, with videos",
+		more: "More actions",
+		addCta: "Add a device",
+		lifeLeft: "{days} of {total} days left",
+	},
+	tunnelReminder: {
+		label: "PhiBot Save tunnel reminder",
+		soon: "Your PhiBot Save tunnel ends {when}. Renew it to keep syncing.",
+		lastDay:
+			"Your PhiBot Save tunnel ends within a day. Renew it now to keep syncing.",
+		open: "Renew",
+		later: "Later",
 	},
 	saveGuide: {
 		title: "PhiBot Save: setup guide",
-		lede: "How to sync Phigros (the TapTap CN build) to PhiBot Save, step by step: a WireGuard tunnel, a certificate, and a Discord sign-in from the game. It takes about five minutes the first time.",
-		needTitle: "What you need",
+		lede: "PhiBot Save keeps the cloud save of Phigros (the TapTap CN build) on PhiBot's own server instead of TapTap's. Setting up a phone or tablet takes about five minutes, and you only do it once.",
+		howTitle: "How it works",
+		how: [
+			"WireGuard, a free VPN app, sends only Phigros' sign-in and save requests to PhiBot Save. Your other apps and your browsing don't go through it.",
+			"A certificate lets the game trust PhiBot Save. It only works for TapTap's own addresses.",
+			"You log in from the game with Discord, using the same account as on this site.",
+		],
+		needTitle: "Before you start",
 		need: [
 			"Phigros, the TapTap CN build, on a phone or tablet",
-			"The WireGuard app on that device",
+			"The free WireGuard app on that device",
 			"A Discord account, signed in on this site",
 		],
-		tunnelTitle: "1. Get a tunnel",
-		tunnelSteps: [
-			"Install WireGuard from Google Play or the App Store.",
-			"Open the tunnel page, name the device and press Get a tunnel.",
-			"On another screen: in WireGuard tap + and scan the QR code. On the device itself: tap Download WireGuard file, then in WireGuard tap + and import that file.",
-			"The first time, the device asks whether WireGuard may add a VPN. Allow it.",
+		videosTitle: "Watch the whole setup",
+		videoAndroid: "Android phone",
+		videoIpad: "iPad (iPhone works the same way)",
+		step1Title: "1. Install WireGuard",
+		step1: [
+			"On the device that runs Phigros, install WireGuard from Google Play or the App Store. It is free.",
 		],
-		tunnelNote:
-			"A tunnel works for a few hours, and the page counts down. Get a new one each time you want to sync; the certificate below is only needed once.",
-		tunnelOpen: "Open the tunnel page",
-		certTitle: "2. Install the certificate",
-		certLede:
-			"The game only talks to servers whose certificate it trusts, so the device has to trust PhiBot Save's. The certificate is limited to TapTap's own addresses and cannot be used to read anything else you do. Install it once on each device.",
+		step2Title: "2. Get a tunnel",
+		step2: [
+			"On this site, open the tunnels page. Sign in with Discord if asked.",
+			'Type a name for the device, for example "My phone", and tap Get a tunnel.',
+			"Add the tunnel to WireGuard. From another screen: in WireGuard tap +, choose Scan from QR code and scan the code. On the device itself: tap Download file, then in WireGuard tap +, choose Import from file and pick phibot-save.conf.",
+			"Turn the tunnel on in WireGuard. The first time, the device asks whether WireGuard may add a VPN: allow it.",
+		],
+		step2Note:
+			"A tunnel lasts 30 days. In its last 5 days this site reminds you, and one tap on Renew gives it another 30 days with nothing to change in WireGuard. One account can have up to 5 tunnels, one per device.",
+		tunnelOpen: "Open the tunnels page",
+		step3Title: "3. Trust the certificate (once per device)",
+		step3Lede:
+			"Phigros only talks to servers it trusts, so the device has to trust PhiBot Save's certificate. It only works for TapTap's own addresses and cannot be used to read anything else you do.",
 		certDownload: "Download certificate",
 		androidTitle: "Android",
 		androidSteps: [
@@ -1937,31 +2131,41 @@ export const en: ClientMessages = {
 			"To check or remove it later: Encryption & credentials → Trusted credentials → User.",
 		iosTitle: "iPhone and iPad",
 		iosSteps: [
-			"Open this page in Safari and tap Download certificate. Tap Allow when Safari asks about a configuration profile.",
+			"Open this page in Safari and tap Download certificate. When Safari asks about a configuration profile, tap Allow.",
 			"Open Settings. Tap Profile Downloaded near the top (or General → VPN & Device Management), choose PhiBot Save relay and tap Install. Enter your passcode and tap Install again.",
 			"Still in Settings, go to General → About → Certificate Trust Settings and turn on PhiBot Save relay. Without this step the certificate is installed but not trusted.",
 		],
 		iosNote:
 			"To remove it later: General → VPN & Device Management → PhiBot Save relay → Remove Profile.",
-		syncTitle: "3. Sign in from the game and sync",
-		syncSteps: [
-			"Open WireGuard and turn the tunnel on.",
-			"Open Phigros and log in from its cloud save screen. Instead of TapTap's login you get a PhiBot Save screen: tap Continue with Discord.",
-			"Your browser opens. Sign in to Discord with the same account you use on this site, check that the four-digit code matches the one in the game, and tap Continue.",
-			"Back in the game, sync. Your save is now on PhiBot Save.",
-			"Turn the tunnel off in WireGuard.",
+		step4Title: "4. Log in from the game",
+		step4: [
+			"Check that the tunnel is on in WireGuard, then open Phigros.",
+			"In the game's settings, open the account tab and tap log in. A PhiBot Save page opens instead of TapTap's: tap Continue with Discord. It shows a four-digit code.",
+			"Your browser opens. Sign in to Discord with the same account you use on this site, check that the code matches the one in the game, and tap Continue.",
+			"Back in the game, tap Sync now. Your save is now on PhiBot Save.",
 		],
-		bindTitle: "4. See it on this site",
-		bindBody:
-			"On the tunnel page, press Bind my PhiBot save. Your cards, scores and trends are then read from that save, and those pages show a PhiBot Save badge.",
+		step5Title: "5. See it on this site",
+		step5Body:
+			"Once the game has synced, sign in here with the same Discord account and your cards, scores and trends are read from that save by themselves. Cards made from it carry a small PhiBot Save badge.",
+		afterTitle: "Every time after that",
+		after: [
+			"Turn the tunnel on, sync in Phigros, then turn the tunnel off again.",
+			"You can leave the tunnel on, but while it is on, the device looks up web addresses through PhiBot Save.",
+			"If a sync went wrong, restore an earlier save under Save backups on the tunnels page.",
+		],
 		troubleTitle: "If something goes wrong",
 		trouble: [
-			"TapTap's own login page appears, or the game says the token could not be verified: the tunnel is off or its time is up. Get a new tunnel, turn it on, and log in again.",
-			"The game cannot connect at all: a tunnel whose time is up is still switched on. Turn it off in WireGuard.",
-			"The login screen stays blank or shows a security warning: the certificate is not trusted yet. On iPhone and iPad, check Certificate Trust Settings.",
-			"Android: with Private DNS set to a provider's hostname, the game's requests never enter the tunnel. Set Settings → Network → Private DNS to Automatic or Off while you sync.",
+			"TapTap's own login page appears, or the game says the token could not be verified: the tunnel is off, has ended or was invalidated. Check WireGuard, renew the tunnel or get a new one, and log in again.",
+			"The game cannot connect at all: a tunnel that has ended is still switched on. Turn it off in WireGuard.",
+			"The login page stays blank or shows a security warning: the certificate is not trusted yet. On iPhone and iPad, check Certificate Trust Settings.",
+			"On Android, the game still reaches TapTap with the tunnel on: with Private DNS set to a provider's hostname, the game's requests never enter the tunnel. While you sync, set Settings → Network → Private DNS to Automatic or Off.",
 		],
-		back: "Back to the tunnel page",
+		back: "Go to the tunnels page",
+		eyebrow: "PhiBot Save",
+		facts: ["About 5 minutes", "Once per device", "Tunnels last 30 days"],
+		toc: "On this page",
+		stepsTitle: "Step by step",
+		certTabs: "Your device",
 	},
 	migrate: {
 		title: "Move save",

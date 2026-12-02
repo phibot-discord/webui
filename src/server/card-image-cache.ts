@@ -36,6 +36,7 @@ export type CardImageCacheInput = {
 	style: string;
 	extra?: string;
 	levels?: string;
+	source?: string;
 	renderVersion: string;
 };
 
@@ -63,6 +64,7 @@ export function cardCacheInput(args: {
 	style?: string;
 	extra?: string;
 	levels?: string;
+	source?: string;
 }): CardImageCacheInput {
 	const { notes } = args;
 	return {
@@ -83,6 +85,7 @@ export function cardCacheInput(args: {
 		style: args.style || "classic",
 		extra: args.extra,
 		levels: args.levels,
+		source: args.source,
 	};
 }
 
@@ -133,6 +136,7 @@ export function cardCacheParts(
 			: []),
 		...(input.extra ? [input.extra] : []),
 		...(input.levels ? [`lv:${input.levels.slice(0, 12)}`] : []),
+		...(input.source ? [`src:${input.source}`] : []),
 		input.renderVersion,
 		suffix,
 	];

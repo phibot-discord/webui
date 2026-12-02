@@ -7,6 +7,7 @@ import { RecapPrompt } from "@/components/review/RecapPrompt";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SkipLink } from "@/components/SkipLink";
+import { TunnelReminder } from "@/components/TunnelReminder";
 import { WhatsNew } from "@/components/WhatsNew";
 import { isLocale, LOCALES, localeTag } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/provider";
@@ -75,6 +76,7 @@ export default async function RootLayout({
 						{children}
 						<WhatsNew />
 						<RecapPrompt />
+						<TunnelReminder />
 						<SiteFooter />
 						<BackToTop />
 					</div>

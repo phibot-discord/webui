@@ -74,9 +74,14 @@ export function Desk({
 							</span>
 							{saveSource === "phibot" ? (
 								<span>
-									<span className="save-badge" title={m.me.savePhibotHint}>
+									<Link
+										className="save-badge"
+										href="/account/tunnels"
+										prefetch={false}
+										title={m.me.savePhibotHint}
+									>
 										{m.account.phibotSave}
-									</span>
+									</Link>
 								</span>
 							) : null}
 						</p>

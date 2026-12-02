@@ -4,6 +4,7 @@ import {
 	cloudSyncReady,
 	isCloudSyncToken,
 } from "@/phi/lib/cloud-sync";
+import { Summary } from "@/phi/lib/phigros";
 import { getToken } from "@/phi/lib/saves";
 import { isTapUserId } from "./auth-tickets";
 import { bindCloudSync, leftCloudSync } from "./bind";
@@ -14,40 +15,134 @@ import { loadManual } from "./manual";
 export type RelayDevice = {
 	id: string;
 	device: string;
+	port: number;
 	assignedAt: string;
 	expiresAt: string;
+	renewedAt: string | null;
+	lastUsedAt: string | null;
 	config: string;
 	qr: string;
 };
 
+export type SaveSummary = {
+	rks: number | null;
+	challengeModeRank: number | null;
+};
+
+export type SaveFile = {
+	id: string;
+	size: number | null;
+	createdAt: string;
+	modifiedAt: string | null;
+	summary: SaveSummary | null;
+};
+
+export type BackupFile = SaveFile & {
+	pinned: boolean;
+	replacedAt: string | null;
+};
+
+export type Backups = {
+	keep: number;
+	maxKeep: number;
+	current: SaveFile | null;
+	backups: BackupFile[];
+};
+
+type RawFile = Omit<SaveFile, "summary"> & {
+	summary: string | null;
+	pinned?: boolean;
+	replacedAt?: string | null;
+};
+
+type RawBackups = {
+	keep: number;
+	maxKeep: number;
+	current: RawFile | null;
+	backups: RawFile[];
+};
+
 type Lent = Omit<RelayDevice, "qr">;
 
-type Listing = Omit<RelayDevices, "devices"> & { devices: Lent[] };
+type Listing = Omit<RelayDevices, "devices" | "backups"> & {
+	devices: Lent[];
+	backups?: Backups | null;
+};
 
 export type RelayDevices = {
 	devices: RelayDevice[];
 	max: number;
 	now: string;
 	leaseMinutes: number;
+	renewMinutes: number;
+	backups?: Backups | null;
 };
 
 export type RelayErrCode =
 	| "relay_unavailable"
 	| "no_relay"
 	| "relay_full"
-	| "device_limit";
+	| "device_limit"
+	| "not_yet"
+	| "name_taken"
+	| "no_tunnel";
 
 export type RelayErr = {
 	error: RelayErrCode;
 	status: number;
 	retryMinutes?: number;
+	renewAt?: string;
 };
 
 const SAID: readonly RelayErrCode[] = [
 	"no_relay",
 	"relay_full",
 	"device_limit",
+	"not_yet",
+	"name_taken",
+	"no_tunnel",
 ];
+
+const LEASE_MINUTES = 30 * 24 * 60;
+const RENEW_MINUTES = 5 * 24 * 60;
+
+function summaryOf(raw: string | null): SaveSummary | null {
+	if (!raw) return null;
+	try {
+		const s = new Summary(raw);
+		return {
+			rks: Number.isFinite(s.rankingScore) ? s.rankingScore : null,
+			challengeModeRank: s.challengeModeRank || null,
+		};
+	} catch {
+		return null;
+	}
+}
+
+function fileOf(raw: RawFile): SaveFile {
+	return {
+		id: raw.id,
+		size: raw.size ?? null,
+		createdAt: raw.createdAt,
+		modifiedAt: raw.modifiedAt ?? null,
+		summary: summaryOf(raw.summary),
+	};
+}
+
+export function backupsOf(raw: unknown): Backups | null {
+	const b = raw as RawBackups | null | undefined;
+	if (!b || !Array.isArray(b.backups)) return null;
+	return {
+		keep: b.keep,
+		maxKeep: b.maxKeep,
+		current: b.current ? fileOf(b.current) : null,
+		backups: b.backups.map((f) => ({
+			...fileOf(f),
+			pinned: f.pinned === true,
+			replacedAt: f.replacedAt ?? null,
+		})),
+	};
+}
 
 async function withQr(device: Lent): Promise<RelayDevice> {
 	const png = await QRCode.toBuffer(device.config, { scale: 6, margin: 4 });
@@ -60,27 +155,39 @@ async function readListing(res: Response): Promise<Listing | RelayErr> {
 		max?: number;
 		now?: string;
 		leaseMinutes?: number;
+		renewMinutes?: number;
 		retryAt?: string;
+		renewAt?: string;
 		code?: string;
+		backups?: unknown;
 	};
 	if (!res.ok || !Array.isArray(body.devices)) {
 		const code = SAID.find((c) => c === body.code);
 		if (!code) logger.warn(`save relay ${res.status} ${body.code ?? "-"}`);
 		if (!code) return { error: "relay_unavailable", status: 502 };
 		const wait = Date.parse(body.retryAt ?? "") - Date.parse(body.now ?? "");
-		return code === "relay_full" && wait > 0
-			? {
-					error: code,
-					status: res.status,
-					retryMinutes: Math.ceil(wait / 60_000),
-				}
-			: { error: code, status: res.status };
+		if (code === "relay_full" && wait > 0)
+			return {
+				error: code,
+				status: res.status,
+				retryMinutes: Math.ceil(wait / 60_000),
+			};
+		if (code === "not_yet" && body.renewAt)
+			return { error: code, status: res.status, renewAt: body.renewAt };
+		return { error: code, status: res.status };
 	}
 	return {
-		devices: body.devices,
+		devices: body.devices.map((d) => ({
+			...d,
+			port: d.port ?? 0,
+			renewedAt: d.renewedAt ?? null,
+			lastUsedAt: d.lastUsedAt ?? null,
+		})),
 		max: body.max ?? body.devices.length,
 		now: body.now ?? new Date().toISOString(),
-		leaseMinutes: body.leaseMinutes ?? 180,
+		leaseMinutes: body.leaseMinutes ?? LEASE_MINUTES,
+		renewMinutes: body.renewMinutes ?? RENEW_MINUTES,
+		...("backups" in body ? { backups: backupsOf(body.backups) } : {}),
 	};
 }
 
@@ -93,32 +200,35 @@ async function read(res: Response): Promise<RelayDevices | RelayErr> {
 	};
 }
 
-async function ask<T>(
+async function ask<T, E>(
 	send: () => Promise<Response>,
-	parse: (res: Response) => Promise<T | RelayErr>,
-): Promise<T | RelayErr> {
+	parse: (res: Response) => Promise<T | E>,
+	fallback: E,
+): Promise<T | E> {
 	try {
 		return await parse(await send());
 	} catch (err) {
 		logger.warn(
 			`save relay unreachable: ${err instanceof Error ? err.message : err}`,
 		);
-		return { error: "relay_unavailable", status: 502 };
+		return fallback;
 	}
 }
 
-function fetchDevices(discordId: string) {
+const UNAVAILABLE: RelayErr = { error: "relay_unavailable", status: 502 };
+
+function fetchDevices(discordId: string, withBackups: boolean) {
 	return cloudSyncFetch(
-		`/relay/devices?discordId=${encodeURIComponent(discordId)}`,
+		`/relay/devices?discordId=${encodeURIComponent(discordId)}${withBackups ? "&backups=1" : ""}`,
 	);
 }
 
 export function relayDevices(discordId: string) {
-	return ask(() => fetchDevices(discordId), read);
+	return ask(() => fetchDevices(discordId, true), read, UNAVAILABLE);
 }
 
 export function relayTunnels(discordId: string) {
-	return ask(() => fetchDevices(discordId), readListing);
+	return ask(() => fetchDevices(discordId, false), readListing, UNAVAILABLE);
 }
 
 export function addRelayDevice(discordId: string, device: string) {
@@ -129,7 +239,111 @@ export function addRelayDevice(discordId: string, device: string) {
 				body: { discordId, device },
 			}),
 		read,
+		UNAVAILABLE,
 	);
+}
+
+export type TunnelChange = "renew" | "rename" | "revoke";
+
+export function changeRelayDevice(
+	discordId: string,
+	change: TunnelChange,
+	id: string,
+	device?: string,
+) {
+	return ask(
+		() =>
+			cloudSyncFetch(`/relay/devices/${change}`, {
+				method: "POST",
+				body: { discordId, id, device },
+			}),
+		read,
+		UNAVAILABLE,
+	);
+}
+
+export type BackupAction = "restore" | "pin" | "unpin" | "delete" | "keep";
+
+export type BackupErrCode =
+	| "current"
+	| "no_file"
+	| "pin_limit"
+	| "unpin_first"
+	| "no_summary"
+	| "no_save"
+	| "no_account"
+	| "relay_unavailable";
+
+export type BackupErr = { error: BackupErrCode; status: number };
+
+const BACKUP_SAID: readonly BackupErrCode[] = [
+	"current",
+	"no_file",
+	"pin_limit",
+	"unpin_first",
+	"no_summary",
+	"no_save",
+	"no_account",
+];
+
+export async function changeBackups(
+	discordId: string,
+	action: BackupAction,
+	target: { id?: string; keep?: number },
+): Promise<{ backups: Backups; changed: boolean } | BackupErr> {
+	return ask(
+		() =>
+			cloudSyncFetch("/bind/backups", {
+				method: "POST",
+				body: { discordId, action, ...target },
+			}),
+		async (res) => {
+			const body = (await res.json().catch(() => ({}))) as {
+				code?: string;
+				changed?: boolean;
+				backups?: unknown;
+			};
+			const backups = backupsOf(body.backups);
+			if (res.ok && backups) return { backups, changed: body.changed === true };
+			const code = BACKUP_SAID.find((c) => c === body.code);
+			if (!code) logger.warn(`save backups ${res.status} ${body.code ?? "-"}`);
+			return code
+				? { error: code, status: res.status === 404 ? 404 : 409 }
+				: { error: "relay_unavailable" as const, status: 502 };
+		},
+		{ error: "relay_unavailable", status: 502 },
+	);
+}
+
+export async function backupFile(
+	discordId: string,
+	id: string,
+): Promise<{ bytes: ArrayBuffer; at: string | null } | BackupErr> {
+	try {
+		const res = await cloudSyncFetch(
+			`/bind/backups/file?discordId=${encodeURIComponent(discordId)}&id=${encodeURIComponent(id)}`,
+		);
+		if (res.status === 404 || res.status === 400)
+			return { error: "no_file", status: 404 };
+		if (!res.ok) {
+			logger.warn(`save backup file ${res.status}`);
+			return { error: "relay_unavailable", status: 502 };
+		}
+		return {
+			bytes: await res.arrayBuffer(),
+			at: res.headers.get("last-modified"),
+		};
+	} catch (err) {
+		logger.warn(
+			`save backup file unreachable: ${err instanceof Error ? err.message : err}`,
+		);
+		return { error: "relay_unavailable", status: 502 };
+	}
+}
+
+export async function phibotSaveBound(discordId: string): Promise<boolean> {
+	const host = await getDataHost();
+	return isCloudSyncToken(await getToken(host.rt, discordId));
 }
 
 export async function cloudSyncSession(
