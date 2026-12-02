@@ -13,6 +13,7 @@ import {
 } from "@/phi/lib/card-styles";
 import { b19Card, infoCard } from "@/phi/lib/cards";
 import { knownBackground } from "@/phi/lib/catalog";
+import { saveSourceOf } from "@/phi/lib/cloud-sync";
 import type { CardMissing, CardPhase } from "@/phi/lib/external";
 import { fCompute } from "@/phi/lib/fcompute";
 import {
@@ -200,6 +201,7 @@ async function prepareCardCache(
 			? `song:${song.chart}:${song.level}:${fCompute.formatDate(new Date(), "YYYY-MM-DD")}`
 			: undefined,
 		levels: loadedLevelsRevision(),
+		source: saveSourceOf(token) === "phibot" ? "phibot" : undefined,
 	});
 	const etag = cardEtag(
 		cardCacheParts(cacheInput, cardEncodingPart(CARD_DISPLAY)),
@@ -389,11 +391,16 @@ async function lookupOrPaint(
 }
 
 /** The signal fires with our own timeout, so the engine stops abandoned work and frees its raster slot */
-function renderOpts(ms: number, inputs: ReturnType<typeof heightInputs>) {
+function renderOpts(
+	ms: number,
+	inputs: ReturnType<typeof heightInputs>,
+	prep: CardPrep,
+) {
 	return {
 		encoding: CARD_DISPLAY,
 		...inputs,
 		signal: AbortSignal.timeout(ms),
+		badge: saveSourceOf(prep.token) === "phibot",
 	};
 }
 
@@ -449,7 +456,7 @@ async function paintFreshCard(
 				host.render(
 					built.templateId,
 					built.data,
-					renderOpts(ms, heightInputs(partial, prep.heightId, height)),
+					renderOpts(ms, heightInputs(partial, prep.heightId, height), prep),
 				),
 				ms,
 				built.templateId,
@@ -470,6 +477,7 @@ async function paintFreshCard(
 					renderOpts(
 						fallbackMs,
 						heightInputs(partial, `${prep.heightId}:classic`, undefined),
+						prep,
 					),
 				),
 				fallbackMs,

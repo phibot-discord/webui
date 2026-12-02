@@ -92,7 +92,7 @@ test("a signed-in Discord user gets their running tunnels, each with a QR code a
 	assert.match(body.devices[0]?.qr ?? "", /^data:image\/png;base64,iVBOR/);
 	assert.deepEqual(calls, [
 		{
-			url: `https://sync.example/relay/devices?discordId=${DISCORD_ID}`,
+			url: `https://sync.example/relay/devices?discordId=${DISCORD_ID}&backups=1`,
 			method: "GET",
 			auth: `Bearer ${KEY}`,
 			body: undefined,

@@ -2,6 +2,7 @@ import { isLocale, negotiateLocale } from "@/i18n/config";
 import { cookieLocale } from "@/i18n/server";
 import { reviewYear } from "@/lib/review-window";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
+import { saveSourceOf } from "@/phi/lib/cloud-sync";
 import { loadSaveHistory } from "@/phi/lib/history";
 import { authed } from "@/server/authed";
 import { loadBound } from "@/server/bound";
@@ -92,6 +93,7 @@ export async function GET(request: Request) {
 			if (!snap) return localizedError(404, "unknown_card");
 			const img = await host.render(snap.id, snap.data, {
 				height: snap.height,
+				badge: saveSourceOf(bound.token) === "phibot",
 				signal: AbortSignal.any([
 					request.signal,
 					AbortSignal.timeout(PAINT_MS),

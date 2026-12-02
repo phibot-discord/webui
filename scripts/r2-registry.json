@@ -8,7 +8,8 @@
 		"pv-overlay": "Render pipeline (pv-overlay folder), run by hand; upload.sh sends its output.",
 		"story-timeline": "Limbo Wiki crawl and reading pipeline (story-timeline folder), run by hand; publish.sh checks the data and sends it with webui scripts/r2-upload.mjs.",
 		"webui-scripts": "webui scripts/publish-*.ts, run by hand; built on any machine and sent with scripts/r2-upload.mjs, every index.json last.",
-		"webui": "The site itself."
+		"webui": "The site itself.",
+		"by-hand": "Files uploaded by hand with `wrangler r2 object put` from a machine logged in to the account; each tree that uses it says what is there and how its names are chosen."
 	},
 	"caching": {
 		"about": "Cache Rules on the phibot.dev zone (Caching > Cache Rules), for r2.phibot.dev; every matching rule applies and later rules win. The site adds ?v=<first 12 hex of the R2 etag> to every R2 link it makes (server/r2.ts publicObjectUrl), so a link changes exactly when its file does. The footer's Refresh files button adds a 30-day personal token to v. R2 sends no Cache-Control header, so rules without an explicit edge TTL get Cloudflare's default of 2 h for a 200. Rule 4's browser TTL is 2 h because the Free plan offers nothing shorter there.",
@@ -192,6 +193,11 @@
 			"prefix": "web-cards/",
 			"writer": "webui",
 			"contents": "retired card cache, now in phi-web-cache; a lifecycle rule deletes what is left after 7 days"
+		},
+		{
+			"prefix": "guide/",
+			"writer": "by-hand",
+			"contents": "muted, blurred setup videos (H.264 MP4) and their posters for the PhiBot Save guide page; each name carries the first 10 hex of the file's SHA-256, so a file never changes in place and a new recording gets a new name (src/lib/save-guide-videos.ts)"
 		},
 		{
 			"prefix": "index.json",

@@ -438,11 +438,11 @@ export const privacy: Record<Locale, LegalDoc> = {
 					"PhiBot Save is an optional, experimental save server that PhiBot runs at save.phibot.dev for the TapTap CN build of Phigros. Nothing below is kept unless you use it.",
 					[
 						"**Account.** Your Discord user ID and display name, plus IDs and a session token made up for you there. If the game sets a nickname, that too.",
-						"**Your save.** The save records the game writes and the save files themselves: the current file, and the one before it as a backup. Older files are deleted when a newer save replaces them.",
+						"**Your save.** The save records the game writes and the save files themselves: the current file and, as backups, the one or two before it (you choose how many on the tunnel page), plus any backup you pin until you unpin or delete it. Older files are deleted when a newer save replaces them. With each backup, the summary the game wrote for it (RKS and Challenge level) and when it was replaced.",
 						"**Game sign-ins.** A sign-in in progress (10 minutes), a one-time code (5 minutes), and the login the game keeps on each device (the 10 newest).",
-						"**Tunnels.** The device name you type, the tunnel's keys and when it ends. A tunnel is deleted a day after it ends.",
+						"**Tunnels.** The device name you type, the tunnel's keys and port, when it ends and when it was last renewed, and when it was last used, which the relay reports at most once an hour. A tunnel is deleted a day after it ends, and at once when you invalidate it.",
 						"**Diagnostics.** The newest few hundred game requests the server refused or could not answer: their path, query, status and app name, without bodies, file keys or tokens. Rate limits count requests per IP address for a minute and keep nothing.",
-						"**The relay.** While a tunnel is on, the game's sign-in and save requests to TapTap's addresses go through PhiBot's relay, which unwraps them and passes them to the save server. Other apps' name lookups pass through it too and are answered as usual. Apart from error messages, the relay keeps no record of either. Its certificate is only valid for TapTap's own addresses.",
+						"**The relay.** While a tunnel is on, the game's sign-in and save requests to TapTap's addresses go through PhiBot's relay, which unwraps them and passes them to the save server. Other apps' name lookups pass through it too and are answered as usual. Apart from error messages and the last-used time above, the relay keeps no record of either. Its certificate is only valid for TapTap's own addresses.",
 					],
 					"**Cloudflare** hosts the save server, its database and its logs, which are kept for a few days. Discord is used for sign-in. Unbinding on this site only removes the link to your PhiBot save: the save stays on PhiBot Save until you ask for it to be deleted. Signing your devices out on the tunnel page ends every game login at once.",
 				],
@@ -492,7 +492,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"Turn Allow compare off from the Share link menu.",
 						"Untick “Show me on the leaderboard” on the Guess the song page to take your entry off.",
 						"Download your scores from More, then Download scores.",
-						"Sign every game device out of PhiBot Save on its tunnel page.",
+						"Sign every game device out of PhiBot Save, invalidate a tunnel, or restore, download and delete save backups on the tunnel page.",
 						"Ask for a copy of your data, a correction, or deletion of everything tied to your account on [GitHub](" +
 							GITHUB +
 							"). Depending on where you live (under the GDPR, for example), these are also legal rights.",
@@ -580,11 +580,11 @@ export const privacy: Record<Locale, LegalDoc> = {
 					"PhiBot Save 是 PhiBot 在 save.phibot.dev 运营的可选、实验性存档服务器，面向 TapTap 国服版 Phigros。不使用它，下面的内容都不会保存。",
 					[
 						"**账号**：你的 Discord 用户 ID 和显示名称，以及在那里为你生成的 ID 和会话令牌。如果游戏设置了昵称，也会保存。",
-						"**你的存档**：游戏写入的存档记录和存档文件本身：当前文件，以及作为备份的上一个文件。新的存档替换它们后，更早的文件会被删除。",
+						"**你的存档**：游戏写入的存档记录和存档文件本身：当前文件，以及作为备份的之前一到两个文件（数量在隧道页面选择），另外还有你置顶的备份，直到你取消置顶或删除它。新的存档替换它们后，更早的文件会被删除。每份备份还会保存游戏为它写入的摘要（RKS 和课题等级）以及它被替换的时间。",
 						"**游戏登录**：进行中的登录（10 分钟）、一次性登录码（5 分钟），以及游戏在每台设备上保存的登录（保留最新 10 个）。",
-						"**隧道**：你填写的设备名称、隧道密钥和到期时间。隧道结束一天后删除。",
+						"**隧道**：你填写的设备名称、隧道密钥和端口、到期时间和最近一次续期的时间，以及最后使用时间（由中转服务器每小时最多上报一次）。隧道结束一天后删除，你作废隧道时立即删除。",
 						"**诊断记录**：服务器拒绝或无法处理的最近几百条游戏请求：路径、查询参数、状态和应用名称，不含请求内容、文件密钥或令牌。频率限制按 IP 地址统计一分钟内的请求数，不保存任何内容。",
-						"**中转服务器**：隧道开启时，游戏发往 TapTap 地址的登录和存档请求会经过 PhiBot 的中转服务器，由它解开后转交给存档服务器。其他应用的域名解析也会经过它，并照常应答。除错误信息外，中转服务器不记录这两类内容。它的证书只对 TapTap 自己的地址有效。",
+						"**中转服务器**：隧道开启时，游戏发往 TapTap 地址的登录和存档请求会经过 PhiBot 的中转服务器，由它解开后转交给存档服务器。其他应用的域名解析也会经过它，并照常应答。除错误信息和上面的最后使用时间外，中转服务器不记录这两类内容。它的证书只对 TapTap 自己的地址有效。",
 					],
 					"**Cloudflare** 托管存档服务器、它的数据库和日志，日志保留数天。登录使用 Discord。在本站解绑只会解除与 PhiBot 存档的关联：存档会一直留在 PhiBot Save 上，直到你要求删除。在隧道页面让设备退出登录，会一次结束所有游戏登录。",
 				],
@@ -634,7 +634,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"在「分享链接」菜单中关闭允许对比。",
 						"在猜曲绘页面取消勾选「在排行榜上显示我」即可移除你的条目。",
 						"在「更多」菜单中选择「下载成绩」导出你的成绩。",
-						"在 PhiBot Save 的隧道页面让所有游戏设备退出登录。",
+						"在 PhiBot Save 的隧道页面让所有游戏设备退出登录、作废隧道，或恢复、下载和删除存档备份。",
 						"在 [GitHub](" +
 							GITHUB +
 							") 上要求导出、更正或删除与你账号相关的全部数据。根据你所在地区的法律（例如 GDPR），这些也是你的法定权利。",
@@ -722,11 +722,11 @@ export const privacy: Record<Locale, LegalDoc> = {
 					"PhiBot Save は、PhiBot が save.phibot.dev で運営する、任意で使える試験的なセーブサーバーで、TapTap 中国版の Phigros 向けです。使わない限り、以下のものは何も保存されません。",
 					[
 						"**アカウント。** Discord のユーザー ID と表示名、そこであなた用に作られた ID とセッショントークン。ゲームがニックネームを設定した場合はそれも保存されます。",
-						"**セーブデータ。** ゲームが書き込むセーブの記録とセーブファイルそのもの。現在のファイルと、バックアップとしてその一つ前のファイルを保存します。新しいセーブに置き換わると、それより古いファイルは削除されます。",
+						"**セーブデータ。** ゲームが書き込むセーブの記録とセーブファイルそのもの。現在のファイルと、バックアップとしてその前の 1〜2 件（件数はトンネルのページで選べます）、さらにピン留めしたバックアップを、ピン留めを外すか削除するまで保存します。新しいセーブに置き換わると、それより古いファイルは削除されます。各バックアップには、ゲームが書き込んだ概要（RKS と課題のレベル）と置き換えられた日時も保存します。",
 						"**ゲームのログイン。** 進行中のサインイン（10 分）、使い捨てのコード（5 分）、各端末にゲームが保持するログイン（新しい 10 件）。",
-						"**トンネル。** 入力した端末名、トンネルの鍵、終了時刻。トンネルは終了の 1 日後に削除されます。",
+						"**トンネル。** 入力した端末名、トンネルの鍵とポート、終了時刻と最後に延長した日時、そして最終使用日時（中継サーバーが 1 時間に 1 回まで報告します）。トンネルは終了の 1 日後に削除され、無効にした場合はすぐに削除されます。",
 						"**診断記録。** サーバーが拒否した、または応答できなかったゲームのリクエストの直近数百件：パス、クエリ、ステータス、アプリ名。本文、ファイルの鍵、トークンは含みません。レート制限は IP アドレスごとに 1 分間のリクエスト数を数えるだけで、何も保存しません。",
-						"**中継サーバー。** トンネルがオンの間、TapTap のアドレスへ向かうゲームのサインインとセーブの通信は PhiBot の中継サーバーを通り、そこで復号されてセーブサーバーへ渡されます。ほかのアプリの名前解決も中継サーバーを通り、通常どおり応答されます。エラーメッセージを除き、中継サーバーはどちらも記録しません。証明書は TapTap 自身のアドレスにだけ有効です。",
+						"**中継サーバー。** トンネルがオンの間、TapTap のアドレスへ向かうゲームのサインインとセーブの通信は PhiBot の中継サーバーを通り、そこで復号されてセーブサーバーへ渡されます。ほかのアプリの名前解決も中継サーバーを通り、通常どおり応答されます。エラーメッセージと上記の最終使用日時を除き、中継サーバーはどちらも記録しません。証明書は TapTap 自身のアドレスにだけ有効です。",
 					],
 					"**Cloudflare** がセーブサーバー、そのデータベース、ログ（数日間保存）をホストしています。サインインには Discord を使います。このサイトで連携を解除しても、PhiBot のセーブデータとのつながりが外れるだけで、セーブデータは削除を依頼するまで PhiBot Save に残ります。トンネルのページで端末をサインアウトさせると、ゲームのログインがすべて一度に終わります。",
 				],
@@ -776,7 +776,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"「比較を許可」のオフは、「共有リンク」メニューから行えます。",
 						"曲当てクイズのページで「ランキングに表示する」のチェックを外すと、自分の記録をランキングから外せます。",
 						"スコアは「その他」の「スコアをダウンロード」からダウンロードできます。",
-						"PhiBot Save のトンネルのページで、すべてのゲーム端末をサインアウトさせられます。",
+						"PhiBot Save のトンネルのページで、すべてのゲーム端末のサインアウト、トンネルの無効化、セーブデータのバックアップの復元・ダウンロード・削除ができます。",
 						"データのコピー、訂正、またはアカウントに紐づくすべてのデータの削除は、[GitHub](" +
 							GITHUB +
 							") で依頼できます。お住まいの地域によっては（たとえば GDPR のもとで）、これらは法的な権利でもあります。",

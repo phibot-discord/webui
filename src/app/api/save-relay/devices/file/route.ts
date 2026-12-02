@@ -1,14 +1,12 @@
-import { cloudSyncReady } from "@/phi/lib/cloud-sync";
-import { isTapUserId } from "@/server/auth-tickets";
 import { authed } from "@/server/authed";
 import { jsonError } from "@/server/http";
 import { relayTunnels } from "@/server/save-relay";
+import { relayRefused } from "@/server/save-relay-http";
 
 export async function GET(request: Request) {
 	return authed(async (userId) => {
-		if (!cloudSyncReady()) return jsonError(404, "not_found", "not_found");
-		if (isTapUserId(userId))
-			return jsonError(403, "discord_only", "discord_only");
+		const no = relayRefused(userId);
+		if (no) return no;
 		const asked = new URL(request.url).searchParams;
 		const listed = await relayTunnels(userId);
 		if ("error" in listed)
