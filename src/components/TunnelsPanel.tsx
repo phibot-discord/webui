@@ -2,6 +2,7 @@
 
 import {
 	type FormEvent,
+	type ReactNode,
 	useEffect,
 	useId,
 	useMemo,
@@ -9,15 +10,24 @@ import {
 	useState,
 } from "react";
 import {
+	ArrowCounterClockwise,
 	ArrowsClockwise,
 	BookOpenText,
+	CaretLeft,
+	Check,
+	CheckCircle,
+	Copy,
 	DeviceMobile,
 	DotsThree,
 	DownloadSimple,
-	Eye,
-	EyeSlash,
 	LockSimple,
+	PencilSimple,
+	Plus,
+	PushPin,
+	QrCode,
 	Timer,
+	Trash,
+	WarningCircle,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
 import { SegRadio } from "@/components/SegRadio";
@@ -147,6 +157,187 @@ function backupError(
 	}
 }
 
+type MenuItem = {
+	label: string;
+	icon: ReactNode;
+	run: () => void;
+	danger?: boolean;
+};
+
+const ITEM = '[role="menuitem"]';
+
+const SKELETON_ROWS = ["first", "second", "third"];
+
+function RowMenu({ label, items }: { label: string; items: MenuItem[] }) {
+	const [open, setOpen] = useState(false);
+	const box = useRef<HTMLDivElement>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (!open) return;
+		box.current?.querySelector<HTMLButtonElement>(ITEM)?.focus();
+		const away = (e: PointerEvent) => {
+			if (!box.current?.contains(e.target as Node)) setOpen(false);
+		};
+		const keys = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				setOpen(false);
+				trigger.current?.focus();
+				return;
+			}
+			if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+			const all = [
+				...(box.current?.querySelectorAll<HTMLButtonElement>(ITEM) ?? []),
+			];
+			const at = all.indexOf(document.activeElement as HTMLButtonElement);
+			const step = e.key === "ArrowDown" ? 1 : -1;
+			e.preventDefault();
+			all[(at + step + all.length) % all.length]?.focus();
+		};
+		const left = (e: FocusEvent) => {
+			if (!box.current?.contains(e.relatedTarget as Node | null))
+				setOpen(false);
+		};
+		const root = box.current;
+		document.addEventListener("pointerdown", away);
+		document.addEventListener("keydown", keys);
+		root?.addEventListener("focusout", left);
+		return () => {
+			document.removeEventListener("pointerdown", away);
+			document.removeEventListener("keydown", keys);
+			root?.removeEventListener("focusout", left);
+		};
+	}, [open]);
+
+	return (
+		<div className="tn-menu-wrap" ref={box}>
+			<button
+				ref={trigger}
+				className="btn btn-quiet btn-icon btn-sm"
+				type="button"
+				aria-label={label}
+				title={label}
+				aria-haspopup="menu"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+			>
+				<DotsThree size={20} weight="bold" aria-hidden />
+			</button>
+			{open ? (
+				<div className="tn-menu" role="menu" aria-label={label}>
+					{items.map((item) => (
+						<button
+							key={item.label}
+							type="button"
+							role="menuitem"
+							className={item.danger ? "is-danger" : undefined}
+							onClick={() => {
+								setOpen(false);
+								trigger.current?.focus();
+								item.run();
+							}}
+						>
+							{item.icon}
+							{item.label}
+						</button>
+					))}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function NoteLine({ note }: { note: Note }) {
+	return (
+		<p
+			className={`tn-note ${note.ok ? "is-ok" : "is-err"}`}
+			role={note.ok ? "status" : "alert"}
+		>
+			{note.ok ? (
+				<CheckCircle size={16} weight="fill" aria-hidden />
+			) : (
+				<WarningCircle size={16} weight="fill" aria-hidden />
+			)}
+			<span>{note.text}</span>
+		</p>
+	);
+}
+
+function Confirm({
+	text,
+	yes,
+	working,
+	busy,
+	disabled,
+	danger,
+	cancel,
+	onYes,
+	onNo,
+	className,
+}: {
+	text: string;
+	yes: string;
+	working: string;
+	busy: boolean;
+	disabled: boolean;
+	danger: boolean;
+	cancel: string;
+	onYes: () => void;
+	onNo: () => void;
+	className?: string;
+}) {
+	const textId = useId();
+	const no = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		no.current?.focus({ preventScroll: true });
+	}, []);
+	return (
+		<div
+			className={`tn-callout${danger ? "" : " is-safe"}${className ? ` ${className}` : ""}`}
+		>
+			<p id={textId}>{text}</p>
+			<div className="tn-btns">
+				<button
+					className={`btn btn-sm ${danger ? "btn-danger" : "btn-primary"}`}
+					type="button"
+					disabled={disabled}
+					aria-busy={busy || undefined}
+					aria-describedby={textId}
+					onClick={onYes}
+				>
+					{busy ? working : yes}
+				</button>
+				<button
+					ref={no}
+					className="btn btn-ghost btn-sm"
+					type="button"
+					aria-describedby={textId}
+					onClick={onNo}
+				>
+					{cancel}
+				</button>
+			</div>
+		</div>
+	);
+}
+
+function Skeleton({ rows, label }: { rows: number; label: string }) {
+	return (
+		<div className="tn-list" aria-busy="true">
+			<p className="sr-only">{label}</p>
+			{SKELETON_ROWS.slice(0, rows).map((row) => (
+				<div key={row} className="tn-row tn-skel" aria-hidden="true">
+					<i />
+					<span>
+						<b />
+						<b />
+					</span>
+				</div>
+			))}
+		</div>
+	);
+}
+
 export function TunnelsPanel({
 	discord,
 	caUrl,
@@ -174,10 +365,10 @@ export function TunnelsPanel({
 		action: "restore" | "delete";
 	}>();
 	const [backupNote, setBackupNote] = useState<Note>();
-	const [menu, setMenu] = useState<string>();
-	const menuRef = useRef<HTMLDivElement>(null);
 	const [revokeAsk, setRevokeAsk] = useState(false);
 	const [revokeNote, setRevokeNote] = useState<Note>();
+	const renameInput = useRef<HTMLInputElement>(null);
+	const revokeButton = useRef<HTMLButtonElement>(null);
 
 	const rtf = useMemo(
 		() => new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
@@ -235,23 +426,10 @@ export function TunnelsPanel({
 		return () => clearInterval(timer);
 	}, [listing]);
 
+	const renamingId = renaming?.id;
 	useEffect(() => {
-		if (!menu) return;
-		const close = (e: MouseEvent | KeyboardEvent) => {
-			if (
-				e instanceof KeyboardEvent
-					? e.key === "Escape"
-					: !menuRef.current?.contains(e.target as Node)
-			)
-				setMenu(undefined);
-		};
-		document.addEventListener("mousedown", close);
-		document.addEventListener("keydown", close);
-		return () => {
-			document.removeEventListener("mousedown", close);
-			document.removeEventListener("keydown", close);
-		};
-	}, [menu]);
+		if (renamingId) renameInput.current?.select();
+	}, [renamingId]);
 
 	const left = (d: Device) => Date.parse(d.expiresAt) - now;
 	const running = listing?.devices.filter((d) => left(d) > 0) ?? [];
@@ -448,17 +626,6 @@ export function TunnelsPanel({
 		return color ? `${color} ${rank % 100}` : String(rank);
 	};
 
-	const saveFacts = (f: SaveFile) => {
-		const facts: string[] = [];
-		const rank = challenge(f.summary?.challengeModeRank ?? null);
-		if (rank) facts.push(fill(t.challenge, { rank }));
-		if (f.size)
-			facts.push(
-				fill(t.size, { size: Math.max(1, Math.round(f.size / 1024)) }),
-			);
-		return facts.join(" · ");
-	};
-
 	const pinned = backups?.backups.filter((b) => b.pinned).length ?? 0;
 	const leaseMs = (listing?.leaseMinutes ?? 43_200) * 60_000;
 	const next = [...running].sort(
@@ -467,58 +634,441 @@ export function TunnelsPanel({
 	const lastSync = backups?.current
 		? Date.parse(backups.current.modifiedAt ?? backups.current.createdAt)
 		: null;
+	const stateLabel = {
+		active: t.stateActive,
+		ending: t.stateEnding,
+		new: t.stateNew,
+		idle: t.stateIdle,
+	};
+
+	const back = (
+		<Link className="tn-back" href="/account" prefetch={false}>
+			<CaretLeft size={14} weight="bold" aria-hidden />
+			{t.back}
+		</Link>
+	);
 
 	if (!discord)
 		return (
-			<div className="save-page">
-				<header className="save-hero">
-					<div className="save-hero-text">
+			<div className="tn">
+				{back}
+				<header className="tn-head">
+					<div className="tn-head-text">
 						<p className="save-eyebrow">{t.eyebrow}</p>
 						<h1>{t.title}</h1>
 					</div>
 				</header>
-				<p className="bind-error" role="alert">
-					{t.discordOnly}
-				</p>
-				<p>
-					<Link
-						className="btn btn-ghost btn-sm"
-						href="/account"
-						prefetch={false}
-					>
-						{t.back}
-					</Link>
-				</p>
+				<NoteLine note={{ ok: false, text: t.discordOnly }} />
 			</div>
 		);
 
+	function deviceRow(d: Device, i: number) {
+		const ms = left(d);
+		const ends = Date.parse(d.expiresAt);
+		const used = d.lastUsedAt ? Date.parse(d.lastUsedAt) : null;
+		const renewable = ms <= renewWindow;
+		const state =
+			used !== null && now - used < IN_USE_MS
+				? "active"
+				: renewable
+					? "ending"
+					: used === null
+						? "new"
+						: "idle";
+		const n = notes[d.id];
+		const share = Math.max(2, Math.min(100, (ms / leaseMs) * 100));
+		const open = shown === d.id;
+		const panel = `${ids}-profile-${i}`;
+		return (
+			<li key={d.id} className={`tn-row tn-device is-${state}`}>
+				<span className="tn-device-icon" aria-hidden="true">
+					<DeviceMobile size={20} />
+				</span>
+				<div className="tn-device-main">
+					<p className="tn-device-title">
+						<span className="tn-device-name">{d.device}</span>
+						<span className={`tn-state is-${state}`}>{stateLabel[state]}</span>
+					</p>
+					<p className="tn-life">
+						<span
+							className="tn-life-bar"
+							aria-hidden="true"
+							title={fill(t.lifeLeft, {
+								days: Math.max(0, Math.ceil(ms / 86_400_000)),
+								total: leaseDays,
+							})}
+						>
+							<i style={{ width: `${share}%` }} />
+						</span>
+						<span className="tn-dots">
+							<span>
+								{t.ends}{" "}
+								<time dateTime={d.expiresAt} title={dateTime(ends)}>
+									{relative(ends)}
+								</time>
+							</span>
+							<span className="tn-dim">{date(ends)}</span>
+							{renewable ? null : (
+								<span className="tn-dim">
+									{fill(t.renewFrom, { date: date(ends - renewWindow) })}
+								</span>
+							)}
+						</span>
+					</p>
+					<dl className="tn-facts">
+						<div>
+							<dt>{t.lastUsed}</dt>
+							<dd>
+								{used === null ? (
+									t.never
+								) : (
+									<time dateTime={d.lastUsedAt ?? ""} title={dateTime(used)}>
+										{relative(used)}
+									</time>
+								)}
+							</dd>
+						</div>
+						<div>
+							<dt>{d.renewedAt ? t.renewedOn : t.made}</dt>
+							<dd>{date(Date.parse(d.renewedAt ?? d.assignedAt))}</dd>
+						</div>
+						<div>
+							<dt>{t.port}</dt>
+							<dd>{d.port || "–"}</dd>
+						</div>
+					</dl>
+				</div>
+				<div className="tn-row-actions">
+					{renewable ? (
+						<button
+							className="btn btn-primary btn-sm"
+							type="button"
+							disabled={Boolean(busy)}
+							aria-busy={busy === `renew:${d.id}` || undefined}
+							onClick={() => void change(d, "renew")}
+						>
+							<ArrowsClockwise size={16} weight="bold" aria-hidden />
+							{busy === `renew:${d.id}`
+								? t.renewing
+								: fill(t.renew, { days: leaseDays })}
+						</button>
+					) : null}
+					<button
+						className="btn btn-ghost btn-sm"
+						type="button"
+						aria-expanded={open}
+						aria-controls={open ? panel : undefined}
+						onClick={() => setShown(open ? undefined : d.id)}
+					>
+						<QrCode size={16} aria-hidden />
+						{t.setup}
+					</button>
+				</div>
+				<RowMenu
+					label={t.more}
+					items={[
+						{
+							label: t.rename,
+							icon: <PencilSimple size={16} aria-hidden />,
+							run: () => {
+								setConfirming(undefined);
+								setRenaming({ id: d.id, name: d.device });
+							},
+						},
+						{
+							label: t.invalidate,
+							icon: <Trash size={16} aria-hidden />,
+							danger: true,
+							run: () => {
+								setRenaming(undefined);
+								setConfirming(d.id);
+							},
+						},
+					]}
+				/>
+				{renaming?.id === d.id ? (
+					<form
+						className="tn-extra tn-rename"
+						onSubmit={(e) => {
+							e.preventDefault();
+							const next = renaming.name.trim();
+							if (next && next !== d.device) void change(d, "rename", next);
+							else setRenaming(undefined);
+						}}
+					>
+						<label className="field field-col">
+							<span className="field-label">{t.renameLabel}</span>
+							<input
+								ref={renameInput}
+								autoComplete="off"
+								maxLength={32}
+								value={renaming.name}
+								onChange={(e) =>
+									setRenaming({ id: d.id, name: e.target.value })
+								}
+								onKeyDown={(e) => {
+									if (e.key === "Escape") setRenaming(undefined);
+								}}
+							/>
+						</label>
+						<div className="tn-btns">
+							<button
+								className="btn btn-primary btn-sm"
+								type="submit"
+								disabled={Boolean(busy) || !renaming.name.trim()}
+								aria-busy={busy === `rename:${d.id}` || undefined}
+							>
+								{t.save}
+							</button>
+							<button
+								className="btn btn-ghost btn-sm"
+								type="button"
+								onClick={() => setRenaming(undefined)}
+							>
+								{t.cancel}
+							</button>
+						</div>
+					</form>
+				) : null}
+				{confirming === d.id ? (
+					<Confirm
+						className="tn-extra"
+						text={fill(t.invalidateConfirm, { device: d.device })}
+						yes={t.invalidateYes}
+						working={t.invalidating}
+						busy={busy === `revoke:${d.id}`}
+						disabled={Boolean(busy)}
+						danger
+						cancel={t.cancel}
+						onYes={() => void change(d, "revoke")}
+						onNo={() => setConfirming(undefined)}
+					/>
+				) : null}
+				{n ? (
+					<div className="tn-extra">
+						<NoteLine note={n} />
+					</div>
+				) : null}
+				{open ? (
+					<div className="tn-extra tn-profile" id={panel}>
+						{/* biome-ignore lint/performance/noImgElement: a data URL made for this request */}
+						<img
+							src={d.qr}
+							alt={fill(t.qrAlt, { device: d.device })}
+							width={320}
+							height={320}
+						/>
+						<div className="tn-profile-text">
+							<p>{t.setupHow}</p>
+							<div className="tn-btns">
+								<a
+									className="btn btn-ghost btn-sm"
+									download="phibot-save.conf"
+									href={`/api/save-relay/devices/file?id=${encodeURIComponent(d.id)}`}
+								>
+									<DownloadSimple size={16} weight="bold" aria-hidden />
+									{t.download}
+								</a>
+								<button
+									className="btn btn-ghost btn-sm"
+									type="button"
+									onClick={() => void copy(d)}
+								>
+									{copied === d.id ? (
+										<Check size={16} weight="bold" aria-hidden />
+									) : (
+										<Copy size={16} aria-hidden />
+									)}
+									{copied === d.id ? t.copied : t.copy}
+								</button>
+							</div>
+							<p className="tn-private">
+								<LockSimple size={14} weight="bold" aria-hidden />
+								{t.keepPrivate}
+							</p>
+						</div>
+					</div>
+				) : null}
+			</li>
+		);
+	}
+
+	function saveRow(f: SaveFile, b?: Backup) {
+		const at = Date.parse(f.modifiedAt ?? f.createdAt);
+		const asking = b && askBackup?.id === b.id ? askBackup.action : undefined;
+		const rank = challenge(f.summary?.challengeModeRank ?? null);
+		const pinBlocked = Boolean(
+			b && !b.pinned && pinned >= (backups?.keep ?? 1),
+		);
+		return (
+			<li key={f.id} className={`tn-row tn-save${b ? "" : " is-current"}`}>
+				<span className="tn-save-dot" aria-hidden="true" />
+				<div className="tn-save-main">
+					<p className="tn-save-title">
+						<span className="tn-save-label">{b ? t.backup : t.current}</span>
+						{b?.pinned ? (
+							<span className="tn-chip">
+								<PushPin size={12} weight="fill" aria-hidden />
+								{t.pinned}
+							</span>
+						) : null}
+						<time className="tn-dim" dateTime={f.modifiedAt ?? f.createdAt}>
+							{dateTime(at)}
+						</time>
+					</p>
+					<p className="tn-save-facts tn-dots">
+						{f.summary?.rks != null ? (
+							<strong>{fill(t.rks, { rks: f.summary.rks.toFixed(4) })}</strong>
+						) : null}
+						{rank ? <span>{fill(t.challenge, { rank })}</span> : null}
+						{f.size ? (
+							<span>
+								{fill(t.size, { size: Math.max(1, Math.round(f.size / 1024)) })}
+							</span>
+						) : null}
+						{b?.replacedAt ? (
+							<span>
+								{fill(t.replacedAt, {
+									date: dateTime(Date.parse(b.replacedAt)),
+								})}
+							</span>
+						) : null}
+						{f.summary ? null : <span>{t.noDetails}</span>}
+					</p>
+				</div>
+				<div className="tn-row-actions">
+					{b ? (
+						<button
+							className="btn btn-ghost btn-sm"
+							type="button"
+							aria-expanded={asking === "restore"}
+							onClick={() =>
+								setAskBackup(
+									asking === "restore"
+										? undefined
+										: { id: b.id, action: "restore" },
+								)
+							}
+						>
+							<ArrowCounterClockwise size={16} weight="bold" aria-hidden />
+							{t.restore}
+						</button>
+					) : null}
+					<a
+						className="btn btn-ghost btn-sm"
+						href={`/api/save-relay/backups/file?id=${f.id}`}
+						download
+					>
+						<DownloadSimple size={16} weight="bold" aria-hidden />
+						{t.downloadSave}
+					</a>
+				</div>
+				{b ? (
+					<RowMenu
+						label={t.more}
+						items={[
+							{
+								label: b.pinned ? t.unpin : t.pin,
+								icon: <PushPin size={16} aria-hidden />,
+								run: () => {
+									if (pinBlocked)
+										setBackupNote({
+											ok: false,
+											text: fill(t.pinLimit, { keep: backups?.keep ?? 1 }),
+										});
+									else if (!busy)
+										void backupCall(`pin:${b.id}`, {
+											action: b.pinned ? "unpin" : "pin",
+											id: b.id,
+										});
+								},
+							},
+							{
+								label: t.delete,
+								icon: <Trash size={16} aria-hidden />,
+								danger: true,
+								run: () => setAskBackup({ id: b.id, action: "delete" }),
+							},
+						]}
+					/>
+				) : (
+					<span className="tn-menu-gap" aria-hidden="true" />
+				)}
+				{b && asking ? (
+					<Confirm
+						key={asking}
+						className="tn-extra"
+						text={asking === "restore" ? t.restoreConfirm : t.deleteConfirm}
+						yes={asking === "restore" ? t.restoreYes : t.deleteYes}
+						working={asking === "restore" ? t.restoring : t.deleting}
+						busy={busy === `${asking}:${b.id}`}
+						disabled={Boolean(busy)}
+						danger={asking === "delete"}
+						cancel={t.cancel}
+						onYes={() =>
+							void backupCall(`${asking}:${b.id}`, { action: asking, id: b.id })
+						}
+						onNo={() => setAskBackup(undefined)}
+					/>
+				) : null}
+			</li>
+		);
+	}
+
+	const setup = (
+		<aside className="tn-setup" aria-labelledby={`${ids}-setup`}>
+			<h2 id={`${ids}-setup`}>{t.checklistTitle}</h2>
+			<ol className="save-steps">
+				{t.checklist.map((step) => (
+					<li key={step}>{step}</li>
+				))}
+			</ol>
+			<Link className="save-link" href="/save-guide" prefetch={false}>
+				{t.checklistGuide}
+			</Link>
+			<div className="tn-cert">
+				<h3>{t.certTitle}</h3>
+				<p>{t.certBody}</p>
+				<div className="tn-btns">
+					<a className="btn btn-ghost btn-sm" href={caUrl}>
+						<LockSimple size={16} weight="bold" aria-hidden />
+						{t.certDownload}
+					</a>
+					<Link
+						className="save-link"
+						href="/save-guide#certificate"
+						prefetch={false}
+					>
+						{t.certHow}
+					</Link>
+				</div>
+			</div>
+		</aside>
+	);
+	const setupFirst = Boolean(listing) && running.length === 0;
+
 	return (
-		<div className="save-page">
-			<header className="save-hero">
-				<div className="save-hero-text">
+		<div className="tn">
+			{back}
+			<header className="tn-head">
+				<div className="tn-head-text">
 					<p className="save-eyebrow">{t.eyebrow}</p>
 					<h1>{t.title}</h1>
 					<p className="lede">
 						{fill(t.lede, { days: leaseDays, renew: renewDays })}
 					</p>
 				</div>
-				<div className="save-hero-actions">
-					<Link className="btn btn-ghost" href="/save-guide" prefetch={false}>
-						<BookOpenText size={18} aria-hidden />
-						{t.guide}
-					</Link>
-					<a className="btn btn-ghost" href={caUrl}>
-						<LockSimple size={18} weight="bold" aria-hidden />
-						{t.certDownload}
-					</a>
-				</div>
+				<Link className="btn btn-ghost" href="/save-guide" prefetch={false}>
+					<BookOpenText size={18} aria-hidden />
+					{t.guide}
+				</Link>
 			</header>
 
 			{ending.length ? (
-				<div className="save-alert" role="status">
+				<div className="tn-alert" role="status">
 					<Timer size={22} weight="bold" aria-hidden />
-					<div className="save-alert-text">
-						<p className="save-alert-title">
+					<div className="tn-alert-text">
+						<p className="tn-alert-title">
 							{ending.length === 1
 								? fill(t.endingOne, {
 										device: ending[0]?.device ?? "",
@@ -544,350 +1094,93 @@ export function TunnelsPanel({
 				</div>
 			) : null}
 
-			<dl className="save-stats">
+			<dl className="tn-overview">
+				<div>
+					<dt>{t.statSync}</dt>
+					<dd>
+						{lastSync
+							? relative(lastSync)
+							: backups === undefined
+								? "–"
+								: t.statNone}
+						{lastSync ? (
+							<span className="tn-sub">{dateTime(lastSync)}</span>
+						) : null}
+					</dd>
+				</div>
 				<div>
 					<dt>{t.statDevices}</dt>
 					<dd>
 						{listing ? running.length : "–"}
-						<span className="save-stat-of"> / {listing?.max ?? 5}</span>
+						<span className="tn-of"> / {listing?.max ?? 5}</span>
 					</dd>
 				</div>
 				<div>
 					<dt>{t.statNext}</dt>
-					<dd>{next ? relative(Date.parse(next.expiresAt)) : t.statNone}</dd>
-					{next ? <span className="save-stat-sub">{next.device}</span> : null}
-				</div>
-				<div>
-					<dt>{t.statSync}</dt>
-					<dd>{lastSync ? relative(lastSync) : t.statNone}</dd>
-					{lastSync ? (
-						<span className="save-stat-sub">{dateTime(lastSync)}</span>
-					) : null}
+					<dd>
+						{next
+							? relative(Date.parse(next.expiresAt))
+							: listing
+								? t.statNone
+								: "–"}
+						{next ? <span className="tn-sub">{next.device}</span> : null}
+					</dd>
 				</div>
 				<div>
 					<dt>{t.statBackups}</dt>
 					<dd>
 						{backups
 							? fill(t.statBackupsValue, { count: backups.backups.length })
-							: t.statNone}
+							: backups === undefined
+								? "–"
+								: t.statNone}
+						{pinned ? (
+							<span className="tn-sub">
+								{fill(t.statPinned, { count: pinned })}
+							</span>
+						) : null}
 					</dd>
-					{pinned ? (
-						<span className="save-stat-sub">
-							{fill(t.statPinned, { count: pinned })}
-						</span>
-					) : null}
 				</div>
 			</dl>
 
-			<div className="save-layout">
-				<div className="save-main">
-					<section className="save-panel" aria-labelledby={`${ids}-devices`}>
-						<div className="save-panel-head">
-							<h2 id={`${ids}-devices`}>{t.devicesTitle}</h2>
-							{listing ? (
-								<span className="save-count">
-									{fill(t.count, { count: running.length, max: listing.max })}
-								</span>
-							) : null}
-						</div>
-						{loadError ? (
-							<p className="bind-error" role="alert">
-								{loadError}
-							</p>
-						) : !listing ? (
-							<p className="field-hint" aria-busy="true">
-								{t.loading}
-							</p>
-						) : (
-							<ul className="tunnel-grid">
-								{running.map((d) => {
-									const ms = left(d);
-									const used = d.lastUsedAt ? Date.parse(d.lastUsedAt) : null;
-									const renewable = ms <= renewWindow;
-									const state =
-										used !== null && now - used < IN_USE_MS
-											? "active"
-											: renewable
-												? "ending"
-												: used === null
-													? "new"
-													: "idle";
-									const n = notes[d.id];
-									const share = Math.max(
-										2,
-										Math.min(100, (ms / leaseMs) * 100),
-									);
-									return (
-										<li
-											key={d.id}
-											className={`tunnel-card${renewable ? " is-ending" : ""}`}
-										>
-											<div className="tunnel-card-head">
-												<span className="tunnel-icon" aria-hidden="true">
-													<DeviceMobile size={20} />
-												</span>
-												<div className="tunnel-card-title">
-													<span className="tunnel-name">{d.device}</span>
-													<span className={`tunnel-state is-${state}`}>
-														{state === "active"
-															? t.stateActive
-															: state === "ending"
-																? t.stateEnding
-																: state === "new"
-																	? t.stateNew
-																	: t.stateIdle}
-													</span>
-												</div>
-												<div
-													className="tunnel-more"
-													ref={menu === d.id ? menuRef : undefined}
-												>
-													<button
-														className="btn btn-quiet btn-icon btn-sm"
-														type="button"
-														aria-label={t.more}
-														title={t.more}
-														aria-expanded={menu === d.id}
-														aria-haspopup="menu"
-														onClick={() =>
-															setMenu(menu === d.id ? undefined : d.id)
-														}
-													>
-														<DotsThree size={20} weight="bold" aria-hidden />
-													</button>
-													{menu === d.id ? (
-														<div className="tunnel-menu" role="menu">
-															<button
-																type="button"
-																role="menuitem"
-																onClick={() => {
-																	setMenu(undefined);
-																	setRenaming({ id: d.id, name: d.device });
-																}}
-															>
-																{t.rename}
-															</button>
-															<button
-																type="button"
-																role="menuitem"
-																onClick={() => {
-																	setMenu(undefined);
-																	void copy(d);
-																}}
-															>
-																{copied === d.id ? t.copied : t.copy}
-															</button>
-															<button
-																type="button"
-																role="menuitem"
-																className="is-danger"
-																onClick={() => {
-																	setMenu(undefined);
-																	setConfirming(d.id);
-																}}
-															>
-																{t.invalidate}
-															</button>
-														</div>
-													) : null}
-												</div>
-											</div>
-											<div className="tunnel-life">
-												<div className="tunnel-life-bar" aria-hidden="true">
-													<i style={{ width: `${share}%` }} />
-												</div>
-												<div className="tunnel-life-text">
-													<span>
-														{t.ends}{" "}
-														<time
-															dateTime={d.expiresAt}
-															title={dateTime(Date.parse(d.expiresAt))}
-														>
-															{relative(Date.parse(d.expiresAt))}
-														</time>
-													</span>
-													<span className="tunnel-life-date">
-														{date(Date.parse(d.expiresAt))}
-													</span>
-												</div>
-											</div>
-											<dl className="tunnel-meta">
-												<div>
-													<dt>{t.lastUsed}</dt>
-													<dd>
-														{used === null ? (
-															t.never
-														) : (
-															<time
-																dateTime={d.lastUsedAt ?? ""}
-																title={dateTime(used)}
-															>
-																{relative(used)}
-															</time>
-														)}
-													</dd>
-												</div>
-												<div>
-													<dt>{d.renewedAt ? t.renewedOn : t.made}</dt>
-													<dd>
-														{date(Date.parse(d.renewedAt ?? d.assignedAt))}
-													</dd>
-												</div>
-												<div>
-													<dt>{t.port}</dt>
-													<dd>{d.port || "–"}</dd>
-												</div>
-											</dl>
-											<div className="tunnel-card-actions">
-												{renewable ? (
-													<button
-														className="btn btn-primary btn-sm"
-														type="button"
-														disabled={Boolean(busy)}
-														aria-busy={busy === `renew:${d.id}` || undefined}
-														onClick={() => void change(d, "renew")}
-													>
-														<ArrowsClockwise
-															size={16}
-															weight="bold"
-															aria-hidden
-														/>
-														{busy === `renew:${d.id}`
-															? t.renewing
-															: fill(t.renew, { days: leaseDays })}
-													</button>
-												) : null}
-												<button
-													className="btn btn-ghost btn-sm"
-													type="button"
-													aria-expanded={shown === d.id}
-													onClick={() =>
-														setShown(shown === d.id ? undefined : d.id)
-													}
-												>
-													{shown === d.id ? (
-														<EyeSlash size={16} aria-hidden />
-													) : (
-														<Eye size={16} aria-hidden />
-													)}
-													{shown === d.id ? t.hide : t.show}
-												</button>
-												<a
-													className="btn btn-ghost btn-sm"
-													download="phibot-save.conf"
-													href={`/api/save-relay/devices/file?id=${encodeURIComponent(d.id)}`}
-												>
-													<DownloadSimple size={16} weight="bold" aria-hidden />
-													{t.download}
-												</a>
-											</div>
-											{!renewable ? (
-												<p className="tunnel-hint">
-													{fill(t.renewFrom, {
-														date: date(Date.parse(d.expiresAt) - renewWindow),
-													})}
-												</p>
-											) : null}
-											{renaming?.id === d.id ? (
-												<form
-													className="tunnel-panel"
-													onSubmit={(e) => {
-														e.preventDefault();
-														const next = renaming.name.trim();
-														if (next && next !== d.device)
-															void change(d, "rename", next);
-														else setRenaming(undefined);
-													}}
-												>
-													<label className="field field-col">
-														<span className="field-label">{t.renameLabel}</span>
-														<input
-															autoComplete="off"
-															maxLength={32}
-															value={renaming.name}
-															onChange={(e) =>
-																setRenaming({ id: d.id, name: e.target.value })
-															}
-														/>
-													</label>
-													<div className="migrate-actions">
-														<button
-															className="btn btn-primary btn-sm"
-															type="submit"
-															disabled={Boolean(busy) || !renaming.name.trim()}
-														>
-															{t.save}
-														</button>
-														<button
-															className="btn btn-ghost btn-sm"
-															type="button"
-															onClick={() => setRenaming(undefined)}
-														>
-															{t.cancel}
-														</button>
-													</div>
-												</form>
-											) : null}
-											{confirming === d.id ? (
-												<div className="tunnel-panel tunnel-confirm">
-													<p>
-														{fill(t.invalidateConfirm, { device: d.device })}
-													</p>
-													<div className="migrate-actions">
-														<button
-															className="btn btn-danger btn-sm"
-															type="button"
-															disabled={Boolean(busy)}
-															aria-busy={busy === `revoke:${d.id}` || undefined}
-															onClick={() => void change(d, "revoke")}
-														>
-															{busy === `revoke:${d.id}`
-																? t.invalidating
-																: t.invalidateYes}
-														</button>
-														<button
-															className="btn btn-ghost btn-sm"
-															type="button"
-															onClick={() => setConfirming(undefined)}
-														>
-															{t.cancel}
-														</button>
-													</div>
-												</div>
-											) : null}
-											{n ? (
-												<p
-													className={n.ok ? "account-notice" : "bind-error"}
-													role={n.ok ? "status" : "alert"}
-												>
-													{n.text}
-												</p>
-											) : null}
-											{shown === d.id ? (
-												<div className="tunnel-panel tunnel-qr">
-													{/* biome-ignore lint/performance/noImgElement: a data URL made for this request */}
-													<img
-														src={d.qr}
-														alt={fill(t.qrAlt, { device: d.device })}
-														width={320}
-														height={320}
-													/>
-													<p className="field-hint">{t.keepPrivate}</p>
-												</div>
-											) : null}
-										</li>
-									);
-								})}
-								{running.length < listing.max ? (
-									<li className="tunnel-card tunnel-add">
-										<form
-											className="tunnel-add-form"
-											onSubmit={(e) => void create(e)}
-										>
-											<h3>{running.length ? t.addCta : t.addTitle}</h3>
-											<p className="field-hint">
-												{running.length ? t.addBody : t.none}
-											</p>
+			<div className="tn-layout">
+				<section
+					className="tn-section tn-devices"
+					aria-labelledby={`${ids}-devices`}
+				>
+					<div className="tn-section-head">
+						<h2 id={`${ids}-devices`}>{t.devicesTitle}</h2>
+						{listing ? (
+							<span className="tn-count">
+								{fill(t.count, { count: running.length, max: listing.max })}
+							</span>
+						) : null}
+					</div>
+					{loadError ? (
+						<NoteLine note={{ ok: false, text: loadError }} />
+					) : !listing ? (
+						<Skeleton rows={2} label={t.loading} />
+					) : (
+						<ul className="tn-list">
+							{running.length ? null : (
+								<li className="tn-row tn-empty">{t.none}</li>
+							)}
+							{running.map(deviceRow)}
+							{running.length < listing.max ? (
+								<li className="tn-row tn-add">
+									<span className="tn-add-icon" aria-hidden="true">
+										<Plus size={18} weight="bold" />
+									</span>
+									<form
+										className="tn-add-form"
+										aria-labelledby={`${ids}-add`}
+										onSubmit={(e) => void create(e)}
+									>
+										<h3 id={`${ids}-add`}>
+											{running.length ? t.addCta : t.addTitle}
+										</h3>
+										<p className="tn-dim">{t.addBody}</p>
+										<div className="tn-add-fields">
 											<label className="field field-col">
 												<span className="field-label">{t.nameLabel}</span>
 												<input
@@ -899,11 +1192,6 @@ export function TunnelsPanel({
 													placeholder={t.namePlaceholder}
 												/>
 											</label>
-											{createError ? (
-												<p className="bind-error" role="alert">
-													{createError}
-												</p>
-											) : null}
 											<button
 												className="btn btn-primary"
 												type="submit"
@@ -912,34 +1200,52 @@ export function TunnelsPanel({
 											>
 												{busy === "create" ? t.creating : t.create}
 											</button>
-										</form>
-									</li>
-								) : null}
-							</ul>
-						)}
-						{listing && running.length >= listing.max ? (
-							<p className="field-hint">
-								{fill(t.limit, { max: listing.max })}
-							</p>
-						) : null}
-					</section>
+										</div>
+										{createError ? (
+											<NoteLine note={{ ok: false, text: createError }} />
+										) : null}
+									</form>
+								</li>
+							) : (
+								<li className="tn-row tn-empty">
+									{fill(t.limit, { max: listing.max })}
+								</li>
+							)}
+						</ul>
+					)}
+				</section>
 
-					<section className="save-panel" aria-labelledby={`${ids}-backups`}>
-						<div className="save-panel-head">
-							<h2 id={`${ids}-backups`}>{t.backupsTitle}</h2>
-						</div>
-						<p className="save-panel-lede">{t.backupsBody}</p>
-						{backups === undefined ? (
-							listing || loadError ? null : (
-								<p className="field-hint" aria-busy="true">
-									{t.loading}
-								</p>
-							)
-						) : backups === null ||
-							(!backups.current && !backups.backups.length) ? (
-							<p className="field-hint">{t.noSave}</p>
-						) : (
-							<>
+				{setupFirst ? setup : null}
+
+				<section
+					className="tn-section tn-backups"
+					aria-labelledby={`${ids}-backups`}
+				>
+					<div className="tn-section-head">
+						<h2 id={`${ids}-backups`}>{t.backupsTitle}</h2>
+						<p className="tn-section-lede">{t.backupsBody}</p>
+					</div>
+					{backups === undefined ? (
+						loadError ? null : (
+							<Skeleton rows={1} label={t.loading} />
+						)
+					) : backups === null ||
+						(!backups.current && !backups.backups.length) ? (
+						<p className="tn-list tn-blank">{t.noSave}</p>
+					) : (
+						<>
+							<ol className="tn-list tn-saves">
+								{backups.current ? saveRow(backups.current) : null}
+								{backups.backups.map((b) => saveRow(b, b))}
+								{backups.backups.length ? null : (
+									<li className="tn-row tn-save is-empty">
+										<span className="tn-save-dot" aria-hidden="true" />
+										<p className="tn-save-main tn-dim">{t.noBackups}</p>
+									</li>
+								)}
+							</ol>
+							{backupNote ? <NoteLine note={backupNote} /> : null}
+							<div className="tn-keep">
 								<SegRadio
 									legend={t.keepLabel}
 									value={backups.keep}
@@ -954,296 +1260,49 @@ export function TunnelsPanel({
 									status={busy === "keep" ? t.saving : undefined}
 									note={fill(t.keepHint, { total: backups.maxKeep + 1 })}
 								/>
-								<ol className="backup-timeline">
-									{backups.current ? (
-										<li className="backup-item is-current">
-											<span className="backup-dot" aria-hidden="true" />
-											<div className="backup-body">
-												<div className="backup-head">
-													<span className="backup-label">{t.current}</span>
-													<time className="backup-time">
-														{dateTime(
-															Date.parse(
-																backups.current.modifiedAt ??
-																	backups.current.createdAt,
-															),
-														)}
-													</time>
-												</div>
-												<p className="backup-facts">
-													{backups.current.summary?.rks != null ? (
-														<strong>
-															{fill(t.rks, {
-																rks: backups.current.summary.rks.toFixed(4),
-															})}
-														</strong>
-													) : null}{" "}
-													{saveFacts(backups.current)}
-												</p>
-												<div className="backup-actions">
-													<a
-														className="btn btn-ghost btn-sm"
-														href={`/api/save-relay/backups/file?id=${backups.current.id}`}
-														download
-													>
-														<DownloadSimple
-															size={16}
-															weight="bold"
-															aria-hidden
-														/>
-														{t.downloadSave}
-													</a>
-												</div>
-											</div>
-										</li>
-									) : null}
-									{backups.backups.map((b) => (
-										<li key={b.id} className="backup-item">
-											<span className="backup-dot" aria-hidden="true" />
-											<div className="backup-body">
-												<div className="backup-head">
-													<span className="backup-label">{t.backup}</span>
-													{b.pinned ? (
-														<span className="backup-pin">{t.pinned}</span>
-													) : null}
-													<time className="backup-time">
-														{dateTime(Date.parse(b.modifiedAt ?? b.createdAt))}
-													</time>
-												</div>
-												<p className="backup-facts">
-													{b.summary?.rks != null ? (
-														<strong>
-															{fill(t.rks, { rks: b.summary.rks.toFixed(4) })}
-														</strong>
-													) : null}{" "}
-													{saveFacts(b) || (b.summary ? "" : t.noDetails)}
-												</p>
-												{b.replacedAt ? (
-													<p className="field-hint">
-														{fill(t.replacedAt, {
-															date: dateTime(Date.parse(b.replacedAt)),
-														})}
-													</p>
-												) : null}
-												<div className="backup-actions">
-													<button
-														className="btn btn-primary btn-sm"
-														type="button"
-														aria-expanded={
-															askBackup?.id === b.id &&
-															askBackup.action === "restore"
-														}
-														onClick={() =>
-															setAskBackup(
-																askBackup?.id === b.id &&
-																	askBackup.action === "restore"
-																	? undefined
-																	: { id: b.id, action: "restore" },
-															)
-														}
-													>
-														{t.restore}
-													</button>
-													<a
-														className="btn btn-ghost btn-sm"
-														href={`/api/save-relay/backups/file?id=${b.id}`}
-														download
-													>
-														<DownloadSimple
-															size={16}
-															weight="bold"
-															aria-hidden
-														/>
-														{t.downloadSave}
-													</a>
-													<button
-														className="btn btn-ghost btn-sm"
-														type="button"
-														disabled={
-															Boolean(busy) ||
-															(!b.pinned && pinned >= backups.keep)
-														}
-														title={
-															!b.pinned && pinned >= backups.keep
-																? fill(t.pinLimit, { keep: backups.keep })
-																: undefined
-														}
-														aria-busy={busy === `pin:${b.id}` || undefined}
-														onClick={() =>
-															void backupCall(`pin:${b.id}`, {
-																action: b.pinned ? "unpin" : "pin",
-																id: b.id,
-															})
-														}
-													>
-														{b.pinned ? t.unpin : t.pin}
-													</button>
-													<button
-														className="btn btn-danger btn-sm"
-														type="button"
-														aria-expanded={
-															askBackup?.id === b.id &&
-															askBackup.action === "delete"
-														}
-														onClick={() =>
-															setAskBackup(
-																askBackup?.id === b.id &&
-																	askBackup.action === "delete"
-																	? undefined
-																	: { id: b.id, action: "delete" },
-															)
-														}
-													>
-														{t.delete}
-													</button>
-												</div>
-												{askBackup?.id === b.id ? (
-													<div className="tunnel-panel tunnel-confirm">
-														<p>
-															{askBackup.action === "restore"
-																? t.restoreConfirm
-																: t.deleteConfirm}
-														</p>
-														<div className="migrate-actions">
-															<button
-																className={`btn btn-sm ${askBackup.action === "delete" ? "btn-danger" : "btn-primary"}`}
-																type="button"
-																disabled={Boolean(busy)}
-																aria-busy={
-																	busy === `${askBackup.action}:${b.id}` ||
-																	undefined
-																}
-																onClick={() =>
-																	void backupCall(
-																		`${askBackup.action}:${b.id}`,
-																		{
-																			action: askBackup.action,
-																			id: b.id,
-																		},
-																	)
-																}
-															>
-																{busy === `${askBackup.action}:${b.id}`
-																	? askBackup.action === "restore"
-																		? t.restoring
-																		: t.deleting
-																	: askBackup.action === "restore"
-																		? t.restoreYes
-																		: t.deleteYes}
-															</button>
-															<button
-																className="btn btn-ghost btn-sm"
-																type="button"
-																onClick={() => setAskBackup(undefined)}
-															>
-																{t.cancel}
-															</button>
-														</div>
-													</div>
-												) : null}
-											</div>
-										</li>
-									))}
-								</ol>
-								{!backups.backups.length ? (
-									<p className="field-hint">{t.noBackups}</p>
-								) : null}
-								{backupNote ? (
-									<p
-										className={backupNote.ok ? "account-notice" : "bind-error"}
-										role={backupNote.ok ? "status" : "alert"}
-									>
-										{backupNote.text}
-									</p>
-								) : null}
-							</>
-						)}
-					</section>
-				</div>
+							</div>
+						</>
+					)}
+				</section>
 
-				<aside className="save-side">
-					<section className="save-panel" aria-labelledby={`${ids}-setup`}>
-						<h2 id={`${ids}-setup`}>{t.checklistTitle}</h2>
-						<ol className="save-steps">
-							{t.checklist.map((step) => (
-								<li key={step}>{step}</li>
-							))}
-						</ol>
-						<Link className="save-link" href="/save-guide" prefetch={false}>
-							{t.checklistGuide}
-						</Link>
-					</section>
-					<section className="save-panel" aria-labelledby={`${ids}-cert`}>
-						<h2 id={`${ids}-cert`}>{t.certTitle}</h2>
-						<p>{t.certBody}</p>
-						<div className="migrate-actions">
-							<a className="btn btn-ghost btn-sm" href={caUrl}>
-								<LockSimple size={16} weight="bold" aria-hidden />
-								{t.certDownload}
-							</a>
-							<Link
-								className="btn btn-ghost btn-sm"
-								href="/save-guide#certificate"
-								prefetch={false}
-							>
-								{t.certHow}
-							</Link>
-						</div>
-					</section>
-					<section
-						className="save-panel save-danger"
-						aria-labelledby={`${ids}-signout`}
-					>
+				<section className="tn-danger" aria-labelledby={`${ids}-signout`}>
+					<div className="tn-danger-text">
 						<h2 id={`${ids}-signout`}>{t.revokeTitle}</h2>
 						<p>{t.revokeBody}</p>
-						{revokeNote ? (
-							<p
-								className={revokeNote.ok ? "account-notice" : "bind-error"}
-								role={revokeNote.ok ? "status" : "alert"}
-							>
-								{revokeNote.text}
-							</p>
-						) : null}
-						{revokeAsk ? (
-							<>
-								<p>{t.revokeConfirm}</p>
-								<div className="migrate-actions">
-									<button
-										className="btn btn-danger btn-sm"
-										type="button"
-										disabled={Boolean(busy)}
-										aria-busy={busy === "signout" || undefined}
-										onClick={() => void revoke()}
-									>
-										{busy === "signout" ? t.revoking : t.revokeYes}
-									</button>
-									<button
-										className="btn btn-ghost btn-sm"
-										type="button"
-										disabled={busy === "signout"}
-										onClick={() => setRevokeAsk(false)}
-									>
-										{t.cancel}
-									</button>
-								</div>
-							</>
-						) : (
-							<button
-								className="btn btn-danger btn-sm"
-								type="button"
-								onClick={() => {
-									setRevokeAsk(true);
-									setRevokeNote(undefined);
-								}}
-							>
-								{t.revoke}
-							</button>
-						)}
-					</section>
-					<Link className="save-link" href="/account" prefetch={false}>
-						{t.back}
-					</Link>
-				</aside>
+					</div>
+					{revokeAsk ? (
+						<Confirm
+							className="tn-danger-confirm"
+							text={t.revokeConfirm}
+							yes={t.revokeYes}
+							working={t.revoking}
+							busy={busy === "signout"}
+							disabled={Boolean(busy)}
+							danger
+							cancel={t.cancel}
+							onYes={() => void revoke()}
+							onNo={() => {
+								setRevokeAsk(false);
+								requestAnimationFrame(() => revokeButton.current?.focus());
+							}}
+						/>
+					) : (
+						<button
+							ref={revokeButton}
+							className="btn btn-danger btn-sm"
+							type="button"
+							onClick={() => {
+								setRevokeAsk(true);
+								setRevokeNote(undefined);
+							}}
+						>
+							{t.revoke}
+						</button>
+					)}
+					{revokeNote ? <NoteLine note={revokeNote} /> : null}
+				</section>
+
+				{setupFirst ? null : setup}
 			</div>
 		</div>
 	);

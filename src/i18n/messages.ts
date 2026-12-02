@@ -626,8 +626,8 @@ export type ClientMessages = ToolsMessages & {
 		made: string;
 		renewedOn: string;
 		port: string;
-		show: string;
-		hide: string;
+		setup: string;
+		setupHow: string;
 		download: string;
 		copy: string;
 		copied: string;
@@ -669,7 +669,6 @@ export type ClientMessages = ToolsMessages & {
 		backup: string;
 		pinned: string;
 		noDetails: string;
-		savedAt: string;
 		replacedAt: string;
 		rks: string;
 		challenge: string;
@@ -1946,7 +1945,7 @@ export const en: ClientMessages = {
 		renewAll: "Renew all for {days} days",
 		renewing: "Renewing…",
 		renewDone: "Renewed. It now ends on {date}.",
-		renewFrom: "You can renew it from {date}.",
+		renewFrom: "Renewable from {date}",
 		devicesTitle: "Devices",
 		count: "{count} of {max}",
 		none: "No tunnels yet. Name a device below to get one.",
@@ -1960,8 +1959,9 @@ export const en: ClientMessages = {
 		made: "Created",
 		renewedOn: "Renewed",
 		port: "Port",
-		show: "Show QR code",
-		hide: "Hide QR code",
+		setup: "Add to WireGuard",
+		setupHow:
+			"In WireGuard on the device, add a tunnel and scan this code. Setting up the device you are on now? Download the file and import it in WireGuard instead.",
 		download: "Download file",
 		copy: "Copy profile",
 		copied: "Copied",
@@ -2011,7 +2011,6 @@ export const en: ClientMessages = {
 		backup: "Backup",
 		pinned: "Pinned",
 		noDetails: "No details for this backup",
-		savedAt: "Saved {date}",
 		replacedAt: "replaced {date}",
 		rks: "RKS {rks}",
 		challenge: "Challenge {rank}",
