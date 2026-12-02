@@ -108,7 +108,6 @@ export async function setupPhi(
 				maxRatio: variant
 					? variant.maxRatio
 					: (TEMPLATE_MAX_RATIO[tpl] ?? TEMPLATE_MAX_RATIO[kind]),
-				badgeSide: kind === "song" ? "left" : undefined,
 				html: async (raw, helpers) => {
 					const d = raw as {
 						theme?: unknown;

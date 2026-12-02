@@ -52,7 +52,6 @@ export type TemplateDefinition = {
 	format?: RenderFormat;
 	quality?: number;
 	maxRatio?: number;
-	badgeSide?: "left" | "right";
 	html: (
 		data: Record<string, unknown>,
 		helpers: TemplateHelpers,

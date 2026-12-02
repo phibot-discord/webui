@@ -148,7 +148,7 @@ export function BindPanel({ saveRelay = false }: { saveRelay?: boolean }) {
 						<p className="lede">{m.bind.relayLede}</p>
 						<Link
 							className="btn btn-ghost"
-							href="/account/tunnels"
+							href="/account/device"
 							prefetch={false}
 						>
 							{m.bind.relayStart}

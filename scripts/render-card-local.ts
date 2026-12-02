@@ -297,7 +297,6 @@ if (process.env.HTML_OUT) {
 }
 const img = await engine.renderTemplate(def, data, helpers, {
 	paintQuality: process.env.QUALITY === "high" ? "high" : "fast",
-	badge: process.env.BADGE === "1",
 });
 writeFileSync(OUT, img.bytes);
 console.log(

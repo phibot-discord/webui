@@ -1051,8 +1051,8 @@ export const toolsZh: ToolsMessages = {
 			bind: "绑定存档, 扫码, 二维码, qr, token, sessiontoken",
 			manual: "手动输入, 无账号模式, 不绑定, 自己填成绩",
 			migrate: "转移存档, 复制存档, 换号, 搬存档, 迁移",
-			tunnels:
-				"phibot save, 自建云存档, 云存档, 同步, wireguard, 隧道, vpn, 不用 taptap, 续期, 存档备份, 恢复存档",
+			device:
+				"phibot save, 自建云存档, 云存档, 同步, wireguard, 隧道, vpn, 不用 taptap",
 			saveGuide:
 				"phibot save 教程, 设置指南, 证书, ca 证书, 安装证书, 怎么同步",
 			status: "状态, 服务状态, 宕机, 故障, 服务器状态",

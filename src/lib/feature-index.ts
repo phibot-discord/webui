@@ -14,7 +14,7 @@ export type FeatureId =
 	| "bind"
 	| "manual"
 	| "migrate"
-	| "tunnels"
+	| "device"
 	| "saveGuide"
 	| "status"
 	| "mp"
@@ -132,10 +132,10 @@ const DEFS: Record<FeatureId, Def> = {
 		name: (m) => m.migrate.title,
 		where: on("account"),
 	},
-	tunnels: {
-		href: "/account/tunnels",
+	device: {
+		href: "/account/device",
 		gate: "account",
-		name: (m) => m.tunnels.title,
+		name: (m) => m.device.title,
 		where: on("account"),
 	},
 	saveGuide: { href: "/save-guide", name: (m) => m.saveGuide.title },

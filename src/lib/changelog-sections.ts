@@ -24,36 +24,7 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 						en: "Lost a phone? Sign every game device out of PhiBot Save from its tunnel page.",
 						zh: "手机丢了？可以在 PhiBot Save 的隧道页面让所有游戏设备退出登录。",
 						ja: "端末をなくしたときは、PhiBot Save のトンネルのページですべてのゲーム端末をサインアウトできます。",
-						href: "/account/tunnels",
-					},
-					{
-						en: "Tunnels now last 30 days instead of a few hours. In the last 5 days the site reminds you, and Renew adds another 30 days with nothing to change in WireGuard.",
-						zh: "隧道现在可用 30 天，不再只有几个小时。最后 5 天里网站会提醒你，点“续期”即可再用 30 天，WireGuard 里不需要任何改动。",
-						ja: "トンネルが数時間ではなく 30 日間使えるようになりました。残り 5 日になるとサイトがお知らせし、「延長」でさらに 30 日使えます。WireGuard 側の変更は不要です。",
-						href: "/account/tunnels",
-					},
-					{
-						en: "A new tunnels page lists your devices with when each tunnel ends and when it was last used, and lets you rename, renew or invalidate them.",
-						zh: "全新的隧道页面会列出你的设备，显示每条隧道的到期时间和最后使用时间，并可以重命名、续期或作废。",
-						ja: "新しいトンネルのページでは、端末ごとに期限と最終使用日時を確認でき、名前の変更・延長・無効化ができます。",
-						href: "/account/tunnels",
-					},
-					{
-						en: "Save backups: PhiBot Save keeps the save each sync replaces. Restore, download, pin or delete backups, and choose whether to keep one or two.",
-						zh: "存档备份：PhiBot Save 会保留每次同步替换掉的存档。可以恢复、下载、置顶或删除备份，并选择保留一份还是两份。",
-						ja: "セーブデータのバックアップ：PhiBot Save は同期で置き換えられたセーブデータを残します。復元・ダウンロード・ピン留め・削除ができ、残す数を 1 件か 2 件から選べます。",
-						href: "/account/tunnels",
-					},
-					{
-						en: "The setup guide is rewritten in plainer words, with videos of the whole setup on Android and iPad.",
-						zh: "设置指南用更易懂的话重写了，并附上了 Android 和 iPad 上完整设置过程的视频。",
-						ja: "設定ガイドをわかりやすく書き直し、Android と iPad での設定手順の動画を追加しました。",
-						href: "/save-guide",
-					},
-					{
-						en: "Cards made from a PhiBot Save save carry a small PhiBot Save badge.",
-						zh: "来自 PhiBot Save 存档的成绩图会带一个小小的 PhiBot Save 标记。",
-						ja: "PhiBot Save のセーブデータから作ったカードには、小さな PhiBot Save のバッジが付きます。",
+						href: "/account/device",
 					},
 					{
 						en: "The terms of use and the privacy policy now cover PhiBot Save.",

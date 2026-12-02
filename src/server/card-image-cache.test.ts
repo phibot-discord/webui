@@ -330,19 +330,3 @@ test("the avg key follows the badge mode the card draws", () => {
 		flag({ b30AvgKind: "none" }),
 	);
 });
-
-test("a PhiBot Save card gets its own cache id, and a TapTap card keeps the one it had", () => {
-	const part = cardEncodingPart(CARD_DISPLAY);
-	const plain = cardEtag(cardCacheParts(sample(), part));
-	assert.equal(
-		cardEtag(cardCacheParts(sample({ source: undefined }), part)),
-		plain,
-	);
-	assert.notEqual(
-		cardEtag(cardCacheParts(sample({ source: "phibot" }), part)),
-		plain,
-	);
-	assert.ok(
-		cardCacheParts(sample({ source: "phibot" }), part).includes("src:phibot"),
-	);
-});
