@@ -34,6 +34,16 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 					},
 				],
 			},
+			{
+				heading: { en: "Fixes", zh: "修复", ja: "修正" },
+				items: [
+					{
+						en: "Menus, Play preview and other buttons now work on iPads and iPhones still running iPadOS 16 or iOS 16.",
+						zh: "在仍运行 iPadOS 16 或 iOS 16 的 iPad 和 iPhone 上，菜单、「播放预览」和其他按钮现在可以正常使用了。",
+						ja: "iPadOS 16 または iOS 16 の iPad と iPhone で、メニューや「プレビューを再生」などのボタンが反応しなかった問題を修正しました。",
+					},
+				],
+			},
 		],
 	},
 	{

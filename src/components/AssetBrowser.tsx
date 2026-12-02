@@ -146,7 +146,7 @@ function Preview({
 }
 
 function KeyPath({ value }: { value: string }) {
-	const parts = value.split(/(?<=[/._-])/);
+	const parts = value.match(/[^/._-]*[/._-]|[^/._-]+/g) ?? [];
 	return parts.map((part, i) => (
 		// biome-ignore lint/suspicious/noArrayIndexKey: fixed split of one string
 		<Fragment key={i}>
