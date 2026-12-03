@@ -10,6 +10,7 @@ import { SnapshotLinks } from "@/components/SnapshotLinks";
 import { TargetSuggestions } from "@/components/TargetSuggestions";
 import { TargetsList } from "@/components/TargetsList";
 import { signInHref } from "@/i18n/server";
+import { inGameSongs } from "@/lib/chart-catalog";
 import { practiceKey } from "@/lib/practice-list";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { loadCardDesk } from "@/server/card-desk";
@@ -50,21 +51,20 @@ export default async function TargetsPage() {
 		]);
 		if ("gate" in loaded) return loaded.gate;
 		const { save } = loaded.bound;
-		const set = targetSetOf(save, catalog.list);
+		const list = inGameSongs(catalog.list);
+		const set = targetSetOf(save, list);
 		return (
 			<Desk {...loaded.desk}>
-				<PracticeList view={practiceView(save, kept, catalog.list)} />
+				<PracticeList view={practiceView(save, kept, list)} />
 				<TargetsList
-					view={targetsView(save, catalog.list, set)}
+					view={targetsView(save, list, set)}
 					kept={kept.map((k) => practiceKey(k.id, k.rank))}
 				/>
 				<SnapshotLinks view="targets" />
-				<NearMisses view={nearMissesView(save, catalog.list, set)} />
-				{votes ? (
-					<FormTargets {...formTargetsView(save, catalog.list, votes)} />
-				) : null}
-				<TargetSuggestions view={suggestionsView(save, index, catalog.list)} />
-				<ChallengePicks view={challengeView(save, catalog.list)} />
+				<NearMisses view={nearMissesView(save, list, set)} />
+				{votes ? <FormTargets {...formTargetsView(save, list, votes)} /> : null}
+				<TargetSuggestions view={suggestionsView(save, index, list)} />
+				<ChallengePicks view={challengeView(save, list)} />
 			</Desk>
 		);
 	});

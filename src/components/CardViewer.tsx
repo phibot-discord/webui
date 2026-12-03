@@ -350,6 +350,8 @@ export function CardViewer({
 						<img
 							src={shown.url}
 							alt={alt}
+							width={shown.width ?? w}
+							height={shown.height ?? h}
 							onLoad={(e) => {
 								const img = e.currentTarget;
 								if (!img.naturalWidth) return;

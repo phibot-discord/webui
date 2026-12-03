@@ -7,6 +7,7 @@ import {
 	parseChartQuery,
 	searchParamsOf,
 } from "@/lib/chart-browse-query";
+import { inGameSongs } from "@/lib/chart-catalog";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { loadBound } from "@/server/bound";
 import { browseMine, browseView } from "@/server/chart-browse";
@@ -40,8 +41,9 @@ export default async function ChartsPage({
 		searchParams,
 	]);
 	const t = m.charts;
-	const mine = await myScores(catalog.list);
-	const view = browseView(catalog.list, votes, locale);
+	const list = inGameSongs(catalog.list);
+	const mine = await myScores(list);
+	const view = browseView(list, votes, locale);
 	const initial = parseChartQuery(
 		searchParamsOf(raw),
 		filterChoices(view, mine !== null),

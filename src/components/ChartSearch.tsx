@@ -16,6 +16,7 @@ import {
 	type ChartLevel,
 	type ChartSummary,
 	cellLabel,
+	inGameSongs,
 	loadChartCatalog,
 } from "@/lib/chart-catalog";
 import { rankSongs } from "@/lib/song-search";
@@ -41,6 +42,12 @@ export function useChartCatalog(kind: CatalogKind = "scored"): CatalogState {
 		};
 	}, [kind]);
 	return state;
+}
+
+export function inGameCatalog(catalog: CatalogState): CatalogState {
+	return catalog.status === "ready"
+		? { status: "ready", list: inGameSongs(catalog.list) }
+		: catalog;
 }
 
 const ROW_STYLE: CSSProperties = { flexWrap: "wrap", rowGap: 6 };

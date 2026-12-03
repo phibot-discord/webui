@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { inGameSongs } from "../lib/chart-catalog";
 import { getInfo } from "../phi/lib/get-info";
 import {
 	type AliasEntry,
@@ -118,6 +119,40 @@ test("an id in both ori_info and sp_info is listed once", async () => {
 			charts: { EZ: [1, null], AT: [9, null] },
 		},
 	]);
+});
+
+test("a song only spinfo lists is gone and left out of in-game lists", async () => {
+	const assets = mkdtempSync(join(tmpdir(), "phi-charts-"));
+	mkdirSync(join(assets, "info"), { recursive: true });
+	writeFileSync(
+		join(assets, "info", "info.csv"),
+		`${CSV_HEAD}Introduction\tIntroduction\t\tx\t\t\t\t\t1\t\t\t\n`,
+	);
+	writeFileSync(
+		join(assets, "info", "spinfo.json"),
+		JSON.stringify({
+			Introduction: { song: "Introduction", chart: { EZ: { difficulty: 1 } } },
+			Anomaly: {
+				song: "Anomaly",
+				chart: { EZ: { difficulty: 7.5 }, IN: { difficulty: 14.6 } },
+			},
+		}),
+	);
+	await getInfo.init(assets);
+	const { list } = buildChartSnapshot("r1", new Map());
+	assert.deepEqual(
+		list.map((s) => [s.id, s.gone ?? false]),
+		[
+			["Introduction.0", false],
+			["Anomaly.0", true],
+		],
+	);
+	const playable = inGameSongs(list);
+	assert.deepEqual(
+		playable.map((s) => s.id),
+		["Introduction.0"],
+	);
+	assert.equal(inGameSongs(list), playable);
 });
 
 const FOOLS = {

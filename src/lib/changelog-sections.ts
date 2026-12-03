@@ -3,6 +3,27 @@ import type { ChangeRelease } from "./changelog";
 /** Every release's items, newest first, loaded only when the dialog opens */
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-03",
+		sections: [
+			{
+				heading: { en: "Fixes", zh: "修复", ja: "修正" },
+				items: [
+					{
+						en: "Progress, Achievements, Targets, Tier lists, the Chart browser and your PGTI player type no longer count Anomaly and Destination, two songs the game no longer has, so your chart totals now match the game. No account mode, Simulation and Similar charts no longer offer them either.",
+						zh: "「完成度」、成就、「推分目标」、「梯度表」、「谱面一览」和 PGTI 玩家类型不再计入游戏里已经没有的 Anomaly 和 Destination，谱面总数现在与游戏一致。「无账号模式」、「模拟」和「相似谱面」也不再列出这两首。",
+						ja: "「進捗」、実績、「目標」、「ティア表」、「譜面ブラウザー」、PGTI プレイヤータイプで、ゲームから削除された Anomaly と Destination を数えなくなり、譜面の総数がゲームと一致するようになりました。「アカウントなしモード」、「シミュレーション」、「似た譜面」にも表示されなくなりました。",
+						href: "/progress",
+					},
+					{
+						en: "Pages no longer jump while they load. Your card keeps its space until the picture appears, the last synced time no longer pushes the card down on narrow phones, and the footer now starts just below the first screen instead of sitting at the bottom of short pages.",
+						zh: "页面加载时不再跳动：成绩图出现前会先留好位置，窄屏手机上的「上次同步」时间不再把成绩图往下推，页脚也改为从第一屏下方开始，不再贴在短页面的底部。",
+						ja: "読み込み中にページがずれなくなりました。カードは画像が表示されるまで場所を確保し、幅の狭いスマートフォンで「最終同期」の時刻がカードを押し下げることもなくなりました。フッターは短いページでも画面の下端に置かず、最初の画面のすぐ下から始まります。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-02",
 		sections: [
 			{

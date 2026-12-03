@@ -16,7 +16,11 @@ export function SyncTime({ iso }: { iso: string }) {
 	const d = new Date(iso);
 	if (!Number.isFinite(d.getTime())) return <>{iso}</>;
 	if (!client) {
-		return <time dateTime={iso}>{formatDateTime(iso, locale)} (UTC+8)</time>;
+		return (
+			<time dateTime={iso} title="UTC+8">
+				{formatDateTime(iso, locale)}
+			</time>
+		);
 	}
 	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 	return (

@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import Link from "@/components/LocaleLink";
 import { TierList } from "@/components/TierList";
 import { getMessages } from "@/i18n/server";
+import { inGameSongs } from "@/lib/chart-catalog";
 import { cleanTitle } from "@/lib/tier-list";
 import { fill } from "@/phi/lib/card-i18n";
 import { objectUrls } from "@/server/asset-links";
@@ -43,7 +44,8 @@ export default async function TiersPage({
 		searchParams,
 	]);
 	const t = m.tiers;
-	const levels = tierLevels(catalog.list);
+	const list = inGameSongs(catalog.list);
+	const levels = tierLevels(list);
 	const level = pickLevel(levels, first(raw.l));
 	if (level === undefined) {
 		return (
@@ -54,8 +56,8 @@ export default async function TiersPage({
 			</main>
 		);
 	}
-	const items = tierItems(catalog.list, level, links);
-	const scores = await myScores(catalog.list);
+	const items = tierItems(list, level, links);
+	const scores = await myScores(list);
 	const mine = scores
 		? Object.fromEntries(
 				items.flatMap((item) => {

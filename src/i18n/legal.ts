@@ -12,7 +12,7 @@ export type LegalDoc = {
 	sections: LegalSection[];
 };
 
-export const LEGAL_UPDATED = "2026-12-02";
+export const LEGAL_UPDATED = "2026-12-03";
 
 const GITHUB = "https://github.com/phibot-discord/webui";
 
@@ -465,7 +465,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**Discord**, for sign-in and for the bot's replies.",
 						"**phib19.top**, a community Phigros database. For peer comparisons and song rank, PhiBot sends it the scores those features need: song, difficulty and accuracy, without your name or account. Card options let you turn comparisons off.",
 						"**kyou.net.cn**, where players vote on chart tags. PhiBot copies the public vote counts once a day and works out your tag profile itself. Nothing about you is sent there.",
-						"**Vercel** hosts the site and its logs. **Cloudflare** stores your data (KV) and cached card images (R2).",
+						"**Vercel** hosts the site and its logs. Its Speed Insights records how fast each page loads: the page address, load timings, browser, device type, operating system, network speed and country, not tied to you or your IP address. **Cloudflare** stores your data (KV) and cached card images (R2).",
 						"**Anyone with your share link** can see the cards it shows. If you turn on Allow compare, they can also see every score in your save next to theirs. The RKS badge shows your player name, RKS and Challenge level to anyone who sees it.",
 						"**Anyone you send a dare link to** sees your player name and the one score that link carries. The link works for 30 days. PhiBot keeps no record of it, so it cannot be withdrawn sooner, not even by unbinding or asking for your data to be deleted.",
 						"**Everyone** can see the Guess the song leaderboard: the display name, tries and time of players who chose to be listed.",
@@ -607,7 +607,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**Discord**：用于登录和机器人回复。",
 						"**phib19.top**：社区 Phigros 数据库。生成同分段对比和单曲排名时，PhiBot 会发送这些功能所需的成绩（曲目、难度和准确率），不包含你的名字或账号。你可以在成绩图选项中关闭对比。",
 						"**kyou.net.cn**：玩家为谱面标签投票的网站。PhiBot 每天同步一次公开的投票数，并自行计算你的标签画像，不会向它发送任何关于你的信息。",
-						"**Vercel** 托管网站和日志，**Cloudflare** 存储你的数据（KV）和成绩图缓存（R2）。",
+						"**Vercel** 托管网站和日志。它的 Speed Insights 会记录每个页面的加载速度：页面地址、加载耗时、浏览器、设备类型、操作系统、网络速度和国家/地区，不与你本人或你的 IP 地址关联。**Cloudflare** 存储你的数据（KV）和成绩图缓存（R2）。",
 						"**拿到你分享链接的人**可以看到链接里的成绩图。如果你打开了允许对比，他们还能把你存档中的每一项成绩与自己的并排查看。RKS 徽章会向看到它的人展示你的玩家名、RKS 和课题等级。",
 						"**收到你挑战链接的人**可以看到你的玩家名和链接里的那一个成绩。链接 30 天内有效。PhiBot 不保存这条链接，因此无法提前撤回，解绑或要求删除数据也不能让它提前失效。",
 						"**所有人**都能看到猜曲绘排行榜：选择上榜的玩家的显示名称、尝试次数和用时。",
@@ -749,7 +749,7 @@ export const privacy: Record<Locale, LegalDoc> = {
 						"**Discord。** サインインとボットの返信に使います。",
 						"**phib19.top。** コミュニティによる Phigros データベースです。同レベル帯との比較や曲のランクのために、PhiBot はそれらの機能に必要なスコア（曲、難易度、精度）を、名前やアカウントを含めずに送ります。カードのオプションで比較をオフにできます。",
 						"**kyou.net.cn。** プレイヤーが譜面タグに投票するサイトです。PhiBot は公開されている投票数を一日一回コピーし、タグプロフィールは自分で計算します。あなたに関する情報は送られません。",
-						"**Vercel** はサイトとそのログをホストし、**Cloudflare** はあなたのデータ（KV）とキャッシュされたカード画像（R2）を保存します。",
+						"**Vercel** はサイトとそのログをホストします。Vercel の Speed Insights は各ページの読み込み速度（ページのアドレス、読み込み時間、ブラウザ、端末の種類、OS、回線速度、国）を記録しますが、あなた個人や IP アドレスとは結び付けません。**Cloudflare** はあなたのデータ（KV）とキャッシュされたカード画像（R2）を保存します。",
 						"**共有リンクを知っている人**は、そのリンクが示すカードを見られます。「比較を許可」をオンにした場合は、あなたのセーブデータにあるすべてのスコアを自分のスコアと並べて見ることもできます。RKS バッジは、見た人にあなたのプレイヤー名、RKS、チャレンジレベルを表示します。",
 						"**挑戦リンクを受け取った人**には、あなたのプレイヤー名とリンクに含まれる 1 件のスコアが見えます。リンクは 30 日間有効です。PhiBot はこのリンクを保存しないため、それより早く取り消すことはできず、連携の解除やデータ削除の依頼でも無効にはなりません。",
 						"**誰でも**曲当てクイズのランキングを見られます。掲載を選んだプレイヤーの表示名、試行回数、所要時間が表示されます。",

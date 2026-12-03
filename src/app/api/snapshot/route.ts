@@ -1,5 +1,6 @@
 import { isLocale, negotiateLocale } from "@/i18n/config";
 import { cookieLocale } from "@/i18n/server";
+import { inGameSongs } from "@/lib/chart-catalog";
 import { reviewYear } from "@/lib/review-window";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { saveSourceOf } from "@/phi/lib/cloud-sync";
@@ -52,21 +53,22 @@ export async function GET(request: Request) {
 			chartCatalog(),
 		]);
 		if ("error" in bound) return localizedError(bound.status, bound.error);
+		const list = inGameSongs(catalog.list);
 		const history = () => loadSaveHistory(host.rt, host.db, bound.token);
 		const draw = async () => {
 			switch (view) {
 				case "progress":
-					return progressSnap(bound.save, catalog.list, locale);
+					return progressSnap(bound.save, list, locale);
 				case "targets":
-					return targetsSnap(bound.save, catalog.list, locale);
+					return targetsSnap(bound.save, list, locale);
 				case "type":
 					return bound.manual || !bound.token
 						? null
-						: typeSnap(bound.save, await history(), catalog.list, locale);
+						: typeSnap(bound.save, await history(), list, locale);
 				case "suits":
 					return suitsSnap(
 						bound.save,
-						catalog.list,
+						list,
 						await loadTagVotes().catch(() => undefined),
 						locale,
 						level ?? undefined,
@@ -76,12 +78,12 @@ export async function GET(request: Request) {
 								: undefined,
 					);
 				case "achievements":
-					return achievementsSnap(bound.save, catalog.list, locale);
+					return achievementsSnap(bound.save, list, locale);
 				default:
 					return wrappedSnap(
 						bound.save,
 						await history(),
-						catalog.list,
+						list,
 						locale,
 						reviewYear(url.searchParams.get("year")),
 						bound.manual === true,

@@ -83,6 +83,7 @@ function build(aliases: AliasIndex["byId"]): ChartSummary[] {
 			composer: song.composer || "",
 			...(nicks?.length ? { aliases: nicks.map((a) => a.text) } : {}),
 			charts,
+			...(getInfo.ori_info[song.id] ? {} : { gone: true as const }),
 		});
 	}
 	return [...byId.values()];

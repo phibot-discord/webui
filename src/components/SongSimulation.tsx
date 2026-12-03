@@ -9,7 +9,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { ChartSearch, useChartCatalog } from "@/components/ChartSearch";
+import {
+	ChartSearch,
+	inGameCatalog,
+	useChartCatalog,
+} from "@/components/ChartSearch";
 import { SyncTime } from "@/components/Desk";
 import {
 	ArrowCounterClockwise,
@@ -549,7 +553,7 @@ export function SongSimulation({
 							{t.addChart}
 						</span>
 						<ChartSearch
-							catalog={catalog}
+							catalog={inGameCatalog(catalog)}
 							placeholder={t.searchPlaceholder}
 							onPick={add}
 							labelledBy={addLabelId}

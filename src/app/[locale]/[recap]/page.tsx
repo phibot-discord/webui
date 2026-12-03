@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { YearReview } from "@/components/YearReview";
 import type { Locale } from "@/i18n/config";
 import { getMessages, localeHref, signInHref } from "@/i18n/server";
-import { bareId } from "@/lib/chart-catalog";
+import { bareId, inGameSongs } from "@/lib/chart-catalog";
 import {
 	REVIEW_YEAR,
 	type ReviewPhase,
@@ -105,7 +105,7 @@ function Recap({
 			requested: String(year),
 			manual: manual === true,
 			history,
-			list: catalog.list,
+			list: inGameSongs(catalog.list),
 			...(links ? { jacketOf: (id) => links(illKey(bareId(id), "low")) } : {}),
 		});
 		if (view.state !== "soon" && view.year !== year)

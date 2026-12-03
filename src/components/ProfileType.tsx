@@ -2,6 +2,7 @@ import { ProfileTypeShare } from "@/components/ProfileTypeShare";
 import { PgtiCard } from "@/components/review/PgtiCard";
 import { SnapshotLinks } from "@/components/SnapshotLinks";
 import { getMessages } from "@/i18n/server";
+import { inGameSongs } from "@/lib/chart-catalog";
 import type { Pgti } from "@/lib/pgti";
 import { SITE_ORIGIN } from "@/lib/site";
 import { fill } from "@/phi/lib/card-i18n";
@@ -28,7 +29,7 @@ export async function ProfileType({
 	let pgti: Pgti | null = null;
 	try {
 		const history = await loadSaveHistory(host.rt, host.db, token);
-		pgti = rollingPgti(save, history, catalog.list)?.pgti ?? null;
+		pgti = rollingPgti(save, history, inGameSongs(catalog.list))?.pgti ?? null;
 	} catch (err) {
 		logger.warn(
 			`profile type unavailable: ${err instanceof Error ? err.message : err}`,

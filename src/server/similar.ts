@@ -1,3 +1,4 @@
+import { inGameSongs } from "@/lib/chart-catalog";
 import type { NoteKinds } from "@/lib/chart-stats";
 import {
 	buildSimilarIndex,
@@ -90,7 +91,11 @@ export async function similarIndex(): Promise<SimilarIndex> {
 	]);
 	const sha = votes?.sha ?? "";
 	if (memo?.list !== list || memo.sha !== sha) {
-		memo = { list, sha, index: buildSimilarIndex(featuresOf(list, votes)) };
+		memo = {
+			list,
+			sha,
+			index: buildSimilarIndex(featuresOf(inGameSongs(list), votes)),
+		};
 	}
 	return memo.index;
 }

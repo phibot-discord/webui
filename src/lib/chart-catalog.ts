@@ -13,6 +13,17 @@ export function bareId(id: string): string {
 	return id.replace(/\.0$/, "");
 }
 
+const inGameMemo = new WeakMap<readonly ChartSummary[], ChartSummary[]>();
+
+export function inGameSongs(list: readonly ChartSummary[]): ChartSummary[] {
+	let out = inGameMemo.get(list);
+	if (!out) {
+		out = list.filter((song) => !song.gone);
+		inGameMemo.set(list, out);
+	}
+	return out;
+}
+
 const SCORED_LEVELS: readonly string[] = ["EZ", "HD", "IN", "AT"];
 // Any level a track folder ships a chart for, as phi-unpackd names it (EZ…AT, Legacy, EZ_Error…)
 const PACK_LEVEL = /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;
