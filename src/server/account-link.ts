@@ -55,9 +55,11 @@ export async function tapSignInUser(
 		const held = await getToken(host.rt, linked);
 		if (!held || held === token) return linked;
 		logger.info("tap link dropped: the Discord user holds another save");
-		await host.db.del(TAP_LINK(objectId));
-		if ((await host.db.get(DISCORD_TAP(linked))) === objectId)
-			await host.db.del(DISCORD_TAP(linked));
+		const [, back] = await Promise.all([
+			host.db.del(TAP_LINK(objectId)),
+			host.db.get(DISCORD_TAP(linked)),
+		]);
+		if (back === objectId) await host.db.del(DISCORD_TAP(linked));
 	}
 	const holder = await tokenHolder(host, token);
 	if (holder) {
@@ -109,33 +111,43 @@ export async function linkTapToDiscord(
 		return { error: "discord_taken" };
 
 	if (tapToken && !discordToken) {
-		await host.rt.store.setSessionToken(discordId, tapToken);
-		forgetBound(discordId);
 		// A real bind replaces a manual profile, as on the bind page
-		await leaveManualMode(discordId);
+		await Promise.all([
+			host.rt.store.setSessionToken(discordId, tapToken),
+			leaveManualMode(discordId),
+		]);
+		forgetBound(discordId);
 	}
-	await carry(host.db, NOTES, tapUser, discordId);
-	await carry(host.db, HISB30, tapUser, discordId);
-	await carry(host.db, PRACTICE_LIST, tapUser, discordId);
-	if (!tapToken && !discordToken)
-		await carry(host.db, MANUAL, tapUser, discordId);
-	await moveShare(tapUser, discordId);
+	const [previous] = await Promise.all([
+		host.db.get(DISCORD_TAP(discordId)),
+		carry(host.db, NOTES, tapUser, discordId),
+		carry(host.db, HISB30, tapUser, discordId),
+		carry(host.db, PRACTICE_LIST, tapUser, discordId),
+		!tapToken && !discordToken
+			? carry(host.db, MANUAL, tapUser, discordId)
+			: Promise.resolve(),
+		moveShare(tapUser, discordId),
+	]);
 
-	const previous = await host.db.get(DISCORD_TAP(discordId));
-	if (
+	const dropPrevious =
 		previous &&
 		previous !== objectId &&
-		(await host.db.get(TAP_LINK(previous))) === discordId
-	)
-		await host.db.del(TAP_LINK(previous));
-	await host.db.set(TAP_LINK(objectId), discordId);
-	await host.db.set(DISCORD_TAP(discordId), objectId);
+		(await host.db.get(TAP_LINK(previous))) === discordId;
+	await Promise.all([
+		dropPrevious ? host.db.del(TAP_LINK(previous)) : Promise.resolve(),
+		host.db.set(TAP_LINK(objectId), discordId),
+		host.db.set(DISCORD_TAP(discordId), objectId),
+	]);
 
 	// Only its binding goes: the token-keyed save is Discord's now
-	await host.rt.store.clearLocalCredentials(tapUser);
+	await Promise.all([
+		host.rt.store.clearLocalCredentials(tapUser),
+		host.db.del(NOTES(tapUser)),
+		host.db.del(HISB30(tapUser)),
+		host.db.del(MANUAL(tapUser)),
+		host.db.del(PRACTICE_LIST(tapUser)),
+	]);
 	forgetBound(tapUser);
-	for (const key of [NOTES, HISB30, MANUAL, PRACTICE_LIST])
-		await host.db.del(key(tapUser));
 	logger.ok(`linked tap account ${objectId} to discord ${discordId}`);
 	return { ok: true };
 }

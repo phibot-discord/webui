@@ -16,6 +16,7 @@ const BOARD_MEMO_MS = 60_000;
 export const BOARD_MEMO_MAX = 32;
 /** KV lists can lag a write by up to 60 s; this instance's own writes cover the gap */
 const RECENT_MS = 90_000;
+const RECENT_MAX_DAYS = 32;
 
 const SPACE: Record<GuessGame, string[]> = { jacket: [], ear: ["ear"] };
 const RUN = (game: GuessGame, day: string, user: string) =>
@@ -30,12 +31,23 @@ type EntryMeta = { n: string; t: number; ms: number; at: number };
 type GameState = {
 	locks: Map<string, Promise<unknown>>;
 	boards: Map<string, { at: number; entries: BoardEntry[] }>;
+	inflight: Map<string, Promise<BoardEntry[]>>;
 	recent: Map<string, Map<string, { entry: BoardEntry | null; at: number }>>;
 };
 
 const games: Record<GuessGame, GameState> = {
-	jacket: { locks: new Map(), boards: new Map(), recent: new Map() },
-	ear: { locks: new Map(), boards: new Map(), recent: new Map() },
+	jacket: {
+		locks: new Map(),
+		boards: new Map(),
+		inflight: new Map(),
+		recent: new Map(),
+	},
+	ear: {
+		locks: new Map(),
+		boards: new Map(),
+		inflight: new Map(),
+		recent: new Map(),
+	},
 };
 
 function locked<T>(
@@ -58,6 +70,7 @@ export function resetGuessBoardForTest() {
 	for (const state of Object.values(games)) {
 		state.locks.clear();
 		state.boards.clear();
+		state.inflight.clear();
 		state.recent.clear();
 	}
 }
@@ -103,9 +116,15 @@ function noteLocal(
 	entry: BoardEntry | null,
 ) {
 	const { recent } = games[game];
+	const now = Date.now();
 	const mine = recent.get(day) ?? new Map();
-	mine.set(user, { entry, at: Date.now() });
+	for (const [u, hit] of mine) {
+		if (now - hit.at > RECENT_MS) mine.delete(u);
+	}
+	mine.set(user, { entry, at: now });
+	recent.delete(day);
 	recent.set(day, mine);
+	evictOldest(recent, RECENT_MAX_DAYS);
 }
 
 function withLocal(
@@ -235,20 +254,22 @@ export function guessRun(opts: {
 	});
 }
 
-export async function setRanked(
+export function setRanked(
 	day: string,
 	user: string,
 	name: string,
 	on: boolean,
 	game: GuessGame = "jacket",
 ): Promise<boolean> {
-	if (!on) {
-		await dropEntry(game, day, user);
-		return false;
-	}
-	const run = await peekRun(day, user, game);
-	if (run?.status !== "won") return false;
-	return writeEntry(game, day, user, name, run, Date.now());
+	return locked(game, `${day}:${user}`, async () => {
+		if (!on) {
+			await dropEntry(game, day, user);
+			return false;
+		}
+		const run = await peekRun(day, user, game);
+		if (run?.status !== "won") return false;
+		return writeEntry(game, day, user, name, run, Date.now());
+	});
 }
 
 async function listed(
@@ -256,19 +277,27 @@ async function listed(
 	day: string,
 	fresh: boolean,
 ): Promise<BoardEntry[]> {
-	const { boards } = games[game];
+	const { boards, inflight } = games[game];
 	const hot = boards.get(day);
 	if (!fresh && hot && Date.now() - hot.at < BOARD_MEMO_MS) return hot.entries;
-	const host = await getDataHost();
-	const prefix = ENTRIES(game, day);
-	const entries = (await host.db.list(prefix)).flatMap(({ key, meta }) => {
-		const entry = entryOf(key.slice(prefix.length), meta);
-		return entry ? [entry] : [];
+	const pending = inflight.get(day);
+	if (pending) return pending;
+	const job = (async () => {
+		const host = await getDataHost();
+		const prefix = ENTRIES(game, day);
+		const entries = (await host.db.list(prefix)).flatMap(({ key, meta }) => {
+			const entry = entryOf(key.slice(prefix.length), meta);
+			return entry ? [entry] : [];
+		});
+		boards.delete(day);
+		boards.set(day, { at: Date.now(), entries });
+		evictOldest(boards, BOARD_MEMO_MAX);
+		return entries;
+	})().finally(() => {
+		if (inflight.get(day) === job) inflight.delete(day);
 	});
-	boards.delete(day);
-	boards.set(day, { at: Date.now(), entries });
-	evictOldest(boards, BOARD_MEMO_MAX);
-	return entries;
+	inflight.set(day, job);
+	return job;
 }
 
 async function ownEntry(game: GuessGame, day: string, user: string) {
@@ -298,11 +327,14 @@ export async function boardFor(
 	fresh = false,
 	game: GuessGame = "jacket",
 ) {
-	const entries = withLocal(game, day, await listed(game, day, fresh));
 	if (viewer && fresh) {
-		const own = await ownEntry(game, day, viewer);
-		const rest = entries.filter((e) => e.user !== viewer);
+		const [raw, own] = await Promise.all([
+			listed(game, day, fresh),
+			ownEntry(game, day, viewer),
+		]);
+		const rest = withLocal(game, day, raw).filter((e) => e.user !== viewer);
 		return rankBoard(own ? [...rest, own] : rest, viewer);
 	}
+	const entries = withLocal(game, day, await listed(game, day, fresh));
 	return rankBoard(entries, viewer);
 }

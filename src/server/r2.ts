@@ -28,17 +28,23 @@ const missing = new Map<string, number>();
 const MISSING_TTL_MS = 15 * 60 * 1000;
 const MISSING_MAX = 4_000;
 
-function knownMissing(key: string) {
-	const until = missing.get(key);
+function missingKey(bucket: string, key: string) {
+	return `${bucket}\0${key}`;
+}
+
+function knownMissing(key: string, bucket = r2Config().bucket) {
+	const mk = missingKey(bucket, key);
+	const until = missing.get(mk);
 	if (until == null) return false;
 	if (until > Date.now()) return true;
-	missing.delete(key);
+	missing.delete(mk);
 	return false;
 }
 
-function rememberMissing(key: string) {
-	missing.delete(key);
-	missing.set(key, Date.now() + MISSING_TTL_MS);
+function rememberMissing(key: string, bucket = r2Config().bucket) {
+	const mk = missingKey(bucket, key);
+	missing.delete(mk);
+	missing.set(mk, Date.now() + MISSING_TTL_MS);
 	evictOldest(missing, MISSING_MAX);
 }
 
@@ -176,28 +182,32 @@ export async function streamR2Object(
 	key: string,
 ): Promise<R2Stream | undefined> {
 	const k = key.replace(/^\//, "");
-	if (knownMissing(k)) return undefined;
 	const cfg = r2Config();
+	if (knownMissing(k, cfg.bucket)) return undefined;
 	const pub = publicObjectUrl(k, cfg);
 	const edge = await viaEdge(k, r2WriteReady(cfg));
 	if (pub && edge && Date.now() >= publicBrokenUntil) {
 		try {
 			const got = await openStream(pub);
 			if (got === false) {
-				rememberMissing(k);
+				rememberMissing(k, cfg.bucket);
 				return undefined;
 			}
 			if (got) return got;
 		} catch (err) {
-			logger.warn(
-				`r2 public stream failed: ${err instanceof Error ? err.message : err}`,
-			);
+			recordR2Error();
+			if (Date.now() >= publicBrokenUntil) {
+				logger.warn(
+					`r2 public stream failed: ${err instanceof Error ? err.message : err}`,
+				);
+			}
+			publicBrokenUntil = Date.now() + PUBLIC_RETRY_MS;
 		}
 	}
 	if (!r2WriteReady(cfg)) return undefined;
 	const req = objectRequest(cfg, "GET", k);
 	const got = await openStream(req.url, req.headers);
-	if (got === false) rememberMissing(k);
+	if (got === false) rememberMissing(k, cfg.bucket);
 	return got || undefined;
 }
 
@@ -206,20 +216,23 @@ export async function fetchR2Object(
 	opts: { negative?: boolean; fresh?: boolean } = {},
 ): Promise<Buffer | undefined> {
 	const k = key.replace(/^\//, "");
+	const cfg = r2Config();
 	const negative = opts.negative !== false;
-	if (negative && knownMissing(k)) return undefined;
-	const pending = inflight.get(k);
+	if (negative && knownMissing(k, cfg.bucket)) return undefined;
+	const fresh = opts.fresh === true;
+	const ik = `${fresh ? "1" : "0"}\0${cfg.bucket}\0${k}`;
+	const pending = inflight.get(ik);
 	if (pending) return pending;
-	const job = loadR2Object(k, opts.fresh === true)
+	const job = loadR2Object(k, fresh)
 		.then((buf) => {
 			if (buf === false) {
-				if (negative) rememberMissing(k);
+				if (negative) rememberMissing(k, cfg.bucket);
 				return undefined;
 			}
 			return buf;
 		})
-		.finally(() => inflight.delete(k));
-	inflight.set(k, job);
+		.finally(() => inflight.delete(ik));
+	inflight.set(ik, job);
 	return job;
 }
 
@@ -255,7 +268,7 @@ export async function putR2Object(
 		timeoutMs: extra.timeoutMs,
 	});
 	if (!res.ok) await cfFail(res, `R2 PUT ${k}`);
-	missing.delete(k);
+	missing.delete(missingKey(cfg.bucket, k));
 }
 
 export async function deleteR2Object(
@@ -263,12 +276,13 @@ export async function deleteR2Object(
 	cfg = r2Config(),
 ): Promise<void> {
 	if (!r2WriteReady(cfg)) throw new Error("R2 write is not configured");
-	const req = objectRequest(cfg, "DELETE", key);
+	const k = key.replace(/^\//, "");
+	const req = objectRequest(cfg, "DELETE", k);
 	const res = await cfFetch(req.url, {
 		method: "DELETE",
 		headers: req.headers,
 	});
-	if (!res.ok && res.status !== 404) await cfFail(res, `R2 DELETE ${key}`);
+	if (!res.ok && res.status !== 404) await cfFail(res, `R2 DELETE ${k}`);
 }
 
 /** One object through the API, uncached: for a private bucket. Undefined when it is absent or the read fails */

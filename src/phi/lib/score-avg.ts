@@ -83,26 +83,20 @@ type B19AvgOption = {
 
 export function rksAvgBand(comRks: number) {
 	const rks = Number.isFinite(comRks) ? comRks : 0;
-	return {
-		minRks: Math.max(0, Math.floor((rks - 0.05) / 0.05) * 0.05),
-		maxRks: Math.max(0, Math.floor((rks + 0.05) / 0.05) * 0.05),
-	};
+	const lo = Math.max(0, Math.floor((rks - 0.05) * 20 + 1e-9));
+	const hi = Math.max(0, Math.floor((rks + 0.05) * 20 + 1e-9));
+	return { minRks: lo / 20, maxRks: hi / 20 };
 }
 
 export function rankBand(comRks: number): RksBand {
-	const band = rksAvgBand(comRks);
-	return {
-		minRks: Math.round(band.minRks * 100) / 100,
-		maxRks: Math.round(band.maxRks * 100) / 100,
-	};
+	return rksAvgBand(comRks);
 }
 
 export function rksAvgBandUp(comRks: number) {
 	const rks = Number.isFinite(comRks) ? comRks : 0;
-	return {
-		minRks: Math.max(0, (Math.floor((rks - 0.05) / 0.05) + 2) * 0.05),
-		maxRks: Math.max(0, (Math.ceil((rks + 0.05) / 0.05) + 2) * 0.05),
-	};
+	const lo = Math.max(0, Math.floor((rks - 0.05) * 20 + 1e-9) + 2);
+	const hi = Math.max(0, Math.ceil((rks + 0.05) * 20 - 1e-9) + 2);
+	return { minRks: lo / 20, maxRks: hi / 20 };
 }
 
 // phib19 reports some failures as HTTP 200 `{error}`
@@ -449,15 +443,24 @@ async function lookupAvg(
 		const res = await allAccAvg({ songIds, ...band });
 		if (!res) throw new Error("avg-getAllSongAccAvg failed");
 		const fmt = { prefix: "Avg:" };
-		const probe = payload.b19_list.map((row) => ({ ...row }));
-		const allHigher = applyAccAvgMap(probe, res, {
-			low: "Lower",
-			high: "Higher",
-			stopAfter: 27,
-			...fmt,
-		});
+		// Check whether every matched B27 row beats the peer average without cloning rows;
+		// if zero rows matched (empty map), don't waste a second up-band fetch.
+		let matched = 0;
+		let allHigher = true;
+		const limit = Math.min(payload.b19_list.length, 27);
+		for (let i = 0; i < limit; i++) {
+			const x = payload.b19_list[i];
+			if (!x || x.rank === "LEGACY") continue;
+			const accAvg = lookupAccAvg(res, x.id, x.rank);
+			if (accAvg == null) continue;
+			matched++;
+			if (x.acc < accAvg) {
+				allHigher = false;
+				break;
+			}
+		}
 		let next: AccAvgMap | null = null;
-		if (allHigher) {
+		if (matched > 0 && allHigher) {
 			next = await allAccAvg({ songIds, ...rksAvgBandUp(payload.com_rks) });
 			if (!next) throw new Error("avg-getAllSongAccAvg-up failed");
 		}

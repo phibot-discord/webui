@@ -68,3 +68,16 @@ test("templates without a ceiling keep the 2x high-mode paint", () => {
 	assert.equal(paint.ratio, PIXEL_RATIO);
 	assert.equal(paint.width, 1600);
 });
+
+test("templates with maxRatio < ratio cap both fast and high mode", () => {
+	const fast = fitPaint(1200, 630, PIXEL_RATIO, "fast", 1);
+	const high = fitPaint(1200, 630, PIXEL_RATIO, "high", 1);
+	assert.deepEqual(fast, { width: 1200, height: 630, ratio: 1 });
+	assert.deepEqual(high, { width: 1200, height: 630, ratio: 1 });
+});
+
+test("extremely tall cards in fast mode still respect MAX_PIXMAP_PIXELS", () => {
+	const paint = fitPaint(1200, 15_000, PIXEL_RATIO, "fast");
+	assert.ok(paint.width * paint.height <= MAX_PIXMAP_PIXELS);
+	assert.ok(paint.ratio < 1);
+});

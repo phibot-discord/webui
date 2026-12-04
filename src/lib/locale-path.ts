@@ -16,7 +16,9 @@ export function stripLocale(path: string): string {
 	const hit = SEGMENT.exec(path);
 	if (!hit) return path;
 	const rest = path.slice(hit[0].length);
-	return rest.startsWith("/") ? rest : `/${rest}`;
+	if (!rest) return "/";
+	if (rest.startsWith("/")) return rest.replace(/^\/+/, "/");
+	return `/${rest}`;
 }
 
 export function isEnglishSegment(path: string): boolean {

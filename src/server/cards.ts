@@ -118,6 +118,7 @@ type CardRenderOpts = {
 	chart?: string;
 	level?: string;
 	fresh?: boolean;
+	signal?: AbortSignal;
 } & PaintHooks;
 
 type PaintHooks = {
@@ -153,6 +154,7 @@ type CardPrep = {
 	fresh: boolean;
 	direct: boolean;
 	linkCacheControl: string;
+	signal?: AbortSignal;
 };
 
 async function prepareCardCache(
@@ -240,6 +242,7 @@ async function prepareCardCache(
 		fresh: opts.fresh === true,
 		direct: opts.direct === true && cardLinksReady(),
 		linkCacheControl: opts.linkCacheControl ?? "private, max-age=3600",
+		signal: opts.signal,
 	};
 }
 
@@ -482,10 +485,11 @@ function renderOpts(
 	inputs: ReturnType<typeof heightInputs>,
 	prep: CardPrep,
 ) {
+	const timeout = AbortSignal.timeout(ms);
 	return {
 		encoding: CARD_DISPLAY,
 		...inputs,
-		signal: AbortSignal.timeout(ms),
+		signal: prep.signal ? AbortSignal.any([prep.signal, timeout]) : timeout,
 		badge: saveSourceOf(prep.token) === "phibot",
 	};
 }

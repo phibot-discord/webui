@@ -80,7 +80,7 @@ export async function finishTapLogin(
 			return failBind(err);
 		}
 		const token = String(login.sessionToken || "").replace(/\s/g, "");
-		if (!/[a-z0-9A-Z]{25}/.test(token))
+		if (!/^[a-z0-9A-Z]{25}$/.test(token))
 			return { error: "invalid_token", status: 400 };
 		const objectId = login.objectId;
 		if (!objectId)

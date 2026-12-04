@@ -25,22 +25,38 @@
 }
 
 :root {
-	color-scheme: dark light;
-	--bg: light-dark(oklch(0.978 0.004 240), oklch(0.16 0.02 256));
-	--surface: light-dark(oklch(0.952 0.007 240), oklch(0.195 0.022 254));
-	--surface-2: light-dark(oklch(0.915 0.011 242), oklch(0.24 0.024 252));
-	--ink: light-dark(oklch(0.2 0.03 256), oklch(0.965 0.006 240));
-	--muted: light-dark(oklch(0.45 0.03 250), oklch(0.74 0.02 245));
-	--line: light-dark(oklch(0.87 0.013 245), oklch(0.3 0.02 252));
-	--line-strong: light-dark(oklch(0.6 0.02 248), oklch(0.54 0.025 250));
-	--primary: light-dark(oklch(0.46 0.1 215), oklch(0.87 0.085 204));
-	--primary-hover: light-dark(oklch(0.4 0.1 215), oklch(0.93 0.07 204));
-	--on-primary: light-dark(oklch(0.99 0 0), oklch(0.17 0.03 240));
-	--primary-soft: light-dark(oklch(0.46 0.1 215 / 0.12), oklch(0.87 0.085 204 / 0.14));
+	color-scheme: light dark;
+	--bg: oklch(0.978 0.004 240);
+	--surface: oklch(0.952 0.007 240);
+	--surface-2: oklch(0.915 0.011 242);
+	--ink: oklch(0.2 0.03 256);
+	--muted: oklch(0.45 0.03 250);
+	--line: oklch(0.87 0.013 245);
+	--line-strong: oklch(0.6 0.02 248);
+	--primary: oklch(0.46 0.1 215);
+	--primary-hover: oklch(0.4 0.1 215);
+	--on-primary: oklch(0.99 0 0);
+	--primary-soft: oklch(0.46 0.1 215 / 0.12);
 	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--gutter: 1rem;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--dur: 180ms;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: oklch(0.16 0.02 256);
+		--surface: oklch(0.195 0.022 254);
+		--surface-2: oklch(0.24 0.024 252);
+		--ink: oklch(0.965 0.006 240);
+		--muted: oklch(0.74 0.02 245);
+		--line: oklch(0.3 0.02 252);
+		--line-strong: oklch(0.54 0.025 250);
+		--primary: oklch(0.87 0.085 204);
+		--primary-hover: oklch(0.93 0.07 204);
+		--on-primary: oklch(0.17 0.03 240);
+		--primary-soft: oklch(0.87 0.085 204 / 0.14);
+	}
 }
 
 @media (min-width: 768px) {
@@ -51,9 +67,17 @@
 
 @media (prefers-contrast: more) {
 	:root {
-		--muted: light-dark(oklch(0.32 0.03 250), oklch(0.86 0.015 245));
-		--line: light-dark(oklch(0.6 0.02 248), oklch(0.54 0.025 250));
-		--line-strong: light-dark(oklch(0.4 0.03 250), oklch(0.75 0.02 248));
+		--muted: oklch(0.32 0.03 250);
+		--line: oklch(0.6 0.02 248);
+		--line-strong: oklch(0.4 0.03 250);
+	}
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+	:root {
+		--muted: oklch(0.86 0.015 245);
+		--line: oklch(0.54 0.025 250);
+		--line-strong: oklch(0.75 0.02 248);
 	}
 }
 
@@ -436,7 +460,7 @@ html:not(.js) .langs {
 <h1><span data-l="en" lang="en">Your network can't reach PhiBot</span><span data-l="zh" lang="zh-CN">你所在的网络无法访问 PhiBot</span><span data-l="ja" lang="ja">お使いのネットワークから PhiBot にはアクセスできません</span></h1>
 <p class="lede"><span data-l="en" lang="en">Requests from your IP address or region are blocked here. If you think that's a mistake, contact us with the Ray ID below.</span><span data-l="zh" lang="zh-CN">来自你的 IP 地址或地区的请求在这里被拦截。如果你认为这是误判，请带上下方的 Ray ID 联系我们</span><span data-l="ja" lang="ja">お使いの IP アドレスまたは地域からのリクエストはブロックされています。誤りだと思われる場合は、下の Ray ID を添えてお問い合わせください。</span></p>
 
-<div class="actions"><a class="btn btn-primary" href="https://phibot.dev/"><span data-l="en" lang="en">Home page</span><span data-l="zh" lang="zh-CN">返回首页</span><span data-l="ja" lang="ja">ホームページ</span></a><a class="btn btn-ghost" href="https://phibot.dev/legal#contact"><span data-l="en" lang="en">Contact us</span><span data-l="zh" lang="zh-CN">联系我们</span><span data-l="ja" lang="ja">お問い合わせ</span></a></div>
+<div class="actions"><a class="btn btn-primary" href="https://phibot.dev/"><span data-l="en" lang="en">Home page</span><span data-l="zh" lang="zh-CN">返回首页</span><span data-l="ja" lang="ja">ホームページ</span></a><a class="btn btn-ghost" href="https://phibot.dev/tos#contact"><span data-l="en" lang="en">Contact us</span><span data-l="zh" lang="zh-CN">联系我们</span><span data-l="ja" lang="ja">お問い合わせ</span></a></div>
 <dl class="facts"><div><dt><span data-l="en" lang="en">Ray ID</span><span data-l="zh" lang="zh-CN">Ray ID</span><span data-l="ja" lang="ja">Ray ID</span></dt><dd>::RAY_ID::</dd></div><div><dt><span data-l="en" lang="en">Your IP</span><span data-l="zh" lang="zh-CN">你的 IP</span><span data-l="ja" lang="ja">あなたの IP</span></dt><dd>::CLIENT_IP::</dd></div><div><dt><span data-l="en" lang="en">Region</span><span data-l="zh" lang="zh-CN">地区</span><span data-l="ja" lang="ja">地域</span></dt><dd>::GEO::</dd></div></dl>
 </main>
 <footer class="foot"><a href="https://phibot.dev/">phibot.dev</a><div class="langs" role="group" aria-label="Language"><button type="button" data-pick="en" lang="en" aria-pressed="true">EN</button><button type="button" data-pick="zh" lang="zh-CN" aria-pressed="false">中文</button><button type="button" data-pick="ja" lang="ja" aria-pressed="false">日本語</button></div></footer>

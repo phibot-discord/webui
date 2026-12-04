@@ -253,6 +253,7 @@ export async function tapFetch(
 				}
 				return new Response(text || null, {
 					status: res.status,
+					statusText: res.statusText,
 					headers: res.headers,
 				});
 			}

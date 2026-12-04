@@ -52,8 +52,9 @@ let rootClaimed = false;
 export function pruneIllCache(
 	maxBytes = ILL_CACHE_BYTES,
 	now = Date.now(),
+	force = false,
 ): number | undefined | null {
-	if (now - prunedAt < ILL_PRUNE_GAP_MS) return null;
+	if (!force && now - prunedAt < ILL_PRUNE_GAP_MS) return null;
 	prunedAt = now;
 	return pruneToBudget(CACHE_ROOT, maxBytes, JACKET_FILES, now);
 }
@@ -131,15 +132,22 @@ function decodeEntities(s: string): string {
 	);
 }
 
+function safeRelKey(key: string): string | undefined {
+	if (!key || key.includes("\0") || key.startsWith("/")) return undefined;
+	const parts = key.split("/");
+	if (parts.some((p) => !p || p === "." || p === "..")) return undefined;
+	return key;
+}
+
 export function assetKeyOf(rawPath: string): string | undefined {
 	const absPath = decodeEntities(rawPath);
 	const ill = underIllTree(absPath);
 	if (ill) {
 		const [root, rest] = splitTree(ill);
-		return `${root}${root ? SIDE_ILL_DIR : ILL_PREFIX}/${rest}`;
+		return safeRelKey(`${root}${root ? SIDE_ILL_DIR : ILL_PREFIX}/${rest}`);
 	}
 	const html = HTML_IMAGE_RE.exec(absPath.replace(/\\/g, "/"))?.[1];
-	if (html) return `${HTML_PREFIX}/${html}`;
+	if (html) return safeRelKey(`${HTML_PREFIX}/${html}`);
 	return undefined;
 }
 
@@ -192,7 +200,7 @@ async function writeAtomic(dest: string, buf: Buffer) {
 	await retryAfterPrune(
 		() => writeOnce(dest, buf),
 		(err) => {
-			const left = pruneIllCache(ILL_CACHE_BYTES / 2);
+			const left = pruneIllCache(ILL_CACHE_BYTES / 2, Date.now(), true);
 			logger.warn(
 				`jacket cache write failed (${err instanceof Error ? err.message : err}), ${pruneNote(left)}`,
 			);

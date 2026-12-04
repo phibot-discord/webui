@@ -44,7 +44,7 @@ const SITE = "https://phibot.dev";
 const ACTION_HREF: Record<Action, string> = {
 	retry: "",
 	status: `${SITE}/status`,
-	contact: `${SITE}/legal#contact`,
+	contact: `${SITE}/tos#contact`,
 	home: `${SITE}/`,
 };
 
@@ -297,22 +297,38 @@ function styles(assets: ErrorPageAssets): string {
 }
 
 :root {
-	color-scheme: dark light;
-	--bg: light-dark(oklch(0.978 0.004 240), oklch(0.16 0.02 256));
-	--surface: light-dark(oklch(0.952 0.007 240), oklch(0.195 0.022 254));
-	--surface-2: light-dark(oklch(0.915 0.011 242), oklch(0.24 0.024 252));
-	--ink: light-dark(oklch(0.2 0.03 256), oklch(0.965 0.006 240));
-	--muted: light-dark(oklch(0.45 0.03 250), oklch(0.74 0.02 245));
-	--line: light-dark(oklch(0.87 0.013 245), oklch(0.3 0.02 252));
-	--line-strong: light-dark(oklch(0.6 0.02 248), oklch(0.54 0.025 250));
-	--primary: light-dark(oklch(0.46 0.1 215), oklch(0.87 0.085 204));
-	--primary-hover: light-dark(oklch(0.4 0.1 215), oklch(0.93 0.07 204));
-	--on-primary: light-dark(oklch(0.99 0 0), oklch(0.17 0.03 240));
-	--primary-soft: light-dark(oklch(0.46 0.1 215 / 0.12), oklch(0.87 0.085 204 / 0.14));
+	color-scheme: light dark;
+	--bg: oklch(0.978 0.004 240);
+	--surface: oklch(0.952 0.007 240);
+	--surface-2: oklch(0.915 0.011 242);
+	--ink: oklch(0.2 0.03 256);
+	--muted: oklch(0.45 0.03 250);
+	--line: oklch(0.87 0.013 245);
+	--line-strong: oklch(0.6 0.02 248);
+	--primary: oklch(0.46 0.1 215);
+	--primary-hover: oklch(0.4 0.1 215);
+	--on-primary: oklch(0.99 0 0);
+	--primary-soft: oklch(0.46 0.1 215 / 0.12);
 	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--gutter: 1rem;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--dur: 180ms;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: oklch(0.16 0.02 256);
+		--surface: oklch(0.195 0.022 254);
+		--surface-2: oklch(0.24 0.024 252);
+		--ink: oklch(0.965 0.006 240);
+		--muted: oklch(0.74 0.02 245);
+		--line: oklch(0.3 0.02 252);
+		--line-strong: oklch(0.54 0.025 250);
+		--primary: oklch(0.87 0.085 204);
+		--primary-hover: oklch(0.93 0.07 204);
+		--on-primary: oklch(0.17 0.03 240);
+		--primary-soft: oklch(0.87 0.085 204 / 0.14);
+	}
 }
 
 @media (min-width: 768px) {
@@ -323,9 +339,17 @@ function styles(assets: ErrorPageAssets): string {
 
 @media (prefers-contrast: more) {
 	:root {
-		--muted: light-dark(oklch(0.32 0.03 250), oklch(0.86 0.015 245));
-		--line: light-dark(oklch(0.6 0.02 248), oklch(0.54 0.025 250));
-		--line-strong: light-dark(oklch(0.4 0.03 250), oklch(0.75 0.02 248));
+		--muted: oklch(0.32 0.03 250);
+		--line: oklch(0.6 0.02 248);
+		--line-strong: oklch(0.4 0.03 250);
+	}
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+	:root {
+		--muted: oklch(0.86 0.015 245);
+		--line: oklch(0.54 0.025 250);
+		--line-strong: oklch(0.75 0.02 248);
 	}
 }
 

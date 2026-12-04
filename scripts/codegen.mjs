@@ -21,6 +21,13 @@ function artFiles(dir, out = []) {
 	return out;
 }
 
+function writeIfChanged(outFile, content) {
+	if (existsSync(outFile) && readFileSync(outFile, "utf8") === content)
+		return false;
+	writeFileSync(outFile, content);
+	return true;
+}
+
 function precompileArt() {
 	const htmlRoot = join(root, "phi-assets/html");
 	const outFile = join(root, "src/phi/art-compiled.ts");
@@ -69,11 +76,20 @@ function precompileArt() {
 	chunks.push("}");
 	chunks.push("");
 
-	writeFileSync(outFile, chunks.join("\n"));
+	const changed = writeIfChanged(outFile, chunks.join("\n"));
 	console.warn = origWarn;
 	console.log(
-		`codegen: ${files.length} templates → ${relative(root, outFile)}`,
+		`codegen: ${files.length} templates → ${relative(root, outFile)}${changed ? "" : " (unchanged)"}`,
 	);
+}
+
+function minifyCss(css) {
+	return css
+		.replace(/\/\*[\s\S]*?\*\//g, "")
+		.replace(/\s+/g, " ")
+		.replace(/\s*([{};,])\s*/g, "$1")
+		.replace(/:\s+/g, ":")
+		.trim();
 }
 
 function bundleCss() {
@@ -88,14 +104,14 @@ function bundleCss() {
 		"export const PHI_CSS: Record<string, string> = {",
 	];
 	for (const name of files) {
-		const css = readFileSync(join(cssDir, name), "utf8");
+		const css = minifyCss(readFileSync(join(cssDir, name), "utf8"));
 		lines.push(`\t${JSON.stringify(name)}: ${JSON.stringify(css)},`);
 	}
 	lines.push("};", "");
 
-	writeFileSync(outFile, lines.join("\n"));
+	const changed = writeIfChanged(outFile, lines.join("\n"));
 	console.log(
-		`codegen: ${files.length} stylesheets → ${relative(root, outFile)}`,
+		`codegen: ${files.length} stylesheets → ${relative(root, outFile)}${changed ? "" : " (unchanged)"}`,
 	);
 }
 

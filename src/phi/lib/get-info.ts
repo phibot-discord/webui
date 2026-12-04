@@ -76,9 +76,11 @@ class GetInfo {
 	songsid: Record<string, string> = {};
 	idssong: Record<string, string> = {};
 	illlist: string[] = [];
+	illSet = new Set<string>();
 	idList: string[] = [];
 	MAX_DIFFICULTY = 0;
 	avatarid: string[] = [];
+	private avatarSet = new Set<string>();
 	/** Display name → file stem under `html/avatar/`, from the ripper's `avatars.json` */
 	avatarFiles: ReadonlyMap<string, string> = new Map();
 	/** Catalog id → the file stem its jackets have in the side tree; set from the manifests, not by `init` */
@@ -103,6 +105,7 @@ class GetInfo {
 		this.songsid = {};
 		this.idssong = {};
 		this.illlist = [];
+		this.illSet = new Set();
 		this.idList = [];
 		this.MAX_DIFFICULTY = 0;
 		this.totals = undefined;
@@ -111,6 +114,7 @@ class GetInfo {
 			.split("\n")
 			.map((s) => s.trim())
 			.filter(Boolean);
+		this.avatarSet = new Set(this.avatarid);
 		this.avatarFiles =
 			parseAvatarFiles(readJson<unknown>(join(infoPath, "avatars.json"), [])) ??
 			new Map();
@@ -135,7 +139,10 @@ class GetInfo {
 			this.sp_info[id] = song;
 			this.idssong[raw] = id;
 			if (song.song) this.idssong[song.song] = id;
-			if (song.illustration) this.illlist.push(id);
+			if (song.illustration && !this.illSet.has(id)) {
+				this.illSet.add(id);
+				this.illlist.push(id);
+			}
 		}
 
 		const notesInfo = readJson<Notes>(join(infoPath, "notesInfo.json"), {});
@@ -180,15 +187,25 @@ class GetInfo {
 					maxTime: notes?.m,
 				};
 				this.ori_info[id]!.chart![level] = chart;
-				this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, chart.difficulty);
+				if (Number.isFinite(chart.difficulty)) {
+					this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, chart.difficulty);
+				}
 			}
 			if (jsonInfo[idWithout0]?.chart) {
 				this.ori_info[id]!.chart = {
 					...this.ori_info[id]!.chart,
 					...jsonInfo[idWithout0]!.chart,
 				};
+				for (const c of Object.values(jsonInfo[idWithout0]!.chart)) {
+					if (Number.isFinite(c?.difficulty)) {
+						this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, c.difficulty);
+					}
+				}
 			}
-			this.illlist.push(id);
+			if (!this.illSet.has(id)) {
+				this.illSet.add(id);
+				this.illlist.push(id);
+			}
 			this.idList.push(id);
 		}
 
@@ -264,7 +281,7 @@ class GetInfo {
 	}
 
 	idgetavatar(id: string) {
-		if (!this.avatarid.includes(id)) return "Introduction";
+		if (!this.avatarSet.has(id)) return "Introduction";
 		return avatarFile(id, this.avatarFiles);
 	}
 

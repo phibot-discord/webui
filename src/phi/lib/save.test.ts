@@ -443,13 +443,13 @@ test("without phi slots the limited list asks for the same accuracy as getB19", 
 	});
 });
 
-test("a limited call leaves the save's own record list filtered", async () => {
+test("a limited call does not mutate the save's cached record list", async () => {
 	await withCatalogAsync(listCharts, async () => {
 		const save = new Save(scoredPayload(listPlays));
 		await save.getBestWithLimit(33, [{ type: "acc", value: [95, 100] }]);
 		assert.deepEqual(
 			save.getRecord().map((r) => r.id),
-			["A.a.0", "B.b.0", "C.c.0", "Unk.u.0"],
+			["A.a.0", "B.b.0", "C.c.0", "D.d.0", "Unk.u.0"],
 		);
 	});
 });
@@ -540,13 +540,13 @@ function statsPayload(): SavePayload {
 	return data;
 }
 
-test("an empty save rates every level phi", async () => {
+test("an empty save rates every level NEW instead of phi", async () => {
 	await withCatalogAsync([], async () => {
 		assert.deepEqual(
 			await new Save(payload(15)).getStats(),
 			RANKS.map((title) => ({
 				title,
-				Rating: "phi",
+				Rating: "NEW",
 				unlock: 0,
 				tot: 0,
 				cleared: 0,
@@ -566,7 +566,7 @@ test("stats count unlocked, cleared, full-combo and all-perfect charts per level
 		assert.deepEqual(await new Save(statsPayload()).getStats(), [
 			{
 				title: "EZ",
-				Rating: "phi",
+				Rating: "NEW",
 				unlock: 0,
 				tot: 0,
 				cleared: 0,
@@ -579,7 +579,7 @@ test("stats count unlocked, cleared, full-combo and all-perfect charts per level
 			},
 			{
 				title: "HD",
-				Rating: "phi",
+				Rating: "NEW",
 				unlock: 1,
 				tot: 1,
 				cleared: 0,
@@ -724,7 +724,8 @@ test("a limited call does not change the accuracy getB19 asks for afterwards", a
 			["A.a.0", 1, "无法推分"],
 			["B.b.0", 2, "99.1477%"],
 			["C.c.0", 3, "95.1749%"],
-			["Unk.u.0", 4, "无法推分"],
+			["D.d.0", 4, "80.3020%"],
+			["Unk.u.0", 5, "无法推分"],
 		]);
 	});
 });

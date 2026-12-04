@@ -358,6 +358,8 @@ class KvProxySkip extends Error {
 	}
 }
 
+class KvProxyClientError extends Error {}
+
 /** Routes KV reads/writes/lists through the edge Worker binding (sync.phibot.dev) with automatic REST fallback */
 export function workerKvRemote(
 	proxy: KvProxyConfig,
@@ -375,6 +377,7 @@ export function workerKvRemote(
 		try {
 			return await call();
 		} catch (err) {
+			if (err instanceof KvProxyClientError) throw err;
 			const pauseMs =
 				err instanceof KvProxySkip ? err.pauseMs : KV_PROXY_PAUSE_MS;
 			if (Date.now() >= pausedUntil) {
@@ -402,6 +405,18 @@ export function workerKvRemote(
 		}
 	};
 
+	const failStatus = async (
+		res: Parameters<typeof cfFail>[0],
+		label: string,
+	): Promise<never> => {
+		const text = await res.text().catch(() => "");
+		const msg = `${label} failed: ${res.status} ${text}`.slice(0, 500);
+		if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+			throw new KvProxyClientError(msg);
+		}
+		throw new Error(msg);
+	};
+
 	return {
 		label: `${fallback.label} (worker)`,
 		getRaw: (key) =>
@@ -414,7 +429,7 @@ export function workerKvRemote(
 					);
 					checkResponse(res, "GET");
 					if (res.status === 404) return undefined;
-					if (!res.ok) await cfFail(res, `KV proxy GET ${kvKeyLabel(key)}`);
+					if (!res.ok) await failStatus(res, `KV proxy GET ${kvKeyLabel(key)}`);
 					return (await res.text()) || undefined;
 				},
 				() => fallback.getRaw(key),
@@ -442,7 +457,7 @@ export function workerKvRemote(
 						timeoutMs: 5_000,
 					});
 					checkResponse(res, "PUT");
-					if (!res.ok) await cfFail(res, `KV proxy PUT ${kvKeyLabel(key)}`);
+					if (!res.ok) await failStatus(res, `KV proxy PUT ${kvKeyLabel(key)}`);
 				},
 				() => fallback.putRaw(key, value, ttlSec, opts),
 			),
@@ -455,7 +470,8 @@ export function workerKvRemote(
 						{ method: "DELETE", headers: authHeaders, timeoutMs: 4_000 },
 					);
 					checkResponse(res, "DELETE");
-					if (!res.ok) await cfFail(res, `KV proxy DELETE ${kvKeyLabel(key)}`);
+					if (!res.ok)
+						await failStatus(res, `KV proxy DELETE ${kvKeyLabel(key)}`);
 				},
 				() => fallback.delRaw(key),
 			),
@@ -474,7 +490,7 @@ export function workerKvRemote(
 							timeoutMs: 6_000,
 						});
 						checkResponse(res, "LIST");
-						if (!res.ok) await cfFail(res, "KV proxy LIST");
+						if (!res.ok) await failStatus(res, "KV proxy LIST");
 						const body = (await res.json()) as {
 							keys?: KvListItem[];
 							cursor?: string;
@@ -602,14 +618,23 @@ export function createKv(
 			return false;
 		}
 	};
+	const copyInflight = new Map<
+		string,
+		Promise<{ env?: Envelope; w: number } | undefined>
+	>();
+	const ownNonce = new Map<string, string>();
 	const recordCopy = async (
 		key: string,
 		nonce: string,
 		copy: Promise<boolean> | undefined,
+		at: number,
 	) => {
 		if (!fresh || !copy || !(await copy)) return;
+		ownNonce.delete(key);
+		ownNonce.set(key, nonce);
+		evictOldest(ownNonce, FRESH_CHANGES_MAX);
 		try {
-			await fresh.record(freshDigest(key), nonce, Date.now());
+			await fresh.record(freshDigest(key), nonce, at);
 		} catch {
 			return;
 		}
@@ -618,30 +643,39 @@ export function createKv(
 		key: string,
 		nonce: string,
 	): Promise<{ env?: Envelope; w: number } | undefined> => {
-		let raw: string | undefined;
-		try {
-			raw = await remote.getRaw(freshCopyKey(key, nonce));
-		} catch (err) {
-			logger.warn(
-				`kv fresh copy of ${kvKeyLabel(key)} not read: ${err instanceof Error ? err.message : err}`,
-			);
-			return undefined;
-		}
-		if (!raw) return undefined;
-		let copy: FreshCopy;
-		try {
-			copy = JSON.parse(raw) as FreshCopy;
-		} catch {
-			return undefined;
-		}
-		if (copy?.k !== key || typeof copy.w !== "number") return undefined;
-		if (copy.x === 1) return { w: copy.w };
-		if (typeof copy.d !== "string") return undefined;
-		const envl: Envelope = {
-			d: copy.d,
-			e: typeof copy.e === "number" ? copy.e : undefined,
-		};
-		return alive(envl) ? { env: envl, w: copy.w } : { w: copy.w };
+		const ck = `${key}\0${nonce}`;
+		const pending = copyInflight.get(ck);
+		if (pending) return pending;
+		const job = (async (): Promise<
+			{ env?: Envelope; w: number } | undefined
+		> => {
+			let raw: string | undefined;
+			try {
+				raw = await remote.getRaw(freshCopyKey(key, nonce));
+			} catch (err) {
+				logger.warn(
+					`kv fresh copy of ${kvKeyLabel(key)} not read: ${err instanceof Error ? err.message : err}`,
+				);
+				return undefined;
+			}
+			if (!raw) return undefined;
+			let copy: FreshCopy;
+			try {
+				copy = JSON.parse(raw) as FreshCopy;
+			} catch {
+				return undefined;
+			}
+			if (copy?.k !== key || typeof copy.w !== "number") return undefined;
+			if (copy.x === 1) return { w: copy.w };
+			if (typeof copy.d !== "string") return undefined;
+			const envl: Envelope = {
+				d: copy.d,
+				e: typeof copy.e === "number" ? copy.e : undefined,
+			};
+			return alive(envl) ? { env: envl, w: copy.w } : { w: copy.w };
+		})().finally(() => copyInflight.delete(ck));
+		copyInflight.set(ck, job);
+		return job;
 	};
 	const freshPick = async (key: string): Promise<FreshPointer | undefined> => {
 		if (!fresh || !isFreshKey(key)) return undefined;
@@ -652,7 +686,10 @@ export function createKv(
 			return undefined;
 		}
 		const own = changedAt.get(key) ?? Number.NEGATIVE_INFINITY;
-		return found.filter((p) => p.at >= own).sort((a, b) => b.at - a.at)[0];
+		const mine = ownNonce.get(key);
+		return found
+			.filter((p) => p.at > own || (p.at === own && p.nonce !== mine))
+			.sort((a, b) => b.at - a.at)[0];
 	};
 
 	const enqueue = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
@@ -758,6 +795,7 @@ export function createKv(
 			}
 			rememberWrite(key, env);
 			const prior = freshOn(key) ? noteChange(key) : undefined;
+			const at = changedAt.get(key) ?? Date.now();
 			const nonce = await freshNonce(key);
 			const copy = nonce
 				? putCopy(
@@ -765,7 +803,7 @@ export function createKv(
 						nonce,
 						{
 							k: key,
-							w: Date.now(),
+							w: at,
 							d: env.d,
 							...(env.e != null ? { e: env.e } : {}),
 						},
@@ -783,7 +821,7 @@ export function createKv(
 				await copy;
 				throw err;
 			}
-			if (nonce) await recordCopy(key, nonce, copy);
+			if (nonce) await recordCopy(key, nonce, copy, at);
 			return "OK";
 		});
 	};
@@ -795,30 +833,33 @@ export function createKv(
 
 	const del = async (...keys: Array<string | string[]>): Promise<number> => {
 		const flat = keys.flat().filter(Boolean);
-		let n = 0;
-		for (const key of flat) {
-			// Queued behind earlier writes, so one still pending cannot re-cache the key afterwards
-			await enqueue(key, async () => {
-				forget(key);
-				markMiss(key);
-				if (readInflight.has(key)) deletedMidRead.add(key);
-				const prior = freshOn(key) ? noteChange(key) : undefined;
-				const nonce = await freshNonce(key);
-				const copy = nonce
-					? putCopy(key, nonce, { k: key, w: Date.now(), x: 1 })
-					: undefined;
-				try {
-					await remote.delRaw(key);
-				} catch (err) {
-					if (freshOn(key)) undoChange(key, prior);
-					await copy;
-					throw err;
-				}
-				if (nonce) await recordCopy(key, nonce, copy);
-			});
-			n += 1;
-		}
-		return n;
+		if (!flat.length) return 0;
+		await Promise.all(
+			flat.map((key) =>
+				// Queued behind earlier writes per key, while distinct keys delete in parallel
+				enqueue(key, async () => {
+					forget(key);
+					markMiss(key);
+					if (readInflight.has(key)) deletedMidRead.add(key);
+					const prior = freshOn(key) ? noteChange(key) : undefined;
+					const at = changedAt.get(key) ?? Date.now();
+					const nonce = await freshNonce(key);
+					const copy = nonce
+						? putCopy(key, nonce, { k: key, w: at, x: 1 })
+						: undefined;
+					try {
+						await remote.delRaw(key);
+					} catch (err) {
+						clearMiss(key);
+						if (freshOn(key)) undoChange(key, prior);
+						await copy;
+						throw err;
+					}
+					if (nonce) await recordCopy(key, nonce, copy, at);
+				}),
+			),
+		);
+		return flat.length;
 	};
 
 	const pointed = async (key: string) => Boolean(await freshPick(key));

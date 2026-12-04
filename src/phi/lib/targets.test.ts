@@ -169,3 +169,12 @@ test("headerRks prints the recomputed RKS when the stored one is not a finite nu
 	assert.equal(headerRks(Number.POSITIVE_INFINITY, 3.9045), 3.9045);
 	assert.equal(headerRks(Number(undefined), 3.9045), 3.9045);
 });
+
+test("rksGoal advances cleanly at every .xx5 boundary without IEEE-754 drift", () => {
+	for (let m = 10000; m <= 17000; m += 5) {
+		const rks = m / 1000;
+		const goal = rksGoal(rks);
+		assert.ok(goal > rks + 1e-6, `rks=${rks} goal=${goal}`);
+		assert.ok(goal - rks <= 0.01 + 1e-6, `rks=${rks} goal=${goal}`);
+	}
+});

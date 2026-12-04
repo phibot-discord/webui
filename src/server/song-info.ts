@@ -430,7 +430,8 @@ export async function applyKvLevels(
 		const getNotes =
 			deps.getNotes ??
 			(r2Ready()
-				? () => fetchR2Object(`${INFO_PREFIX}/notesInfo.json`)
+				? () =>
+						fetchR2Object(`${INFO_PREFIX}/notesInfo.json`, { negative: false })
 				: undefined);
 		if (!getNotes) return;
 		const notes = await getNotes();
@@ -519,6 +520,7 @@ async function refresh(): Promise<void> {
 		// on `kvJob` so a fresh `notesInfo.json` download is strictly newer than the KV csv
 		const kvJob = readKvInfoFile();
 		let hydrated: HydrateResult | undefined;
+		let hydrateOk = true;
 		if (r2Ready()) {
 			try {
 				const result = await hydrateSongInfo({
@@ -543,6 +545,7 @@ async function refresh(): Promise<void> {
 				}
 				hydrated = result;
 			} catch (err) {
+				hydrateOk = false;
 				logger.warn(
 					`info hydrate skipped: ${err instanceof Error ? err.message : err}`,
 				);
@@ -551,7 +554,7 @@ async function refresh(): Promise<void> {
 		const kv = await kvJob;
 		if (kv) await applyKvLevels(kv, hydrated);
 		await fools;
-		checkedAt = now;
+		if (hydrateOk) checkedAt = now;
 	}
 	await reloadCatalog();
 }

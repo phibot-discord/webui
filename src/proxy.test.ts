@@ -291,3 +291,12 @@ test("pages outside /me and /account never decode the session cookie", async (t)
 	await send("/me", "GET", headers);
 	assert.ok(decrypt.mock.callCount() > 0);
 });
+
+test("scheme-relative paths like /en//evil.com never open-redirect", async () => {
+	const res = await send("/en//evil.com/phish");
+	assert.equal(res.status, 308);
+	const loc = getRedirectUrl(res);
+	assert.ok(loc);
+	assert.equal(new URL(loc).origin, "https://phibot.dev");
+	assert.equal(new URL(loc).pathname, "/evil.com/phish");
+});

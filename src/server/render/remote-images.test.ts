@@ -107,6 +107,21 @@ test("text without emoji is left alone and nothing is fetched", async () => {
 	assert.deepEqual(remoteImageUrls(out.node), []);
 });
 
+test("arbitrary remote image URLs are dropped and never fetched", async () => {
+	clearRemoteImageCache();
+	const out = await withRemoteImages(
+		tree(`<img src="http://169.254.169.254/latest/meta-data/">`),
+		{
+			emoji: false,
+			fetchOne: async () => {
+				throw new Error("must not fetch non-emoji URL");
+			},
+		},
+	);
+	assert.deepEqual(out.images, []);
+	assert.deepEqual(remoteImageUrls(out.node), []);
+});
+
 const text = (s: string) => new TextEncoder().encode(s);
 
 test("only image bytes count as an image", () => {

@@ -31,8 +31,7 @@ export async function claimCooldown(
 		const remain = await cooldownRemaining(store, key);
 		return { ok: false, remainMs: remain > 0 ? remain : ttlMs };
 	}
-	const remain = await cooldownRemaining(store, key);
-	return { ok: true, remainMs: remain > 0 ? remain : ttlMs };
+	return { ok: true, remainMs: ttlMs };
 }
 
 export function retryAfterSec(remainMs: number) {

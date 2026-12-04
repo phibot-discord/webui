@@ -218,51 +218,6 @@ export async function patchNotes(
 	});
 }
 
-export async function setShowTagAnalysis(db: Kv, userId: string, on: boolean) {
-	await patchNotes(db, userId, { showTagAnalysis: on });
-}
-
-export async function setShowRecordStats(db: Kv, userId: string, on: boolean) {
-	await patchNotes(db, userId, { showRecordStats: on });
-}
-
-export async function setStddevExcludeP3(db: Kv, userId: string, on: boolean) {
-	await patchNotes(db, userId, { stddevExcludeP3: on });
-}
-
 export async function setB30AvgKind(db: Kv, userId: string, kind: B30AvgKind) {
 	await patchNotes(db, userId, { b30AvgKind: kind });
-}
-
-export async function setRankScope(db: Kv, userId: string, scope: RankScope) {
-	await patchNotes(db, userId, { rankScope: scope });
-}
-
-export async function setRankBandShow(
-	db: Kv,
-	userId: string,
-	show: RankBandShow,
-) {
-	await patchNotes(db, userId, { rankBandShow: show });
-}
-
-export async function setPeerWait(db: Kv, userId: string, on: boolean) {
-	await patchNotes(db, userId, { peerWait: on });
-}
-
-export async function setCardBackground(
-	db: Kv,
-	userId: string,
-	cardBackground: string,
-) {
-	await patchNotes(db, userId, { cardBackground });
-}
-
-export async function setCardStyle(
-	db: Kv,
-	userId: string,
-	kind: StyledKind,
-	style: CardStyle,
-) {
-	await patchNotes(db, userId, { cardStyle: { kind, style } });
 }

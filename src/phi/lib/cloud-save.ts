@@ -173,6 +173,8 @@ export async function checkSaveZip(zip: Buffer): Promise<void> {
 		throw new CloudSaveError(`save is missing ${missing.join(", ")}`);
 }
 
+const SAVE_DOWNLOAD_MAX = 8 * 1024 * 1024;
+
 export async function downloadSaveZip(
 	url: string,
 	global?: boolean,
@@ -180,7 +182,30 @@ export async function downloadSaveZip(
 	const res = await fetchSaveFile(url, global);
 	if (!res.ok)
 		throw new CloudSaveError(`save download ${res.status}`, res.status);
-	const zip = Buffer.from(await res.arrayBuffer());
+	if (Number(res.headers.get("content-length")) > SAVE_DOWNLOAD_MAX)
+		throw new CloudSaveError("save file is too large");
+	let zip: Buffer;
+	if (!res.body) {
+		const ab = await res.arrayBuffer();
+		if (ab.byteLength > SAVE_DOWNLOAD_MAX)
+			throw new CloudSaveError("save file is too large");
+		zip = Buffer.from(ab);
+	} else {
+		const reader = res.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > SAVE_DOWNLOAD_MAX) {
+				await reader.cancel().catch(() => undefined);
+				throw new CloudSaveError("save file is too large");
+			}
+			chunks.push(value);
+		}
+		zip = Buffer.concat(chunks, total);
+	}
 	await checkSaveZip(zip);
 	return zip;
 }
@@ -243,6 +268,9 @@ async function qiniuPut(
 	});
 }
 
+const PRIVATE_HOST =
+	/^(?:localhost|127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?fe80:|\[?fc|\[?fd)/i;
+
 /** A presigned PUT, as the LeanCloud SDKs send to S3; not seen from Phigros itself */
 async function s3Put(raw: string, mime: string | undefined, zip: Buffer) {
 	let url: URL;
@@ -251,12 +279,20 @@ async function s3Put(raw: string, mime: string | undefined, zip: Buffer) {
 	} catch {
 		throw new CloudSaveError("upload URL is not a URL");
 	}
-	if (url.protocol !== "https:")
-		throw new CloudSaveError("upload URL is not https");
+	if (
+		url.protocol !== "https:" ||
+		url.username ||
+		url.password ||
+		url.port ||
+		!url.hostname.includes(".") ||
+		PRIVATE_HOST.test(url.hostname)
+	)
+		throw new CloudSaveError("upload URL is not allowed");
 	const res = await tapFetch(
 		url,
 		{
 			method: "PUT",
+			redirect: "manual",
 			headers: { "Content-Type": mime || "application/octet-stream" },
 			body: new Uint8Array(zip),
 		},

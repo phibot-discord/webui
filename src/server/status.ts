@@ -39,7 +39,10 @@ export async function loadStatus(
 		const res = await fetchImpl(STATUS_URL, {
 			signal: AbortSignal.timeout(timeoutMs),
 		});
-		if (!res.ok) throw new Error(`status api ${res.status}`);
+		if (!res.ok) {
+			await res.body?.cancel();
+			throw new Error(`status api ${res.status}`);
+		}
 		const body: unknown = await res.json();
 		if (!isStatusData(body)) throw new Error("status api: unexpected body");
 		const known = new Set<string>(STATUS_TARGETS);

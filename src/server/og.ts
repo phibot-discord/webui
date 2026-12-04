@@ -91,7 +91,7 @@ async function paintTitleCard(
 		signal: AbortSignal.timeout(PAINT_TIMEOUT_MS),
 	});
 	if (img.missingImages) throw new Error(`title card ${id}: images missing`);
-	return toOg(img.bytes);
+	return img.bytes;
 }
 
 const titleCards = new Map<string, Promise<Buffer>>();

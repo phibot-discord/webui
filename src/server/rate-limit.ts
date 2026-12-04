@@ -18,6 +18,7 @@ function take(
 	const live =
 		prev[0] != null && prev[0] <= since ? prev.filter((t) => t > since) : prev;
 	if (live.length >= limit) {
+		hits.delete(key);
 		hits.set(key, live);
 		const oldest = live[0] ?? now;
 		return {
@@ -55,6 +56,11 @@ export function resetRateLimitForTest() {
 }
 
 export function clientIp(headers: Headers): string {
+	// Prefer edge-overwritten headers (Cloudflare, Vercel) that clients cannot spoof
+	const cf = headers.get("cf-connecting-ip")?.trim();
+	if (cf) return cf;
+	const vercel = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+	if (vercel) return vercel;
 	const forwarded = headers.get("x-forwarded-for");
 	if (forwarded) {
 		const first = forwarded.split(",")[0]?.trim();

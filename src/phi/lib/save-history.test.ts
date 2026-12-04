@@ -122,3 +122,20 @@ test("a save whose progress gave no money adds no data point, and the rks and ch
 		challengeModeRank: [0, 101],
 	});
 });
+
+test("backdated save with changed money inserts into history and preserves V-shaped peaks", () => {
+	const history = new SaveHistory(null);
+	history.update(new Save(payloadOn(1, { money: [10, 0, 0, 0, 0] }, 15, 0)));
+	history.update(new Save(payloadOn(3, { money: [10, 0, 0, 0, 0] }, 15, 0)));
+	history.update(new Save(payloadOn(2, { money: [20, 0, 0, 0, 0] }, 15.2, 0)));
+	assert.deepEqual(linesOf(history).data, [
+		[10, 0, 0, 0, 0],
+		[20, 0, 0, 0, 0],
+		[10, 0, 0, 0, 0],
+	]);
+	const line = history.getDataLine();
+	// [10, 20, 10] produces two segments: up to 20 and back down to 10
+	assert.equal(line.data_history.length, 2);
+	assert.equal(line.data_history[0]?.[3], 100);
+	assert.equal(line.data_history[1]?.[3], 0);
+});

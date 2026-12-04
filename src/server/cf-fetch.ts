@@ -26,9 +26,17 @@ export function setCfBlockMsForTest(ms?: number): void {
 }
 
 function blockWindowMs(retryAfter: string | null): number {
-	const sec = retryAfter ? Number(retryAfter.trim()) : Number.NaN;
-	if (Number.isFinite(sec) && sec > 0) {
-		return Math.min(CF_BLOCK_CAP_MS, sec * 1000);
+	const raw = retryAfter?.trim();
+	if (raw) {
+		const sec = Number(raw);
+		if (Number.isFinite(sec) && sec > 0) {
+			return Math.min(CF_BLOCK_CAP_MS, sec * 1000);
+		}
+		const at = Date.parse(raw);
+		if (Number.isFinite(at)) {
+			const delta = at - Date.now();
+			if (delta > 0) return Math.min(CF_BLOCK_CAP_MS, delta);
+		}
 	}
 	return blockMs;
 }
@@ -60,12 +68,23 @@ export const cfAgent = {
 // cfFetch is the only retry layer for Cloudflare: no undici retry interceptor here
 const agent = outgoingAgent(cfAgent, { retry: false });
 
+const timeoutDispatchers = new Map<number, Dispatcher>();
+
 /** undici's headersTimeout also runs while the body is still being sent, so a longer budget must lift it too */
 function withHeadersTimeout(ms: number): Dispatcher {
-	return agent.compose(
-		(dispatch) => (opts, handler) =>
-			dispatch({ ...opts, headersTimeout: ms }, handler),
-	);
+	let hit = timeoutDispatchers.get(ms);
+	if (!hit) {
+		if (timeoutDispatchers.size >= 32) {
+			const oldest = timeoutDispatchers.keys().next().value;
+			if (oldest !== undefined) timeoutDispatchers.delete(oldest);
+		}
+		hit = agent.compose(
+			(dispatch) => (opts, handler) =>
+				dispatch({ ...opts, headersTimeout: ms }, handler),
+		);
+		timeoutDispatchers.set(ms, hit);
+	}
+	return hit;
 }
 
 export type CfFetchInit = {
@@ -138,13 +157,15 @@ export async function cfFetch(
 	url: string,
 	init: CfFetchInit = {},
 ): Promise<CfResponse> {
-	const host = new URL(url).host;
-	const until = blockedUntil.get(host);
-	if (until !== undefined) {
-		if (Date.now() < until) return blockedResponse();
-		blockedUntil.delete(host);
-	}
 	const isRead = (init.method ?? "GET").toUpperCase() === "GET";
+	const host = new URL(url).host;
+	if (isRead) {
+		const until = blockedUntil.get(host);
+		if (until !== undefined) {
+			if (Date.now() < until) return blockedResponse();
+			blockedUntil.delete(host);
+		}
+	}
 	const timeoutMs = init.timeoutMs || CF_TIMEOUT_MS;
 	const dispatcher =
 		timeoutMs === CF_TIMEOUT_MS ? agent : withHeadersTimeout(timeoutMs);

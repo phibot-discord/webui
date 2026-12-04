@@ -33,7 +33,14 @@ export function decryptSaveEntry(data: Buffer) {
 	return decrypt(data);
 }
 
-class ByteReader {
+class SaveFormatError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SaveFormatError";
+	}
+}
+
+class BlockReader {
 	data: Buffer;
 	position: number;
 
@@ -46,59 +53,6 @@ class ByteReader {
 		return this.data.length - this.position;
 	}
 
-	getByte() {
-		return this.data[this.position++]!;
-	}
-
-	getShort() {
-		this.position += 2;
-		return (
-			(this.data[this.position - 1]! << 8) ^
-			(this.data[this.position - 2]! & 0xff)
-		);
-	}
-
-	getInt() {
-		this.position += 4;
-		return (
-			(this.data[this.position - 1]! << 24) ^
-			((this.data[this.position - 2]! & 0xff) << 16) ^
-			((this.data[this.position - 3]! & 0xff) << 8) ^
-			(this.data[this.position - 4]! & 0xff)
-		);
-	}
-
-	getFloat() {
-		this.position += 4;
-		return this.data.readFloatLE(this.position - 4);
-	}
-
-	getVarInt() {
-		if (this.data[this.position]! > 127) {
-			this.position += 2;
-			return (
-				Number(0b01111111 & this.data[this.position - 2]!) ^
-				(this.data[this.position - 1]! << 7)
-			);
-		}
-		return this.data[this.position++]!;
-	}
-
-	getString() {
-		const length = this.getVarInt();
-		this.position += length;
-		return this.data.toString("utf-8", this.position - length, this.position);
-	}
-}
-
-class SaveFormatError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "SaveFormatError";
-	}
-}
-
-class BlockReader extends ByteReader {
 	need(bytes: number) {
 		if (this.remaining() < bytes)
 			throw new SaveFormatError(`cut at byte ${this.position}`);
@@ -106,22 +60,28 @@ class BlockReader extends ByteReader {
 
 	getByte() {
 		this.need(1);
-		return super.getByte();
+		return this.data[this.position++]!;
 	}
 
 	getShort() {
 		this.need(2);
-		return super.getShort();
+		const pos = this.position;
+		this.position += 2;
+		return this.data.readUInt16LE(pos);
 	}
 
 	getInt() {
 		this.need(4);
-		return super.getInt();
+		const pos = this.position;
+		this.position += 4;
+		return this.data.readInt32LE(pos);
 	}
 
 	getFloat() {
 		this.need(4);
-		return super.getFloat();
+		const pos = this.position;
+		this.position += 4;
+		return this.data.readFloatLE(pos);
 	}
 
 	getVarInt() {
@@ -138,8 +98,9 @@ class BlockReader extends ByteReader {
 	getString() {
 		const length = this.getVarInt();
 		this.need(length);
+		const start = this.position;
 		this.position += length;
-		return this.data.toString("utf-8", this.position - length, this.position);
+		return this.data.toString("utf-8", start, this.position);
 	}
 }
 
@@ -170,17 +131,19 @@ export class Summary {
 	constructor(summary: string) {
 		const now = Date().toString().split(" ");
 		this.updatedAt = `${now[3]} ${now[1]}.${now[2]} ${now[4]}`;
-		const reader = new ByteReader(Buffer.from(summary, "base64"));
-		this.saveVersion = reader.getByte();
-		this.challengeModeRank = reader.getShort();
-		this.rankingScore = reader.getFloat();
-		this.gameVersion = reader.getVarInt();
-		this.avatar = reader.getString();
-		for (let level = 0; level < 4; level++) {
-			this.cleared[level] = reader.getShort();
-			this.fullCombo[level] = reader.getShort();
-			this.phi[level] = reader.getShort();
-		}
+		const reader = new BlockReader(Buffer.from(summary, "base64"));
+		readKnownFields("summary", () => {
+			this.saveVersion = reader.getByte();
+			this.challengeModeRank = reader.getShort();
+			this.rankingScore = reader.getFloat();
+			this.gameVersion = reader.getVarInt();
+			this.avatar = reader.getString();
+			for (let level = 0; level < 4; level++) {
+				this.cleared[level] = reader.getShort();
+				this.fullCombo[level] = reader.getShort();
+				this.phi[level] = reader.getShort();
+			}
+		});
 	}
 }
 
@@ -402,13 +365,81 @@ export function readUnlocks(member: Buffer | undefined): SaveUnlocks {
 	}
 }
 
+const SAVE_ENTRY_MAX_BYTES = 16 * 1024 * 1024;
+
+async function readZipEntryCapped(
+	file: JSZip.JSZipObject,
+	name: string,
+): Promise<Buffer> {
+	const meta = (file as unknown as { _data?: { uncompressedSize?: number } })
+		._data;
+	if (
+		typeof meta?.uncompressedSize === "number" &&
+		meta.uncompressedSize > SAVE_ENTRY_MAX_BYTES
+	) {
+		throw new Error(`存档条目过大: ${name}`);
+	}
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	await new Promise<void>((resolve, reject) => {
+		const stream = file.nodeStream("nodebuffer");
+		let aborted = false;
+		stream.on("data", (chunk: Uint8Array) => {
+			if (aborted) return;
+			total += chunk.byteLength;
+			if (total > SAVE_ENTRY_MAX_BYTES) {
+				aborted = true;
+				stream.pause();
+				reject(new Error(`存档条目过大: ${name}`));
+				return;
+			}
+			chunks.push(chunk);
+		});
+		stream.on("end", () => {
+			if (!aborted) resolve();
+		});
+		stream.on("error", (err) => {
+			if (!aborted) reject(err);
+		});
+	});
+	return Buffer.concat(chunks, total);
+}
+
+async function readResponseCapped(res: Response, maxBytes: number) {
+	if (Number(res.headers.get("content-length")) > maxBytes)
+		throw new Error("存档文件过大");
+	if (!res.body) {
+		const ab = await res.arrayBuffer();
+		if (!ab.byteLength) throw new Error("存档文件为空");
+		if (ab.byteLength > maxBytes) throw new Error("存档文件过大");
+		return Buffer.from(ab);
+	}
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maxBytes) {
+			await reader.cancel().catch(() => undefined);
+			throw new Error("存档文件过大");
+		}
+		chunks.push(value);
+	}
+	if (!total) throw new Error("存档文件为空");
+	return Buffer.concat(chunks, total);
+}
+
 async function unlocksIn(zip: JSZip): Promise<SaveUnlocks> {
 	const file = zip.file("gameKey");
 	if (!file) {
 		logger.info("save has no gameKey member");
 		return { v: UNLOCKS_VERSION, error: "missing" };
 	}
-	const member = await file.async("nodebuffer").catch(() => undefined);
+	const member = await readZipEntryCapped(file, "gameKey").catch(
+		() => undefined,
+	);
 	return member ? readUnlocks(member) : { v: UNLOCKS_VERSION, error: "format" };
 }
 
@@ -576,7 +607,7 @@ export class PhigrosUser {
 	Recordver = 1;
 
 	constructor(session: string, global = false) {
-		if (!session.match(/[a-z0-9A-Z]{25}/))
+		if (!/^[a-z0-9A-Z]{25}$/.test(session))
 			throw new Error("SessionToken格式错误");
 		this.session = session;
 		this.global = global;
@@ -607,28 +638,24 @@ export class PhigrosUser {
 			throw new Error("存档版本过低，请更新Phigros！");
 		const save = await fetchSaveFile(saveUrl, this.global);
 		if (!save.ok) throw new Error(`下载存档失败 ${save.status}`);
-		if (Number(save.headers.get("content-length")) > SAVE_MAX_BYTES)
-			throw new Error("存档文件过大");
-		const body = await save.arrayBuffer();
-		if (!body.byteLength || body.byteLength > SAVE_MAX_BYTES)
-			throw new Error("存档文件过大");
+		const body = await readResponseCapped(save, SAVE_MAX_BYTES);
 		let savezip: JSZip;
 		try {
 			savezip = await JSZip.loadAsync(body);
 		} catch (err) {
 			throw new Error(`解压zip文件失败！ ${err}`);
 		}
-		for (const name of ["gameProgress", "user", "settings", "gameRecord"]) {
-			if (!savezip.file(name)) throw new Error(`存档缺少 ${name}`);
-		}
 		this.Recordver = 1;
 
 		const entry = async (name: string): Promise<SaveMember> => {
 			const file = savezip.file(name);
 			if (!file) throw new Error(`存档缺少 ${name}`);
-			const buf = await file.async("nodebuffer");
+			const buf = await readZipEntryCapped(file, name);
 			return { ver: buf[0], body: buf.subarray(1) };
 		};
+		for (const name of ["gameProgress", "user", "settings", "gameRecord"]) {
+			if (!savezip.file(name)) throw new Error(`存档缺少 ${name}`);
+		}
 		let gameRecord: GameRecord["Record"];
 		try {
 			gameRecord = await readRecords(await entry("gameRecord"));

@@ -44,9 +44,9 @@ export function fitPaint(
 	const h = Math.max(1, cssHeight);
 	const fits = (r: number) => w * h * r * r <= MAX_PIXMAP_PIXELS;
 	if (quality === "high") {
-		const top = Math.max(ratio, maxRatio);
-		return fits(top) ? exact(w, h, top) : fillCap(w, h, top);
+		return fits(maxRatio) ? exact(w, h, maxRatio) : fillCap(w, h, maxRatio);
 	}
-	if (fits(ratio)) return exact(w, h, ratio);
-	return { width: w, height: h, ratio: 1 };
+	const base = Math.min(ratio, maxRatio);
+	if (fits(base)) return exact(w, h, base);
+	return fits(1) ? { width: w, height: h, ratio: 1 } : fillCap(w, h, 1);
 }

@@ -148,7 +148,8 @@ async function bootRender(): Promise<WebHost> {
 			id: OG_PAGE_TEMPLATE,
 			...OG_SIZE,
 			format: "jpeg",
-			quality: 90,
+			quality: 86,
+			maxRatio: 1,
 			html: (raw) => ogPageHtml(raw as OgPageData),
 		}),
 	);

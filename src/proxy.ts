@@ -12,15 +12,28 @@ import {
 } from "@/lib/locale-path";
 import { servesStaticLanding } from "@/lib/static-landing";
 import { publicRouteRewrite } from "@/lib/static-routes";
-import { withDiscordUid } from "@/server/logger";
 
-const SIGNED_IN_ONLY = /^\/(?:me|account)(?:\/|$)/;
+const SIGNED_IN_ONLY =
+	/^\/(?:me|account)(?:\/|$)|^\/(?:profile|progress|simulate|targets|trend)$/;
+
+function hasCookiePrefix(req: NextRequest, name: string): boolean {
+	return (
+		req.cookies.has(name) ||
+		req.cookies.getAll().some((c) => c.name.startsWith(`${name}.`))
+	);
+}
 
 async function cookieUserId(req: NextRequest): Promise<string> {
 	const secret = process.env.AUTH_SECRET;
 	if (!secret) return "";
+	const hasSecure = hasCookiePrefix(req, "__Secure-authjs.session-token");
+	const hasPlain = hasCookiePrefix(req, "authjs.session-token");
+	if (!hasSecure && !hasPlain) return "";
 	const headers = { cookie: req.headers.get("cookie") ?? "" };
-	for (const secureCookie of [true, false]) {
+	const modes: boolean[] = [];
+	if (hasSecure) modes.push(true);
+	if (hasPlain) modes.push(false);
+	for (const secureCookie of modes) {
 		const token = await getToken({ req: { headers }, secret, secureCookie });
 		const id = String(token?.id || token?.sub || "");
 		if (id) return id;
@@ -28,8 +41,17 @@ async function cookieUserId(req: NextRequest): Promise<string> {
 	return "";
 }
 
+function sameOriginUrl(req: NextRequest, path: string): URL {
+	const safe = path.startsWith("/") ? path.replace(/^\/+/, "/") : `/${path}`;
+	const target = new URL(safe, req.nextUrl);
+	if (target.origin !== req.nextUrl.origin) {
+		return new URL("/", req.nextUrl);
+	}
+	return target;
+}
+
 function redirectTo(req: NextRequest, path: string) {
-	const res = NextResponse.redirect(new URL(path, req.nextUrl));
+	const res = NextResponse.redirect(sameOriginUrl(req, path));
 	res.headers.set("Cache-Control", "private, no-store");
 	res.headers.set("Vary", "Cookie, Accept-Language");
 	return res;
@@ -40,7 +62,7 @@ export async function proxy(req: NextRequest) {
 	const { pathname, search } = req.nextUrl;
 	if (isEnglishSegment(pathname))
 		return NextResponse.redirect(
-			new URL(stripLocale(pathname) + search, req.nextUrl),
+			sameOriginUrl(req, stripLocale(pathname) + search),
 			308,
 		);
 	const locale = pathLocale(pathname);
@@ -80,11 +102,9 @@ export async function proxy(req: NextRequest) {
 	if (publicTarget) return pass(segmentPath(publicTarget, locale));
 	if (!SIGNED_IN_ONLY.test(bare)) return pass();
 	const id = await cookieUserId(req);
-	return withDiscordUid(id, () => {
-		if (id) return pass();
-		const next = encodeURIComponent(pathname + search);
-		return redirectTo(req, `${localePath("/", locale)}?next=${next}`);
-	});
+	if (id) return pass();
+	const next = encodeURIComponent(pathname + search);
+	return redirectTo(req, `${localePath("/", locale)}?next=${next}`);
 }
 
 // Not /api/*: every route checks the session itself, and running here cost an invocation ahead of the CDN

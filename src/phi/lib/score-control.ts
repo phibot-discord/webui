@@ -85,21 +85,6 @@ export function hitsTarget(exact: number, target: number) {
 	return Math.abs(exact - target) < SCORE_TOLERANCE;
 }
 
-function comparePlans(mode: ScoreMode) {
-	return (a: ScorePlan, b: ScorePlan) => {
-		const da = Math.abs(a.delta);
-		const db = Math.abs(b.delta);
-		if (Math.abs(da - db) > 1e-9) return da - db;
-		if (a.good !== b.good) return a.good - b.good;
-		if (mode === "normal") {
-			const ca = Math.abs(a.perfect - a.maxCombo);
-			const cb = Math.abs(b.perfect - b.maxCombo);
-			if (ca !== cb) return ca - cb;
-		}
-		return b.perfect - a.perfect;
-	};
-}
-
 function plan(
 	perfect: number,
 	good: number,
@@ -119,60 +104,168 @@ function plan(
 	};
 }
 
-function collectNormal(total: number, target: number): ScorePlan[] {
-	const out: ScorePlan[] = [];
-	const tol = SCORE_TOLERANCE;
-	for (let p = 0; p <= total; p++) {
-		// judge(g) ≤ target + tol and judge(g) + comboMax(g) ≥ target − tol
-		const gHi = (((target + tol) * total) / JUDGE_BASE - p) / GOOD_WEIGHT;
-		const gLo =
-			((target - tol) * total - MAX_SCORE * p) /
-			(JUDGE_BASE * GOOD_WEIGHT + COMBO_BASE);
-		const from = Math.max(0, Math.floor(gLo) - 1);
-		const to = Math.min(total - p, Math.ceil(gHi) + 1);
-		for (let g = from; g <= to; g++) {
-			const judge = judgePart(p, g, total, "normal");
-			const cLo = Math.max(
-				0,
-				Math.ceil(((target - tol - judge) * total) / COMBO_BASE) - 1,
-			);
-			const cHi = Math.min(
-				p + g,
-				Math.floor(((target + tol - judge) * total) / COMBO_BASE) + 1,
-			);
-			for (let c = cLo; c <= cHi; c++) {
-				const exact = judge + (c / total) * COMBO_BASE;
-				if (!hitsTarget(exact, target)) continue;
-				if (!comboFeasible(p, g, total - p - g, c, total)) continue;
-				out.push(plan(p, g, total, c, exact, target));
+/**
+ * Normal mode exact score:
+ *   exact * total = 900_000 * p + 585_000 * g + 100_000 * c = 5_000 * E
+ * where E = 180*p + 117*g + 20*c.
+ * Taking mod 20 gives 117*g ≡ E (mod 20) => g ≡ 13*E (mod 20), and
+ * 9*p + c = K = (E - 117*g) / 20.
+ * Iterating E by |delta|, then g ascending (step 20), then p outward from K/10
+ * emits every feasible plan in exact canonical sort order with zero .sort().
+ */
+const NORMAL_STEP = 5_000;
+const CHALLENGE_STEP = 50_000;
+
+function candidateUnits(total: number, target: number, step: number): number[] {
+	const lo = Math.floor(((target - SCORE_TOLERANCE) * total) / step);
+	const hi = Math.ceil(((target + SCORE_TOLERANCE) * total) / step);
+	const out: number[] = [];
+	const targetScaled = target * total;
+	const bound = SCORE_TOLERANCE * total;
+	for (let e = Math.max(0, lo); e <= hi; e++) {
+		// Include exact boundary because IEEE-754 exactScore() can round 1 ULP inside tolerance
+		if (Math.abs(step * e - targetScaled) <= bound) {
+			out.push(e);
+		}
+	}
+	out.sort(
+		(a, b) =>
+			Math.abs(step * a - targetScaled) - Math.abs(step * b - targetScaled),
+	);
+	return out;
+}
+
+function emitNormalUnit(
+	total: number,
+	target: number,
+	E: number,
+	out: ScorePlan[] | null,
+): boolean {
+	const onBoundary =
+		Math.abs(NORMAL_STEP * E - target * total) === SCORE_TOLERANCE * total;
+	const baseExact = (NORMAL_STEP * E) / total;
+	const gStart = (((13 * E) % 20) + 20) % 20;
+	const gMax = Math.min(total, Math.floor(E / 117));
+	let found = false;
+	for (let g = gStart; g <= gMax; g += 20) {
+		const K = (E - 117 * g) / 20;
+		const pLo = Math.max(0, Math.ceil((K - g) / 10));
+		const pHi = Math.min(total - g, Math.floor(K / 9));
+		if (pLo > pHi) continue;
+		const pMid = Math.round(K / 10);
+		let pR = Math.max(pLo, pMid);
+		let pL = Math.min(pHi, pMid - 1);
+		while (pR <= pHi || pL >= pLo) {
+			let p: number;
+			if (pR > pHi) {
+				p = pL--;
+			} else if (pL < pLo) {
+				p = pR++;
+			} else {
+				const dR = Math.abs(10 * pR - K);
+				const dL = Math.abs(10 * pL - K);
+				// Tie on |p - c| prefers larger perfect (pR > pL)
+				p = dR <= dL ? pR++ : pL--;
 			}
+			const c = K - 9 * p;
+			if (!comboFeasible(p, g, total - p - g, c, total)) continue;
+			const exact = onBoundary
+				? exactScore(p, g, c, total, "normal")
+				: baseExact;
+			if (onBoundary && !hitsTarget(exact, target)) continue;
+			if (!out) return true;
+			found = true;
+			out.push(plan(p, g, total, c, exact, target));
 		}
 	}
+	return found;
+}
+
+function emitChallengeUnit(
+	total: number,
+	target: number,
+	E: number,
+	out: ScorePlan[] | null,
+): boolean {
+	const onBoundary =
+		Math.abs(CHALLENGE_STEP * E - target * total) === SCORE_TOLERANCE * total;
+	const baseExact = (CHALLENGE_STEP * E) / total;
+	// 20*p + 13*g = E => g ≡ 17*E (mod 20)
+	const gStart = (((17 * E) % 20) + 20) % 20;
+	const gMax = Math.min(total, Math.floor(E / 13));
+	let found = false;
+	for (let g = gStart; g <= gMax; g += 20) {
+		const p = (E - 13 * g) / 20;
+		if (p < 0 || p + g > total) continue;
+		const exact = onBoundary
+			? exactScore(p, g, p + g, total, "challenge")
+			: baseExact;
+		if (onBoundary && !hitsTarget(exact, target)) continue;
+		if (!out) return true;
+		found = true;
+		out.push(plan(p, g, total, p + g, exact, target));
+	}
+	return found;
+}
+
+function compareTie(a: ScorePlan, b: ScorePlan, mode: ScoreMode): number {
+	if (a.good !== b.good) return a.good - b.good;
+	if (mode === "normal") {
+		const ca = Math.abs(a.perfect - a.maxCombo);
+		const cb = Math.abs(b.perfect - b.maxCombo);
+		if (ca !== cb) return ca - cb;
+	}
+	return b.perfect - a.perfect;
+}
+
+function mergeTwo(
+	a: ScorePlan[],
+	b: ScorePlan[],
+	mode: ScoreMode,
+): ScorePlan[] {
+	const out: ScorePlan[] = new Array(a.length + b.length);
+	let i = 0;
+	let j = 0;
+	let k = 0;
+	while (i < a.length && j < b.length) {
+		out[k++] = compareTie(a[i]!, b[j]!, mode) <= 0 ? a[i++]! : b[j++]!;
+	}
+	while (i < a.length) out[k++] = a[i++]!;
+	while (j < b.length) out[k++] = b[j++]!;
 	return out;
 }
 
-function collectChallenge(total: number, target: number): ScorePlan[] {
-	const out: ScorePlan[] = [];
-	const tol = SCORE_TOLERANCE;
-	for (let p = 0; p <= total; p++) {
-		const gLo = (((target - tol) * total) / MAX_SCORE - p) / GOOD_WEIGHT;
-		const gHi = (((target + tol) * total) / MAX_SCORE - p) / GOOD_WEIGHT;
-		const from = Math.max(0, Math.floor(gLo) - 1);
-		const to = Math.min(total - p, Math.ceil(gHi) + 1);
-		for (let g = from; g <= to; g++) {
-			const exact = judgePart(p, g, total, "challenge");
-			if (!hitsTarget(exact, target)) continue;
-			out.push(plan(p, g, total, p + g, exact, target));
-		}
-	}
-	return out;
-}
-
-function collect(total: number, target: number, mode: ScoreMode) {
+function collect(total: number, target: number, mode: ScoreMode): ScorePlan[] {
 	if (target === 0) return [plan(0, 0, total, 0, 0, 0)];
-	return mode === "challenge"
-		? collectChallenge(total, target)
-		: collectNormal(total, target);
+	const step = mode === "challenge" ? CHALLENGE_STEP : NORMAL_STEP;
+	const emit = mode === "challenge" ? emitChallengeUnit : emitNormalUnit;
+	const units = candidateUnits(total, target, step);
+	if (units.length === 0) return [];
+	const targetScaled = target * total;
+	if (
+		units.length === 2 &&
+		Math.abs(step * units[0]! - targetScaled) ===
+			Math.abs(step * units[1]! - targetScaled)
+	) {
+		const a: ScorePlan[] = [];
+		const b: ScorePlan[] = [];
+		emit(total, target, units[0]!, a);
+		emit(total, target, units[1]!, b);
+		return mergeTwo(a, b, mode);
+	}
+	const out: ScorePlan[] = [];
+	for (const e of units) emit(total, target, e, out);
+	return out;
+}
+
+function hasAnyPlan(total: number, target: number, mode: ScoreMode): boolean {
+	if (target === 0) return true;
+	const step = mode === "challenge" ? CHALLENGE_STEP : NORMAL_STEP;
+	const emit = mode === "challenge" ? emitChallengeUnit : emitNormalUnit;
+	for (const e of candidateUnits(total, target, step)) {
+		if (emit(total, target, e, null)) return true;
+	}
+	return false;
 }
 
 const NEAREST_SPAN = 400;
@@ -181,16 +274,12 @@ function nearest(total: number, target: number, mode: ScoreMode) {
 	let below: number | undefined;
 	let above: number | undefined;
 	for (let d = 1; d <= NEAREST_SPAN && (below == null || above == null); d++) {
-		if (
-			below == null &&
-			target - d >= 0 &&
-			collect(total, target - d, mode).length
-		)
+		if (below == null && target - d >= 0 && hasAnyPlan(total, target - d, mode))
 			below = target - d;
 		if (
 			above == null &&
 			target + d <= MAX_SCORE &&
-			collect(total, target + d, mode).length
+			hasAnyPlan(total, target + d, mode)
 		)
 			above = target + d;
 	}
@@ -203,7 +292,7 @@ export function planScore(
 	mode: ScoreMode = "normal",
 ): ScorePlanResult {
 	if (!validNotes(total) || !validTarget(target)) return { plans: [] };
-	const plans = collect(total, target, mode).sort(comparePlans(mode));
+	const plans = collect(total, target, mode);
 	if (plans.length) return { plans };
 	return { plans: [], nearest: nearest(total, target, mode) };
 }

@@ -159,12 +159,6 @@ function dropSave(rt: PhiRuntime, token: string) {
 	);
 }
 
-export async function loadSave(rt: PhiRuntime, db: Kv, userId: string) {
-	const token = await getToken(rt, userId);
-	if (!token) return undefined;
-	return loadSaveByToken(rt, db, token);
-}
-
 export type MemoOpts = { memo?: boolean };
 
 export async function readSaveRaw(
@@ -281,8 +275,8 @@ function quiet<T>(job: Promise<T>): Promise<T> {
 
 async function withUnlocks(
 	user: { buildRecord(): Promise<unknown>; unlocks?: unknown },
-	raw: string,
-): Promise<string | undefined> {
+	cached: Record<string, unknown>,
+): Promise<{ obj: Record<string, unknown>; raw: string } | undefined> {
 	logger.info("save has no unlock data yet, downloading it once");
 	try {
 		await user.buildRecord();
@@ -293,7 +287,8 @@ async function withUnlocks(
 		return undefined;
 	}
 	if (!parseUnlocks(user.unlocks)) return undefined;
-	return JSON.stringify({ ...JSON.parse(raw), unlocks: user.unlocks });
+	const obj = { ...cached, unlocks: user.unlocks };
+	return { obj, raw: JSON.stringify(obj) };
 }
 
 async function updateSaveFor(
@@ -306,7 +301,7 @@ async function updateSaveFor(
 	if (opts.token && existing && !opts.replace) throw new Error(ALREADY_BOUND);
 	const token = opts.token || existing;
 	if (!token) throw new Error(NOT_BOUND);
-	if (!/[a-z0-9A-Z]{25}/.test(token))
+	if (!/^[a-z0-9A-Z]{25}$/.test(token))
 		throw new Error("SessionToken format is invalid (need 25 alphanumerics).");
 	// An unbind during this refresh deletes the blob and the memo; this refresh must not bring either back
 	const drop = saveDropGen(token);
@@ -356,7 +351,14 @@ async function updateSaveFor(
 	const cachedRaw = memHit
 		? hot?.raw
 		: await (savedJob ?? readSaveRaw(db, token));
-	const cached = cachedRaw ? JSON.parse(cachedRaw) : undefined;
+	let cached: Record<string, unknown> | undefined;
+	if (cachedRaw) {
+		try {
+			cached = JSON.parse(cachedRaw) as Record<string, unknown>;
+		} catch {
+			cached = undefined;
+		}
+	}
 	// Written last, so a failure before it leaves the earlier binding (and its save) as it was
 	const writeToken = async () => {
 		if (token === existing) return;
@@ -372,18 +374,22 @@ async function updateSaveFor(
 					(raw) => asSessionToken(raw) === token,
 					() => true,
 				);
-	if (cached?.gameRecord && rev && rev === saveRev(cached.saveInfo)) {
+	if (
+		cached?.gameRecord &&
+		rev &&
+		rev === saveRev(cached.saveInfo as Parameters<typeof saveRev>[0])
+	) {
 		logger.info(`save cache hit ${rev}${hop}${memHit ? " (mem)" : ""}`);
 		const filled =
-			cachedRaw && !parseUnlocks(cached.unlocks)
-				? await withUnlocks(user, cachedRaw)
+			cached && !parseUnlocks(cached.unlocks)
+				? await withUnlocks(user, cached)
 				: undefined;
-		const save = new rt.Save(filled ? JSON.parse(filled) : cached);
+		const save = new rt.Save((filled ? filled.obj : cached) as never);
 		if (opts.token) await snapshotB30(db, userId, save);
 		const gone = filled ? unbound() || !(await stillBound()) : false;
 		const stored =
 			filled && !gone
-				? await db.set(SAVE(token), filled).then(
+				? await db.set(SAVE(token), filled.raw).then(
 						() => true,
 						(err: unknown) => {
 							logger.warn(
@@ -395,7 +401,7 @@ async function updateSaveFor(
 				: false;
 		await writeToken();
 		if (gone) blobMem.delete(token);
-		else if (filled && stored) remember(filled, true);
+		else if (filled && stored) remember(filled.raw, true);
 		else if (cachedRaw)
 			remember(cachedRaw, Boolean(opts.token), memHit ? hot?.kvAt : undefined);
 		return save;

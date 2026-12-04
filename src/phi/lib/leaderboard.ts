@@ -228,7 +228,8 @@ const breaker = new Map<
 	string,
 	{ until: number; code: LeaderboardErrorCode }
 >();
-const badIds = new Map<string, number>();
+const badIds = new TtlLru<true>(2000);
+const blobWriteChains = new Map<string, Promise<void>>();
 
 function breakerOpen(path: string): LeaderboardErrorCode | undefined {
 	const hit = breaker.get(path);
@@ -254,11 +255,7 @@ function skipped(code: LeaderboardErrorCode, message: string) {
 }
 
 function isBadId(id: string) {
-	const until = badIds.get(id);
-	if (until == null) return false;
-	if (Date.now() < until) return true;
-	badIds.delete(id);
-	return false;
+	return badIds.has(id);
 }
 
 function catalogKnows(songId: string) {
@@ -289,7 +286,7 @@ function forgetSong(id: string, err: unknown) {
 	) {
 		return false;
 	}
-	badIds.set(id, Date.now() + BAD_ID_TTL_MS);
+	badIds.set(id, true, BAD_ID_TTL_MS);
 	logger.warn(`leaderboard unknown to phib19: ${id}`);
 	return true;
 }
@@ -429,7 +426,7 @@ async function rankChunk(
 		// A brand-new song the catalog has but phib19 doesn't: drop it and retry the rest once
 		for (const i of bad) {
 			const id = queries[i]?.songId;
-			if (id) badIds.set(id, Date.now() + BAD_ID_TTL_MS);
+			if (id) badIds.set(id, true, BAD_ID_TTL_MS);
 		}
 		logger.warn(
 			`leaderboard unknown to phib19: ${[...bad].map((i) => queries[i]?.songId).join(", ")}`,
@@ -641,8 +638,18 @@ export type RankRowsResult = {
 };
 
 function rowsResult(keys: string[]): RankRowsResult {
-	const rows = rowsInMemory(keys);
-	const fresh = rowsInMemory(keys, false).size;
+	const rows = new Map<string, AccRankRow>();
+	let fresh = 0;
+	for (const key of keys) {
+		const live = rowMem.get(key)?.row;
+		if (live) {
+			rows.set(key, live);
+			fresh++;
+		} else {
+			const old = staleMem.get(key)?.row;
+			if (old) rows.set(key, old);
+		}
+	}
 	const missing = keys.length - rows.size;
 	const stale = rows.size - fresh;
 	return { rows, partial: missing + stale > 0, missing, stale };
@@ -659,16 +666,6 @@ function wantedRows(queries: readonly RankQuery[], band?: RksBand) {
 		});
 	}
 	return wanted;
-}
-
-function rowsInMemory(keys: Iterable<string>, stale = true) {
-	const out = new Map<string, AccRankRow>();
-	for (const key of keys) {
-		const row =
-			rowMem.get(key)?.row ?? (stale ? staleMem.get(key)?.row : undefined);
-		if (row) out.set(key, row);
-	}
-	return out;
 }
 
 function rememberRow(key: string, row: AccRankRow | null, at = Date.now()) {
@@ -712,14 +709,13 @@ function blobRows(blob: unknown): RankBlob["rows"] {
 	return out;
 }
 
-function mergeBlobRows(
-	base: RankBlob["rows"],
-	add: RankBlob["rows"],
-): RankBlob["rows"] {
-	const merged = { ...base };
-	for (const [key, v] of Object.entries(add)) {
-		const had = merged[key];
-		if (!had || had[2] <= v[2]) merged[key] = v;
+function mergeBlobRows(...sources: RankBlob["rows"][]): RankBlob["rows"] {
+	const merged: RankBlob["rows"] = {};
+	for (const src of sources) {
+		for (const [key, v] of Object.entries(src)) {
+			const had = merged[key];
+			if (!had || had[2] <= v[2]) merged[key] = v;
+		}
 	}
 	const cutoff = Date.now() - RANK_STALE_MS;
 	const kept = Object.entries(merged)
@@ -754,23 +750,29 @@ export async function rankRows(
 	return out.partial && error ? { ...out, error } : out;
 }
 
-/** Read-merge-write after the response, so rows another instance wrote meanwhile stay */
+/** Read-merge-write serialized per blobKey so concurrent chunk flushes never overwrite each other */
 function writeRankBlob(
 	db: KvLike,
 	blobKey: string,
 	add: RankBlob["rows"],
 	base: RankBlob["rows"],
 ) {
-	runInBackground(
-		(async () => {
+	const prev = blobWriteChains.get(blobKey) ?? Promise.resolve();
+	const next = prev
+		.catch(() => undefined)
+		.then(async () => {
 			const current = blobRows(await readKv<RankBlob>(db, blobKey));
-			const rows = mergeBlobRows(mergeBlobRows(base, current), add);
+			const rows = mergeBlobRows(base, current, add);
 			await db.set(blobKey, JSON.stringify({ v: 2, rows }), RANK_STALE_MS);
-		})(),
-		(err) =>
-			logger.warn(
-				`leaderboard cache write skipped: ${err instanceof Error ? err.message : err}`,
-			),
+		});
+	blobWriteChains.set(blobKey, next);
+	const tracked = next.finally(() => {
+		if (blobWriteChains.get(blobKey) === next) blobWriteChains.delete(blobKey);
+	});
+	runInBackground(tracked, (err) =>
+		logger.warn(
+			`leaderboard cache write skipped: ${err instanceof Error ? err.message : err}`,
+		),
 	);
 }
 
@@ -854,6 +856,33 @@ function round4(n: number) {
 	return Math.round(n * 1e4) / 1e4;
 }
 
+/** O(N) quickselect for the k-th largest element in `arr` (mutates `arr`) */
+function nthLargest(arr: number[], k: number): number {
+	let lo = 0;
+	let hi = arr.length - 1;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		const pivot = arr[mid]!;
+		arr[mid] = arr[hi]!;
+		arr[hi] = pivot;
+		let store = lo;
+		for (let i = lo; i < hi; i++) {
+			if (arr[i]! > pivot) {
+				const tmp = arr[store]!;
+				arr[store] = arr[i]!;
+				arr[i] = tmp;
+				store++;
+			}
+		}
+		arr[hi] = arr[store]!;
+		arr[store] = pivot;
+		if (store === k) return arr[k]!;
+		if (k < store) hi = store - 1;
+		else lo = store + 1;
+	}
+	return arr[k]!;
+}
+
 /** Kept in KV; the raw list is never stored */
 export function summarizeBoard(
 	rows: readonly AccListRow[],
@@ -863,26 +892,29 @@ export function summarizeBoard(
 	let ap = 0;
 	let fc = 0;
 	const nonAp: number[] = [];
-	const accs: number[] = new Array(n);
-	rows.forEach((r, i) => {
+	const accs = new Float64Array(n);
+	for (let i = 0; i < n; i++) {
+		const r = rows[i]!;
 		accs[i] = r.acc;
 		const isAp = r.score >= 1_000_000;
 		if (isAp) ap++;
 		else nonAp.push(r.acc);
 		if (isAp || r.fc) fc++;
-	});
-	accs.sort((a, b) => b - a);
-	nonAp.sort((a, b) => b - a);
+	}
+	accs.sort(); // native Float64Array ascending sort (~3x faster than JS comparator); read from end
 	const q: number[] = [];
 	for (let k = 0; k <= QUANTILES; k++) {
 		if (!n) break;
 		const idx =
 			k === 0 ? 0 : Math.min(n - 1, Math.ceil((k / QUANTILES) * n) - 1);
-		q.push(round4(accs[idx]!));
+		q.push(round4(accs[n - 1 - idx]!));
 	}
-	// Bins cover the best 95 % of non-AP records; the long tail is one "below" count
+	// Bins cover the best 95 % of non-AP records; O(N) quickselect avoids a second 70k sort
 	const p95 = nonAp.length
-		? nonAp[Math.min(nonAp.length - 1, Math.floor(0.95 * (nonAp.length - 1)))]!
+		? nthLargest(
+				nonAp,
+				Math.min(nonAp.length - 1, Math.floor(0.95 * (nonAp.length - 1))),
+			)
 		: 100;
 	const step =
 		HIST_STEPS.find((s) => 100 - HIST_BINS * s <= p95) ??
@@ -890,13 +922,14 @@ export function summarizeBoard(
 	const lo = Math.max(0, round4(100 - HIST_BINS * step));
 	const bins: number[] = new Array(HIST_BINS).fill(0);
 	let below = 0;
-	for (const acc of nonAp) {
+	for (let i = 0; i < nonAp.length; i++) {
+		const acc = nonAp[i]!;
 		if (acc < lo) {
 			below++;
 			continue;
 		}
-		const i = Math.min(HIST_BINS - 1, Math.floor((acc - lo) / step + 1e-9));
-		bins[i] = (bins[i] ?? 0) + 1;
+		const b = Math.min(HIST_BINS - 1, Math.floor((acc - lo) / step + 1e-9));
+		bins[b] = (bins[b] ?? 0) + 1;
 	}
 	return { v: 1, at, n, ap, fc, q, hist: { lo, step, bins, below } };
 }
@@ -1061,6 +1094,9 @@ export function parseLeaderboardQuery(
 	const maxRaw = params.get("maxRks");
 	let band: RksBand | undefined;
 	if (minRaw != null || maxRaw != null) {
+		if (minRaw == null || minRaw === "" || maxRaw == null || maxRaw === "") {
+			return null;
+		}
 		const minRks = Number(minRaw);
 		const maxRks = Number(maxRaw);
 		if (
@@ -1125,8 +1161,8 @@ function cachedQuery(q: LeaderboardQuery) {
 	const row = { songId: q.chart, rank: q.level, acc: q.acc };
 	const id = apiSongId(q.chart);
 	return (
-		rowMem.has(rankKey(row)) &&
-		(!q.band || rowMem.has(rankKey(row, q.band))) &&
+		rowMem.get(rankKey(row))?.row != null &&
+		(!q.band || rowMem.get(rankKey(row, q.band))?.row != null) &&
 		apfcMem.has(apfcKey(id))
 	);
 }
@@ -1218,4 +1254,5 @@ export function resetLeaderboardForTest() {
 	apfcMem.clear();
 	failMem.clear();
 	inflight.clear();
+	blobWriteChains.clear();
 }

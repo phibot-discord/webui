@@ -41,14 +41,9 @@ export type BrowseView = {
 
 export type BrowseMine = Record<string, [status: ChartStatus, acc: number]>;
 
-let memo:
-	| {
-			list: readonly ChartSummary[];
-			sha: string;
-			locale: PhiLocale;
-			view: BrowseView;
-	  }
-	| undefined;
+let memoList: readonly ChartSummary[] | undefined;
+let memoSha = "";
+const memoByLocale = new Map<PhiLocale, BrowseView>();
 
 function chartTags(votes: TagVotes | undefined, id: string, rank: string) {
 	const row = votes?.charts.get(chartVoteKey(id, rank));
@@ -68,8 +63,14 @@ export function browseView(
 	locale: PhiLocale,
 ): BrowseView {
 	const sha = votes?.sha ?? "";
-	if (memo?.list === list && memo.sha === sha && memo.locale === locale)
-		return memo.view;
+	if (memoList === list && memoSha === sha) {
+		const hit = memoByLocale.get(locale);
+		if (hit) return hit;
+	} else {
+		memoList = list;
+		memoSha = sha;
+		memoByLocale.clear();
+	}
 	const songs: BrowseSong[] = [];
 	const charts: BrowseChart[] = [];
 	const used = new Set<number>();
@@ -128,7 +129,7 @@ export function browseView(
 		tags,
 		chapters: [...chapters].sort((a, b) => a.localeCompare(b)),
 	};
-	memo = { list, sha, locale, view };
+	memoByLocale.set(locale, view);
 	return view;
 }
 

@@ -199,12 +199,13 @@ export async function b19Card(
 			[
 				{
 					type: "custom",
-					value: (record: { score: number; id: string; rank: string }) =>
-						rt.fCompute.comJust1Good(
-							record.score,
-							rt.getInfo.ori_info[record.id]?.chart?.[record.rank]?.combo ||
-								1e9,
-						),
+					value: (record: { score: number; id: string; rank: string }) => {
+						const combo =
+							rt.getInfo.ori_info[record.id]?.chart?.[record.rank]?.combo;
+						return combo
+							? rt.fCompute.comJust1Good(record.score, combo)
+							: false;
+					},
 				},
 			],
 			false,

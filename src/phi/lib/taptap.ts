@@ -86,7 +86,12 @@ async function requestLoginQrCode(
 	});
 	const endpoint = `${tap.webHost}/oauth2/v1/device/code`;
 	const response = await tapFetch(endpoint, { method: "POST", body: params });
-	const data = (await response.json()) as Record<string, unknown>;
+	const data = (await response.json().catch(() => undefined)) as
+		| Record<string, unknown>
+		| undefined;
+	if (!response.ok || !data) {
+		throw new Error(`TapTap device code ${response.status}`);
+	}
 	const nested =
 		data.data && typeof data.data === "object"
 			? (data.data as PartialQR["data"])
@@ -188,11 +193,13 @@ async function loginAndGetToken(
 		},
 		body: JSON.stringify({ authData: { taptap: data } }),
 	});
-	const body = (await response.json()) as {
-		sessionToken?: string;
-		objectId?: string;
-	};
-	if (!response.ok) {
+	const body = (await response.json().catch(() => undefined)) as
+		| {
+				sessionToken?: string;
+				objectId?: string;
+		  }
+		| undefined;
+	if (!response.ok || !body) {
 		throw new Error(`Phigros cloud ${response.status}`);
 	}
 	return body;

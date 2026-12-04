@@ -43,16 +43,28 @@ function hmac(key: string | Buffer, data: string): Buffer {
 	return createHmac("sha256", key).update(data).digest();
 }
 
+const SIGNING_KEY_CACHE_MAX = 16;
+const signingKeyCache = new Map<string, Buffer>();
+
 function signingKey(
 	secretAccessKey: string,
 	day: string,
 	region: string,
 	service: string,
 ): Buffer {
-	return hmac(
+	const cacheKey = `${day}\0${region}\0${service}\0${secretAccessKey}`;
+	const hit = signingKeyCache.get(cacheKey);
+	if (hit) return hit;
+	const key = hmac(
 		hmac(hmac(hmac(`AWS4${secretAccessKey}`, day), region), service),
 		"aws4_request",
 	);
+	if (signingKeyCache.size >= SIGNING_KEY_CACHE_MAX) {
+		const oldest = signingKeyCache.keys().next().value;
+		if (oldest !== undefined) signingKeyCache.delete(oldest);
+	}
+	signingKeyCache.set(cacheKey, key);
+	return key;
 }
 
 function sigV4Signature(

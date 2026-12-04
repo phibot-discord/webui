@@ -21,11 +21,13 @@ function shanghaiDateFormat() {
 
 export const fCompute = {
 	rks(acc: number, difficulty: number) {
-		if (acc === 100) return Number(difficulty);
+		if (acc >= 100) return Number(difficulty);
 		if (acc < 70) return 0;
-		return difficulty * (((acc - 55) / 45) * ((acc - 55) / 45));
+		const t = (acc - 55) / 45;
+		return difficulty * t * t;
 	},
 	rate(realScore: number, fc: boolean | number, totScore = 1_000_000) {
+		if (totScore <= 0) return "NEW";
 		if (realScore === totScore) return "phi";
 		if (fc) return "FC";
 		if (realScore >= totScore * 0.96) return "V";
@@ -103,21 +105,47 @@ export const fCompute = {
 				wrap(whole, inner, "<b>", "</b>"),
 			);
 		}
-		return out.replace(/\n\r?/g, "<br>");
+		return out.replace(/\r\n|\n\r|\n/g, "<br>");
 	},
 	formatDate(date?: Date | string | number, formater = "YYYY/MM/DD hh:mm:ss") {
-		const d = date ? new Date(date) : new Date();
-		const parts = Object.fromEntries(
-			shanghaiDateFormat()
-				.formatToParts(d)
-				.map((p) => [p.type, p.value]),
-		);
+		const d = date != null ? new Date(date) : new Date();
+		let year = "";
+		let month = "";
+		let day = "";
+		let hour = "";
+		let minute = "";
+		let second = "";
+		for (const p of shanghaiDateFormat().formatToParts(d)) {
+			switch (p.type) {
+				case "year":
+					year = p.value;
+					break;
+				case "month":
+					month = p.value;
+					break;
+				case "day":
+					day = p.value;
+					break;
+				case "hour":
+					hour = p.value;
+					break;
+				case "minute":
+					minute = p.value;
+					break;
+				case "second":
+					second = p.value;
+					break;
+			}
+		}
+		if (formater === "YYYY/MM/DD hh:mm:ss") {
+			return `${year}/${month}/${day} ${hour}:${minute}:${second}`;
+		}
 		return formater
-			.replace("YYYY", parts.year ?? "")
-			.replace("MM", parts.month ?? "")
-			.replace("DD", parts.day ?? "")
-			.replace("hh", parts.hour ?? "")
-			.replace("mm", parts.minute ?? "")
-			.replace("ss", parts.second ?? "");
+			.replace("YYYY", year)
+			.replace("MM", month)
+			.replace("DD", day)
+			.replace("hh", hour)
+			.replace("mm", minute)
+			.replace("ss", second);
 	},
 };

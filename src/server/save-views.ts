@@ -396,7 +396,7 @@ export function trendEvents(
 			});
 		}
 	}
-	events.sort((a, b) => b.t - a.t || (a.id < b.id ? -1 : 1));
+	events.sort((a, b) => b.t - a.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 	return events.slice(0, max);
 }
 

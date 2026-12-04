@@ -19,15 +19,16 @@ export type PaintImage = {
 export type SniffedImage = {
 	width: number;
 	height: number;
-	format: "png" | "webp";
+	format: "png" | "webp" | "jpeg";
+	hasAlpha?: boolean;
 };
 
-/** Fast header sniff for PNG & static WebP so already-fitted images skip sharp() entirely */
+/** Fast header sniff for PNG, JPEG & static WebP so already-fitted images skip sharp() entirely */
 export function sniffImageSize(data: Uint8Array): SniffedImage | undefined {
 	const len = data.byteLength;
-	// PNG: 8-byte signature + 4-byte length + "IHDR" + 4-byte BE width + 4-byte BE height
+	// PNG: 8-byte signature + 4-byte length + "IHDR" + 4-byte BE width + 4-byte BE height + depth + colorType
 	if (
-		len >= 24 &&
+		len >= 26 &&
 		data[0] === 0x89 &&
 		data[1] === 0x50 &&
 		data[2] === 0x4e &&
@@ -44,7 +45,38 @@ export function sniffImageSize(data: Uint8Array): SniffedImage | undefined {
 		const view = new DataView(data.buffer, data.byteOffset, len);
 		const width = view.getUint32(16, false);
 		const height = view.getUint32(20, false);
-		if (width > 0 && height > 0) return { width, height, format: "png" };
+		const colorType = data[25] ?? 6;
+		const hasAlpha = colorType !== 0 && colorType !== 2;
+		if (width > 0 && height > 0)
+			return { width, height, format: "png", hasAlpha };
+		return undefined;
+	}
+
+	// JPEG: SOI (FF D8) followed by marker segments until SOF0/SOF1/SOF2
+	if (len >= 4 && data[0] === 0xff && data[1] === 0xd8) {
+		let off = 2;
+		while (off + 4 <= len) {
+			if (data[off] !== 0xff) break;
+			while (off < len && data[off] === 0xff) off++;
+			if (off >= len) break;
+			const marker = data[off++]!;
+			if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+			if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+			if (off + 2 > len) break;
+			const segLen = (data[off]! << 8) | data[off + 1]!;
+			if (segLen < 2 || off + segLen > len) break;
+			if (
+				(marker === 0xc0 || marker === 0xc1 || marker === 0xc2) &&
+				segLen >= 7
+			) {
+				const height = (data[off + 3]! << 8) | data[off + 4]!;
+				const width = (data[off + 5]! << 8) | data[off + 6]!;
+				if (width > 0 && height > 0)
+					return { width, height, format: "jpeg", hasAlpha: false };
+				return undefined;
+			}
+			off += segLen;
+		}
 		return undefined;
 	}
 
@@ -165,7 +197,7 @@ export async function fitPaintImages(
 			return;
 		}
 		const done = await fitOne(image);
-		if (key) rememberFitted(key, done.data);
+		if (key && done.data !== image.data) rememberFitted(key, done.data);
 		out[i] = done;
 	});
 	return out;
@@ -176,24 +208,25 @@ async function fitOne(image: PaintImage): Promise<PaintImage> {
 	const fast = sniffImageSize(image.data);
 	if (fast && Math.max(fast.width, fast.height) <= maxEdge) return image;
 	try {
+		let hasAlpha = fast?.hasAlpha;
 		if (!fast) {
 			const meta = await sharp(image.data, { failOn: "none" }).metadata();
 			if (meta.format === "svg" || meta.format === "gif") return image;
 			const w = meta.width ?? 0;
 			const h = meta.height ?? 0;
 			if (!w || !h || Math.max(w, h) <= maxEdge) return image;
+			hasAlpha = meta.hasAlpha;
 		}
+		const resized = sharp(image.data, { failOn: "none" }).rotate().resize({
+			width: maxEdge,
+			height: maxEdge,
+			fit: "inside",
+			withoutEnlargement: true,
+		});
 		const data = new Uint8Array(
-			await sharp(image.data, { failOn: "none" })
-				.rotate()
-				.resize({
-					width: maxEdge,
-					height: maxEdge,
-					fit: "inside",
-					withoutEnlargement: true,
-				})
-				.png({ compressionLevel: 1 })
-				.toBuffer(),
+			await (hasAlpha === false
+				? resized.jpeg({ quality: 90 }).toBuffer()
+				: resized.png({ compressionLevel: 1 }).toBuffer()),
 		);
 		return { ...image, data };
 	} catch {

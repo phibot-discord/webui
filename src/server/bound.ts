@@ -271,7 +271,7 @@ async function refreshSaveFor(userId: string): Promise<
 			summary,
 		};
 	} catch (err) {
-		await host.store.del(coolKey);
+		await host.store.del(coolKey).catch(() => 0);
 		if (isTapRateLimited(err)) {
 			return { error: "tapapi_rate_limited", status: 502 };
 		}

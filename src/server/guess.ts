@@ -145,7 +145,7 @@ function poolOf(list: readonly ChartSummary[]): GuessSong[] {
 			composer: s.composer,
 			stem: bareId(s.id),
 		}))
-		.sort((a, b) => (a.id < b.id ? -1 : 1));
+		.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 const ANSWERS_MAX = 256;
@@ -206,7 +206,11 @@ export function puzzleImage(
 ): Promise<Buffer | undefined> {
 	const key = `${puzzle}:${step}`;
 	const hit = images.get(key);
-	if (hit) return hit;
+	if (hit) {
+		images.delete(key);
+		images.set(key, hit);
+		return hit;
+	}
 	const job = renderPuzzle(puzzle, step);
 	images.set(key, job);
 	evictOldest(images, IMAGES_MAX);
@@ -255,16 +259,20 @@ async function renderPuzzle(
 		});
 	}
 	if (at(BLUR, s)) base = base.blur(at(BLUR, s));
-	let img = await base.png().toBuffer();
 	const block = at(PIXEL, s);
+	let out: ReturnType<typeof sharp>;
 	if (block) {
-		img = await sharp(img)
+		const blurred = await base.raw().toBuffer({ resolveWithObject: true });
+		const down = await sharp(blurred.data, { raw: blurred.info })
 			.resize(Math.round(GUESS_W / block), Math.round(GUESS_H / block))
-			.resize(GUESS_W, GUESS_H, { kernel: "nearest" })
-			.png()
-			.toBuffer();
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		out = sharp(down.data, { raw: down.info }).resize(GUESS_W, GUESS_H, {
+			kernel: "nearest",
+		});
+	} else {
+		out = base;
 	}
-	let out = sharp(img);
 	if (at(INVERT, s)) out = out.negate({ alpha: false });
 	return out.jpeg({ quality: 80, mozjpeg: true }).toBuffer();
 }

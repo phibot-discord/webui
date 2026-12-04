@@ -39,8 +39,13 @@ export function knownBackground(id: string | undefined): string {
 	const raw = id?.trim() ?? "";
 	if (!raw) return "";
 	const key = raw.endsWith(".0") ? raw : `${raw}.0`;
-	if (getInfo.illlist.includes(key)) return key;
-	if (getInfo.illlist.includes(raw)) return raw;
+	// Fallback to Array.includes if a test mutates getInfo.illlist directly without init()
+	const has = (k: string) =>
+		getInfo.illSet.size === getInfo.illlist.length
+			? getInfo.illSet.has(k)
+			: getInfo.illlist.includes(k);
+	if (has(key)) return key;
+	if (has(raw)) return raw;
 	return "";
 }
 

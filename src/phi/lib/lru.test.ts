@@ -60,3 +60,14 @@ test("a TtlLru entry expires, and writing a key again makes it the newest", () =
 	assert.equal(expiring.get("x"), undefined);
 	assert.equal(expiring.peek("x"), undefined);
 });
+
+test("TtlLru.get refreshes recency so hot entries survive eviction", () => {
+	const lru = new TtlLru<number>(2);
+	lru.set("a", 1, 60_000);
+	lru.set("b", 2, 60_000);
+	assert.equal(lru.get("a"), 1);
+	lru.set("c", 3, 60_000);
+	assert.equal(lru.get("a"), 1);
+	assert.equal(lru.get("b"), undefined);
+	assert.equal(lru.get("c"), 3);
+});

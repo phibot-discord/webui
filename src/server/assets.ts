@@ -8,7 +8,13 @@ import {
 import { runInBackground } from "./background";
 import { cfFetch } from "./cf-fetch";
 import { logger } from "./logger";
-import { listRequest, type R2Config, r2Config, r2WriteReady } from "./r2-base";
+import {
+	listRequest,
+	objectRequest,
+	type R2Config,
+	r2Config,
+	r2WriteReady,
+} from "./r2-base";
 import { parseS3List } from "./r2-s3";
 import { withTimeout } from "./render-lock";
 
@@ -45,26 +51,68 @@ export async function listAssetPrefix(
 	return files;
 }
 
-function relist(cfg: R2Config): Promise<Listing> {
-	listing ??= Promise.all(
-		PUBLIC_ASSET_PREFIXES.map((prefix) => listAssetPrefix(prefix, cfg)),
-	)
-		.then((groups) => {
-			const all = groups.flat().sort((a, b) => a.key.localeCompare(b.key));
-			if (all.length > LIST_MAX)
-				logger.warn(
-					`asset listing cut: ${all.length} keys, showing ${LIST_MAX}`,
-				);
-			cached = {
-				at: Date.now(),
-				files: all.slice(0, LIST_MAX),
-				byKey: new Map(all.map((file) => [file.key, file])),
-			};
-			return cached;
-		})
-		.finally(() => {
-			listing = undefined;
+const ASSET_INDEX_KEY = "_sync/assets-index.json";
+
+/** Single-request read of ill-sync's prebuilt public asset index; undefined if absent or truncated at LIST_MAX */
+async function readPrebuiltIndex(
+	cfg: R2Config,
+): Promise<AssetFile[] | undefined> {
+	try {
+		const req = objectRequest(cfg, "GET", ASSET_INDEX_KEY);
+		const res = await cfFetch(req.url, {
+			headers: req.headers,
+			timeoutMs: 4_000,
 		});
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => undefined);
+			return undefined;
+		}
+		const body = (await res.json()) as { files?: unknown };
+		if (!Array.isArray(body?.files) || body.files.length === 0)
+			return undefined;
+		// Fall back to full R2 listing if the prebuilt index hit the LIST_MAX cap
+		if (body.files.length >= LIST_MAX) return undefined;
+		const out: AssetFile[] = [];
+		for (const item of body.files) {
+			if (!item || typeof item !== "object") return undefined;
+			const r = item as Record<string, unknown>;
+			if (typeof r.key !== "string" || typeof r.size !== "number")
+				return undefined;
+			out.push({
+				key: r.key,
+				size: r.size,
+				...(typeof r.v === "string" ? { v: r.v } : {}),
+			});
+		}
+		return out;
+	} catch {
+		return undefined;
+	}
+}
+
+function relist(cfg: R2Config): Promise<Listing> {
+	listing ??= (async () => {
+		const prebuilt = await readPrebuiltIndex(cfg);
+		const all = prebuilt
+			? prebuilt
+			: (
+					await Promise.all(
+						PUBLIC_ASSET_PREFIXES.map((prefix) => listAssetPrefix(prefix, cfg)),
+					)
+				)
+					.flat()
+					.sort((a, b) => a.key.localeCompare(b.key));
+		if (all.length > LIST_MAX)
+			logger.warn(`asset listing cut: ${all.length} keys, showing ${LIST_MAX}`);
+		cached = {
+			at: Date.now(),
+			files: all.slice(0, LIST_MAX),
+			byKey: new Map(all.map((file) => [file.key, file])),
+		};
+		return cached;
+	})().finally(() => {
+		listing = undefined;
+	});
 	return listing;
 }
 

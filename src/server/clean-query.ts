@@ -21,10 +21,11 @@ export function junkQueryRedirect(
 	}
 	const clean = kept.toString();
 	if (clean === raw) return undefined;
+	const safePath = url.pathname.replace(/^\/+/, "/");
 	return new Response(null, {
 		status: 308,
 		headers: {
-			Location: clean ? `${url.pathname}?${clean}` : url.pathname,
+			Location: clean ? `${safePath}?${clean}` : safePath,
 			"Cache-Control": REDIRECT_CACHE,
 		},
 	});
@@ -56,10 +57,11 @@ export function unknownQueryRedirect(
 	}
 	if (!dirty) return undefined;
 	const clean = kept.toString();
+	const safePath = url.pathname.replace(/^\/+/, "/");
 	return new Response(null, {
 		status: 308,
 		headers: {
-			Location: clean ? `${url.pathname}?${clean}` : url.pathname,
+			Location: clean ? `${safePath}?${clean}` : safePath,
 			"Cache-Control": REDIRECT_CACHE,
 		},
 	});

@@ -77,6 +77,24 @@ test("sniffImageSize reads PNG and WebP (lossy, lossless, extended) headers with
 		width: 320,
 		height: 180,
 		format: "png",
+		hasAlpha: false,
+	});
+
+	const jpeg = await sharp({
+		create: {
+			width: 450,
+			height: 450,
+			channels: 3,
+			background: { r: 20, g: 40, b: 80 },
+		},
+	})
+		.jpeg({ quality: 82 })
+		.toBuffer();
+	assert.deepEqual(sniffImageSize(new Uint8Array(jpeg)), {
+		width: 450,
+		height: 450,
+		format: "jpeg",
+		hasAlpha: false,
 	});
 
 	const webpLossy = await sharp({

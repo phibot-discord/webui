@@ -348,7 +348,7 @@ async function finishQrBindFor(
 		await clearQr(userId);
 		return failBind(err);
 	}
-	if (!/[a-z0-9A-Z]{25}/.test(token)) {
+	if (!/^[a-z0-9A-Z]{25}$/.test(token)) {
 		await clearQr(userId);
 		return { error: "invalid_token", status: 400 };
 	}
@@ -391,7 +391,7 @@ async function bindWithTokenFor(
 	if (await getToken(host.rt, userId))
 		return { error: "already_bound", status: 409 };
 	const token = String(rawToken || "").replace(/\s/g, "");
-	if (!/[a-z0-9A-Z]{25}/.test(token))
+	if (!/^[a-z0-9A-Z]{25}$/.test(token))
 		return { error: "invalid_token", status: 400 };
 	try {
 		await songInfo;
@@ -475,13 +475,19 @@ async function unbindAccountFor(
 	const host = await getDataHost();
 	try {
 		const before = await getToken(host.rt, userId);
-		const had = await clearUser(host.rt, userId);
-		await clearQr(userId);
+		const [had] = await Promise.all([
+			clearUser(host.rt, userId),
+			clearQr(userId),
+		]);
 		if (!had && !(await clearManual(userId)))
 			return { error: "not_bound", status: 409 };
-		await setCompareOptIn(userId, false);
-		await clearPracticeList(userId);
-		if (isCloudSyncToken(before)) await host.db.set(SAVE_LEFT(userId), "1");
+		await Promise.all([
+			setCompareOptIn(userId, false),
+			clearPracticeList(userId),
+			isCloudSyncToken(before)
+				? host.db.set(SAVE_LEFT(userId), "1")
+				: undefined,
+		]);
 		return { ok: true };
 	} catch (err) {
 		logger.error("unbind failed", err);

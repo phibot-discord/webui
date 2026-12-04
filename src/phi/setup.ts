@@ -122,16 +122,20 @@ export async function setupPhi(
 					const tips = String(d.tips || pickTip(catalog.tips));
 					const prepare = variant ? variant.prepare : classicPrepare(tpl);
 					const data = prepare
-						? await prepare(raw, {
-								kind: (typeof d.cardKind === "string" && isCardKind(d.cardKind)
-									? d.cardKind
-									: kind === "update"
-										? "hisb30"
-										: "b30") as CardKind,
-								locale,
-								catalog,
-								rt: runtime,
-							})
+						? await prepare(
+								{ ...raw, tips },
+								{
+									kind: (typeof d.cardKind === "string" &&
+									isCardKind(d.cardKind)
+										? d.cardKind
+										: kind === "update"
+											? "hisb30"
+											: "b30") as CardKind,
+									locale,
+									catalog,
+									rt: runtime,
+								},
+							)
 						: raw;
 					const compiled = helpers.compileArt(`${kind}/${tpl}`, {
 						sys: { scale: `style="transform:scale(${scale})"` },
@@ -149,7 +153,8 @@ export async function setupPhi(
 						collectLocalAssetPaths(html, resources),
 					);
 					html = applyIllPaths(html, map);
-					return contrastOverBackground(await blurCardBackgrounds(html));
+					html = await blurCardBackgrounds(html);
+					return variant ? html : contrastOverBackground(html);
 				},
 			}),
 		);

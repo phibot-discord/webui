@@ -167,10 +167,6 @@ function isKnownStored(r2Key: string): boolean {
 	return false;
 }
 
-export function forgetStoredCard(slot: CardSlot) {
-	knownStored.delete(cardR2Keys(slot).key);
-}
-
 /** Checks whether a card is stored in R2 via memory memo or `cards-worker` HEAD without transferring image bytes */
 export async function isCardStored(
 	slot: CardSlot,
@@ -241,8 +237,9 @@ async function deleteCardKeys(prefix: string, keep?: string) {
 async function dropStaleCards(dir: string, current: string) {
 	if (cleanedDirs.get(dir) === current) return;
 	const removed = await deleteCardKeys(dir, current);
-	if (cleanedDirs.size >= CLEANED_MAX) cleanedDirs.clear();
+	cleanedDirs.delete(dir);
 	cleanedDirs.set(dir, current);
+	evictOldest(cleanedDirs, CLEANED_MAX);
 	if (removed) logger.info(`card cache: ${removed} stale removed`);
 }
 
@@ -266,7 +263,13 @@ async function persistPng(
 			});
 		}
 		rememberStored(at.key);
-		await dropStaleCards(at.dir, at.current);
+		runInBackground(
+			dropStaleCards(at.dir, at.current).catch((err) => {
+				logger.warn(
+					`card cache sweep skipped: ${err instanceof Error ? err.message : err}`,
+				);
+			}),
+		);
 		return true;
 	} catch (err) {
 		logger.warn(

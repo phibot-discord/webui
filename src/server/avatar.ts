@@ -88,8 +88,9 @@ async function fetchAvatar(src: string): Promise<AvatarImage | undefined> {
 	// The header shows 28 px
 	if (url.hostname === DISCORD_CDN) url.searchParams.set("size", "64");
 	try {
-		// No referrer from here, which is all TapTap's CDN asks
+		// No referrer from here, which is all TapTap's CDN asks; block redirects to prevent SSRF
 		const res = await fetch(url, {
+			redirect: "manual",
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		const type = res.headers.get("content-type")?.split(";")[0]?.trim() || "";
@@ -100,9 +101,23 @@ async function fetchAvatar(src: string): Promise<AvatarImage | undefined> {
 			logger.warn(`avatar fetch ${res.status} ${type || "-"}`);
 			return;
 		}
-		const body = Buffer.from(await res.arrayBuffer());
-		if (!body.byteLength || body.byteLength > MAX_BYTES) return;
-		return { type, body };
+		// Stream with hard cap so chunked responses without Content-Length cannot OOM
+		if (!res.body) return;
+		const reader = res.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > MAX_BYTES) {
+				await reader.cancel().catch(() => undefined);
+				return;
+			}
+			chunks.push(value);
+		}
+		if (!total) return;
+		return { type, body: Buffer.concat(chunks, total) };
 	} catch (err) {
 		logger.warn(
 			`avatar fetch failed: ${err instanceof Error ? err.message : err}`,

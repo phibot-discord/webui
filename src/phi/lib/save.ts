@@ -1,4 +1,5 @@
 import { logger } from "@/server/logger";
+import { LEVEL_NUM } from "./const";
 import { crossGapText, crossTier } from "./cross-tier";
 import { fCompute } from "./fcompute";
 import { getInfo } from "./get-info";
@@ -36,13 +37,12 @@ function checkIg(save: Save) {
 	const rks = save.saveInfo?.summary?.rankingScore;
 	const clg = save.saveInfo?.summary?.challengeModeRank;
 	const cap = getInfo.MAX_DIFFICULTY;
+	if (rks == null || !Number.isFinite(rks) || rks < 0) return true;
 	if (cap > 0 && rks > cap) return true;
-	if (rks == null || Number.isNaN(rks)) return true;
+	if (!Number.isInteger(clg) || clg < 0 || clg >= 600) return true;
 	if (clg % 100 > 3 * Math.floor(cap || 17)) return true;
-	if (clg < 0) return true;
 	if (clg % 100 === 0 && clg !== 0) return true;
 	if (Math.floor(clg / 100) === 0 && clg !== 0) return true;
-	if (clg % 1 !== 0) return true;
 	return false;
 }
 
@@ -185,19 +185,24 @@ export class Save {
 					continue;
 				}
 				if (!ignore) {
-					if ((rec.acc ?? 0) > 100 || (rec.acc ?? 0) < 0) {
+					const acc = rec.acc ?? 0;
+					const score = rec.score ?? 0;
+					if (!Number.isFinite(acc) || acc > 100 || acc < 0) {
 						if (
 							id === "Starduster.Quree.0" &&
 							level === 0 &&
-							(rec.acc ?? 0) <= 102.57 &&
-							(rec.acc ?? 0) >= 0
-						)
+							Number.isFinite(acc) &&
+							acc <= 102.57 &&
+							acc >= 0
+						) {
+							this.gameRecord[id]![level] = null;
 							continue;
+						}
 						throw new Error(
 							`您的存档 acc 异常，该 token 已禁用，如有异议请联系机器人管理员。\n${id} ${level} ${rec.acc}`,
 						);
 					}
-					if ((rec.score ?? 0) > 1_000_000 || (rec.score ?? 0) < 0) {
+					if (!Number.isFinite(score) || score > 1_000_000 || score < 0) {
 						throw new Error(
 							`您的存档 score 异常，该 token 已禁用，如有异议请联系机器人管理员。\n${id} ${level} ${rec.score}`,
 						);
@@ -266,13 +271,17 @@ export class Save {
 		for (let i = 0; i < num && i < rkslist.length; ++i) {
 			const row = rkslist[i]!;
 			if (i < 27) sum_rks += Number(row.rks);
-			row.num = i + 1;
 			const value =
 				row.acc < 100 ? push.values.get(pushKey(row.id, row.rank)) : undefined;
-			row.suggest = pushText(value);
-			if (value != null) row.suggestType = pushType(value);
-			row.illustration = getInfo.getill(row.id, "low", row.rank);
-			b19_list.push(row);
+			const copy: LevelRecordInfo = {
+				...row,
+				num: i + 1,
+				suggest: pushText(value),
+				illustration: getInfo.getill(row.id, "low", row.rank),
+			};
+			if (value != null) copy.suggestType = pushType(value);
+			else delete copy.suggestType;
+			b19_list.push(copy);
 		}
 		const com_rks = sum_rks / 30;
 		return { phi, b19_list, com_rks, pushRks: push.rks };
@@ -280,16 +289,10 @@ export class Save {
 
 	async getBestWithLimit(num: number, limit: Limit[], withPhi = true) {
 		let sum_rks = 0;
-		const philist = this.findAccRecord(100);
-		for (let i = 0; i < philist.length; ++i) {
-			if (!checkLimit(philist[i]!, limit)) {
-				philist.splice(i, 1);
-				i--;
-			}
-		}
+		const philist = this.findAccRecord(100).filter((r) => checkLimit(r, limit));
 		let phi: (LevelRecordInfo | undefined)[] | undefined;
 		if (withPhi) {
-			phi = philist.splice(0, Math.min(philist.length, 3));
+			phi = philist.slice(0, 3);
 			for (let i = 0; i < 3; ++i) {
 				if (!phi[i]) {
 					phi[i] = undefined;
@@ -305,25 +308,24 @@ export class Save {
 				}
 			}
 		}
-		const rkslist = this.getRecord();
+		// Never mutate cached this.sortedRecord in place
+		const rkslist = this.getRecord().filter((r) => checkLimit(r, limit));
 		const push = pushTargets(this.gameRecord);
-		for (let i = 0; i < rkslist.length; ++i) {
-			if (!checkLimit(rkslist[i]!, limit)) {
-				rkslist.splice(i, 1);
-				i--;
-			}
-		}
 		const b19_list: LevelRecordInfo[] = [];
 		for (let i = 0; i < num && i < rkslist.length; ++i) {
 			const x = rkslist[i]!;
 			if (!x.rks) continue;
 			if (i < (withPhi ? 27 : 30)) sum_rks += Number(x.rks);
-			x.num = i + 1;
-			x.suggest = pushText(
-				x.acc < 100 ? push.values.get(pushKey(x.id, x.rank)) : undefined,
-			);
-			x.illustration = getInfo.getill(x.id, "low", x.rank);
-			b19_list.push(x);
+			const copy: LevelRecordInfo = {
+				...x,
+				num: i + 1,
+				suggest: pushText(
+					x.acc < 100 ? push.values.get(pushKey(x.id, x.rank)) : undefined,
+				),
+				illustration: getInfo.getill(x.id, "low", x.rank),
+			};
+			delete copy.suggestType;
+			b19_list.push(copy);
 		}
 		return { phi, b19_list, com_rks: sum_rks / 30, pushRks: push.rks };
 	}
@@ -334,21 +336,16 @@ export class Save {
 		const b19_list = picks.slice(0, num).map(({ record, gap }, i) => {
 			const value = push.values.get(pushKey(record.id, record.rank));
 			const row: LevelRecordInfo = {
-				fc: record.fc,
-				score: record.score,
-				acc: record.acc,
-				id: record.id,
-				rank: record.rank,
-				Rating: record.Rating,
-				rks: record.rks,
-				difficulty: record.difficulty,
-				song: record.song,
+				...record,
 				num: i + 1,
 				suggest: pushText(value),
 				illustration: getInfo.getill(record.id, "low", record.rank),
 				cross: crossGapText(gap),
 			};
+			delete row.accAvg;
+			delete row.accKind;
 			if (value != null) row.suggestType = pushType(value);
+			else delete row.suggestType;
 			return row;
 		});
 		return { b19_list, total: picks.length, line: push.rks, pushRks: push.rks };
@@ -367,7 +364,7 @@ export class Save {
 			real_score: 0,
 			tot_score: 0,
 			highest: 0,
-			lowest: 18,
+			lowest: Number.POSITIVE_INFINITY,
 		};
 		const stats = [{ ...stats_ }, { ...stats_ }, { ...stats_ }, { ...stats_ }];
 		const Level = getInfo.allLevel;
@@ -401,7 +398,7 @@ export class Save {
 				stats[lv]!.fc === stats[lv]!.unlock,
 				stats[lv]!.tot_score,
 			);
-			if (stats[lv]!.lowest === 18) stats[lv]!.lowest = 0;
+			if (!Number.isFinite(stats[lv]!.lowest)) stats[lv]!.lowest = 0;
 		}
 		return stats;
 	}
@@ -412,5 +409,5 @@ export class Save {
 }
 
 function LEVEL_NUM_SAFE(lv: string) {
-	return { EZ: 0, HD: 1, IN: 2, AT: 3, LEGACY: 4 }[lv] ?? 0;
+	return LEVEL_NUM[lv as keyof typeof LEVEL_NUM] ?? 0;
 }
