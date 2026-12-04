@@ -269,6 +269,8 @@ export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"guessEntry",
 	"banSessionToken",
 	"suonasiCatalog",
+	"suonasiOfflineList",
+	"suonasiOfflinePack",
 	"userApiId",
 	"fresh",
 ]);

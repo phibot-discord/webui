@@ -12,6 +12,7 @@ import {
 	WarningCircle,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
+import { PhiraOfflinePacks } from "@/components/PhiraOfflinePacks";
 import { Announce, SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob, versionSpan } from "@/lib/apk-version";
@@ -570,6 +571,7 @@ function PhiraPackInner({ initialId }: { initialId?: string }) {
 					</div>
 				)}
 			</section>
+			<PhiraOfflinePacks onSay={setSaid} />
 			<Announce>{said}</Announce>
 		</>
 	);

@@ -22,6 +22,7 @@ import type { CardPhase } from "@/phi/lib/external";
 import { TtlLru } from "@/phi/lib/lru";
 import { getNotes } from "@/phi/lib/notes";
 import { buildPhiraCommunityB19Card } from "@/phi/lib/phira-community-cards";
+import { runInBackground } from "./background";
 import {
 	type CachedCard,
 	type CardSlot,
@@ -55,10 +56,12 @@ import { getDataHost } from "./data-host";
 import { getHost, type WebHost } from "./host";
 import { etagMatches } from "./http";
 import { logger, withDiscordUid } from "./logger";
+import { fetchPhiraChartsByIds } from "./phira-api";
 import {
 	computeCommunityManualHash,
 	getCommunityCardEpoch,
 	loadCommunityBound,
+	mergeCommunityOnlineCharts,
 	type PhiraCommunityErr,
 	resolveCommunityCardEpoch,
 } from "./phira-community-bound";
@@ -176,7 +179,7 @@ async function prepareCommunityCardCache(
 	const cacheInput = cardCacheInput({
 		kind: cacheKind,
 		userId,
-		saveRevision: `suonasi:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
+		saveRevision: `suonasi2:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
 		locale,
 		epoch: resolveCommunityCardEpoch(opts.epoch, epoch, userId),
 		count: nnum,
@@ -603,6 +606,24 @@ async function buildCommunityCardData(
 			manualStore: manual,
 			showRecordStats: prep.statsOn,
 			stddevExcludeP3: prep.sdExcludeP3,
+			fetchMissingCharts: async (ids) => {
+				let failedChunks = 0;
+				const charts = await fetchPhiraChartsByIds(ids, undefined, undefined, {
+					onChunkError: () => {
+						failedChunks += 1;
+					},
+				});
+				return { charts, failedChunks };
+			},
+			onBackfillCharts: (charts) => {
+				runInBackground(
+					mergeCommunityOnlineCharts(
+						prep.userId,
+						prep.snapshot.user.id,
+						charts,
+					),
+				);
+			},
 		},
 	);
 	const classic = classicCardTemplate(kind);

@@ -230,6 +230,39 @@ export async function getCommunityManualStore(
 	return parsed && parsed.phiraId === phiraId ? parsed : null;
 }
 
+export async function mergeCommunityOnlineCharts(
+	userId: string,
+	phiraId: number,
+	charts: readonly PhiraChart[],
+): Promise<void> {
+	if (!charts.length) return;
+	try {
+		const host = await getDataHost();
+		const key = communitySnapshotKey(userId);
+		const raw = await host.store.get(key);
+		const parsed = parseJson<CommunitySnapshot>(raw);
+		if (!parsed || parsed.user?.id !== phiraId) return;
+		const nextCharts: Record<string, PhiraChart> = { ...parsed.onlineCharts };
+		let added = 0;
+		for (const chart of charts) {
+			const cid = String(chart.id);
+			if (!nextCharts[cid]) {
+				nextCharts[cid] = chart;
+				added += 1;
+			}
+		}
+		if (!added) return;
+		await host.store.set(
+			key,
+			JSON.stringify({ ...parsed, onlineCharts: nextCharts }),
+		);
+	} catch (err) {
+		logger.warn(
+			`phira community chart backfill save failed for #${phiraId}: ${err instanceof Error ? err.message : err}`,
+		);
+	}
+}
+
 function refreshSideFromCommunity(
 	catalog: SuonasiCatalog,
 	snapshot: CommunitySnapshot,
@@ -460,11 +493,33 @@ async function syncPhiraCommunityFor(
 		.filter((n) => Number.isInteger(n) && n > 0);
 
 	if (needChartIds.length) {
-		const fetched = await fetchPhiraChartsByIds(needChartIds).catch(
-			() => [] as PhiraChart[],
-		);
+		const failedIds = new Set<number>();
+		const fetched = await fetchPhiraChartsByIds(
+			needChartIds,
+			undefined,
+			undefined,
+			{
+				onChunkError: (chunk) => {
+					for (const id of chunk) failedIds.add(id);
+				},
+			},
+		).catch((err) => {
+			logger.warn(
+				`phira community chart metadata fetch failed for #${phiraId}: ${err instanceof Error ? err.message : err}`,
+			);
+			return [] as PhiraChart[];
+		});
 		for (const c of fetched) {
 			onlineChartsMap.set(String(c.id), c);
+			failedIds.delete(c.id);
+		}
+		if (failedIds.size > 0) {
+			const retried = await fetchPhiraChartsByIds([...failedIds]).catch(
+				() => [] as PhiraChart[],
+			);
+			for (const c of retried) {
+				onlineChartsMap.set(String(c.id), c);
+			}
 		}
 	}
 

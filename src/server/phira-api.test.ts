@@ -314,3 +314,38 @@ test("fetchPhiraUser retries transient 504 and network errors up to 3 attempts",
 	assert.equal(calls, 3);
 	assert.equal(user?.name, "Mivik");
 });
+
+test("fetchPhiraChartsByIds preserves succeeded chunks when another chunk fails", async () => {
+	const ids = Array.from({ length: 60 }, (_, i) => i + 1);
+	const failedChunks: number[][] = [];
+	const mockFetch = async (
+		input: string | URL | Request,
+	): Promise<Response> => {
+		const url = new URL(typeof input === "string" ? input : input.toString());
+		const reqIds = (url.searchParams.get("ids") ?? "").split(",").map(Number);
+		// Second chunk (51..60) fails with 429; first chunk (1..50) succeeds
+		if (reqIds[0] === 51) {
+			return jsonRes({ error: "rate limited" }, 429);
+		}
+		return jsonRes(
+			reqIds.map((id) => ({
+				id,
+				name: `Chart ${id}`,
+				level: "IN Lv.15",
+				difficulty: 15.5,
+				illustration: `https://phira.5wyxi.com/files/ill-${id}`,
+			})),
+		);
+	};
+
+	const charts = await fetchPhiraChartsByIds(ids, mockFetch, undefined, {
+		onChunkError: (chunk) => {
+			failedChunks.push(chunk);
+		},
+	});
+	assert.equal(charts.length, 50);
+	assert.equal(charts[0]?.id, 1);
+	assert.equal(charts[49]?.id, 50);
+	assert.equal(failedChunks.length, 1);
+	assert.equal(failedChunks[0]?.[0], 51);
+});

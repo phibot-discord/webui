@@ -5,6 +5,8 @@ import { useEffect, useId, useMemo, useState } from "react";
 import {
 	CaretDown,
 	CheckCircle,
+	DownloadSimple,
+	ImageSquare,
 	MagnifyingGlass,
 	WarningCircle,
 	X,
@@ -71,6 +73,29 @@ function sameParsed(a: ParsedRow, b: ParsedRow): boolean {
 		return a.score === b.score && Math.abs(a.accuracy - b.accuracy) < 1e-6;
 	}
 	return true;
+}
+
+function OfflineRowThumb({ id, hasCover }: { id: string; hasCover: boolean }) {
+	const [broken, setBroken] = useState(false);
+	if (!hasCover || broken) {
+		return (
+			<span className="community-offline-thumb is-empty" aria-hidden="true">
+				<ImageSquare size={15} />
+			</span>
+		);
+	}
+	return (
+		// biome-ignore lint/performance/noImgElement: R2-cached offline chart thumbnail
+		<img
+			className="community-offline-thumb"
+			src={`/api/phira/offline-charts/cover?id=${encodeURIComponent(id)}`}
+			alt=""
+			width={52}
+			height={32}
+			loading="lazy"
+			onError={() => setBroken(true)}
+		/>
+	);
 }
 
 export function CommunityOfflineAccordion({
@@ -390,20 +415,7 @@ export function CommunityOfflineAccordion({
 									className={`community-offline-row${dirty ? " is-dirty" : ""}${parsed.kind === "error" ? " is-invalid" : ""}`}
 								>
 									<div className="community-offline-meta">
-										{item.hasCover ? (
-											// biome-ignore lint/performance/noImgElement: authenticated offline chart thumbnail
-											<img
-												className="community-offline-thumb"
-												src={`/api/phira-community/cover?id=${encodeURIComponent(item.id)}`}
-												alt=""
-												width={52}
-												height={32}
-												loading="lazy"
-												onError={(e) => {
-													e.currentTarget.hidden = true;
-												}}
-											/>
-										) : null}
+										<OfflineRowThumb id={item.id} hasCover={item.hasCover} />
 										<div className="community-offline-info">
 											<div className="community-offline-name-row">
 												<span
@@ -425,6 +437,16 @@ export function CommunityOfflineAccordion({
 													<span className="community-offline-badge">
 														{item.badge}
 													</span>
+												) : null}
+												{item.hasCover ? (
+													<a
+														className="community-offline-dl"
+														href={`/api/phira/offline-charts/download?id=${encodeURIComponent(item.id)}`}
+														download
+													>
+														<DownloadSimple size={12} aria-hidden="true" />
+														<span>{t.offlineDownloadPack}</span>
+													</a>
 												) : null}
 												{item.source === "suonasi" && !dirty ? (
 													<span className="community-offline-src">

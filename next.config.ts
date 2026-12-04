@@ -73,6 +73,8 @@ export const nonCardRoutes = [
 	"/api/phira",
 	"/api/recap",
 	"/api/phira/extras",
+	"/api/phira/offline-charts",
+	"/api/phira/offline-charts/**",
 	"/api/practice-list",
 	"/api/preview-source",
 	"/api/refresh",

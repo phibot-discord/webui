@@ -239,3 +239,59 @@ test("buildPhiraCommunityB19Card builds P3+B27 b30, fc30, x30 strictly from Suon
 	assert.equal(x30.b19_list.length, 1);
 	assert.equal(x30.b19_list[0]?.id, "suonasi:1004");
 });
+
+test("buildPhiraCommunityB19Card backfills missing onlineCharts and marks partial when metadata fetch fails", async () => {
+	const { suonasi, snapshot } = makeFixture();
+	const fetchedBatches: number[][] = [];
+	const backfilledIds: number[] = [];
+
+	const card = await buildPhiraCommunityB19Card(
+		TEST_RT,
+		suonasi,
+		snapshot,
+		TEST_CATALOG,
+		{
+			nnum: 33,
+			mode: "x30",
+			locale: "en",
+			notes: TEST_NOTES,
+			fetchMissingCharts: async (ids) => {
+				fetchedBatches.push(ids);
+				return {
+					charts: ids.map((id) => ({
+						id,
+						name: `Backfilled ${id}`,
+						level: "AT Lv.17",
+						difficulty: 17.5,
+						charter: "C",
+						composer: "M",
+						illustrator: "I",
+						description: null,
+						ranked: false,
+						reviewed: true,
+						stable: false,
+						stableRequest: false,
+						illustration: "",
+						preview: "",
+						file: "",
+						uploader: 1,
+						tags: [],
+						rating: null,
+						ratingCount: null,
+						created: "",
+						updated: "",
+						chartUpdated: "",
+					})),
+					failedChunks: 1,
+				};
+			},
+			onBackfillCharts: (charts) => {
+				for (const c of charts) backfilledIds.push(c.id);
+			},
+		},
+	);
+
+	assert.deepEqual(fetchedBatches, [[1004]]);
+	assert.deepEqual(backfilledIds, [1004]);
+	assert.equal(card.renderPartial, true);
+});

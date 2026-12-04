@@ -1604,6 +1604,14 @@
 	background: var(--surface-2);
 }
 
+.community-offline-thumb.is-empty {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--line);
+	color: var(--muted);
+}
+
 .community-offline-info {
 	display: flex;
 	flex-direction: column;
@@ -1642,6 +1650,18 @@
 	border-radius: 3px;
 	background: var(--surface-2);
 	color: var(--muted);
+}
+
+.community-offline-dl {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	color: var(--primary);
+	text-decoration: none;
+}
+
+.community-offline-dl:hover {
+	text-decoration: underline;
 }
 
 .community-offline-rks {

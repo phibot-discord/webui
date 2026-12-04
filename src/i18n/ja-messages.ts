@@ -453,6 +453,19 @@ export const ja: ClientMessages = {
 		cardsBody:
 			"Phira のユーザー ID やユーザー名で連携し、B30・履歴・情報・x30・FC30・CT30・曲別カードを作成できます。",
 		cardsOpen: "Phira カードを開く",
+		offlineTitle: "コミュニティ定数オフライン譜面",
+		offlineBody:
+			"Suonasi コミュニティ定数表の未公開オフライン譜面です。PhiBot にキャッシュして配信しています。",
+		offlineSearchLabel: "オフライン譜面を絞り込む",
+		offlineSearchPlaceholder: "曲名または ID で検索",
+		offlineDownload: "ダウンロード",
+		offlinePreparing: "準備中…",
+		offlineLoading: "コミュニティオフライン譜面を読み込み中…",
+		offlineFailed: "コミュニティオフライン譜面一覧を読み込めませんでした。",
+		offlineEmpty: "現在ダウンロード可能なオフライン譜面はありません。",
+		offlineNoMatch: "一致するオフライン譜面がありません。",
+		offlineCount: "{n} 譜面",
+		offlineCommunityLink: "コミュニティ定数カードを開く",
 	},
 	phiraAccount: {
 		switchLabel: "ゲーム",
@@ -551,6 +564,7 @@ export const ja: ClientMessages = {
 		offlineClearChart: "{name} をクリア",
 		offlineFromSuonasi: "Suonasi 同期",
 		offlineRksPreview: "単曲 RKS {rks}",
+		offlineDownloadPack: "譜面パックをダウンロード",
 	},
 	simulate: {
 		listLabel: "編集する譜面",

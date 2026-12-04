@@ -144,6 +144,20 @@ export function suonasiOfflineCoverPath(
 	return null;
 }
 
+export function suonasiOfflineDownloadPath(
+	downloadUrl: string | null | undefined,
+): string | null {
+	const raw = downloadUrl?.trim() ?? "";
+	if (!raw) return null;
+	if (/^\/api\/bot\/v1\/offline-charts\/[^/?#]+\/download$/.test(raw)) {
+		return raw;
+	}
+	if (/^\/api\/v3\/offline-charts\/[^/?#]+\/download$/.test(raw)) {
+		return raw.replace("/api/v3/", "/api/bot/v1/");
+	}
+	return null;
+}
+
 export function parseCommunityRank(
 	badge: string | null | undefined,
 	phiraLevel?: string | null,

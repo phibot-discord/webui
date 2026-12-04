@@ -5,6 +5,7 @@ import {
 	type SuonasiCatalog,
 	type SuonasiChart,
 	suonasiOfflineCoverPath,
+	suonasiOfflineDownloadPath,
 } from "@/lib/phira-community";
 import { kvKey } from "@/phi/lib/const";
 import { getDataHost } from "./data-host";
@@ -38,6 +39,8 @@ const RENEWAL_REFRESH_BUFFER_MS = 5 * 60 * 1000;
 const CATALOG_MEM_TTL_MS = 5 * 60 * 1000;
 const CATALOG_KV_TTL_MS = 10 * 60 * 1000;
 const MAX_COVER_BYTES = 8 * 1024 * 1024;
+const PACK_FETCH_TIMEOUT_MS = 90_000;
+const MAX_PACK_BYTES = 50 * 1024 * 1024;
 
 const suonasiAgent = outgoingAgent(
 	{
@@ -48,6 +51,19 @@ const suonasiAgent = outgoingAgent(
 		headersTimeout: FETCH_TIMEOUT_MS,
 		bodyTimeout: FETCH_TIMEOUT_MS,
 		...socketTimeouts(FETCH_TIMEOUT_MS),
+	},
+	{ retry: false },
+);
+
+const suonasiPackAgent = outgoingAgent(
+	{
+		connections: 4,
+		pipelining: 1,
+		keepAliveTimeout: 10_000,
+		keepAliveMaxTimeout: 30_000,
+		headersTimeout: 30_000,
+		bodyTimeout: PACK_FETCH_TIMEOUT_MS,
+		...socketTimeouts(30_000),
 	},
 	{ retry: false },
 );
@@ -256,15 +272,16 @@ async function rawFetch(
 		body?: string;
 	},
 	fetchFn?: FetchLike,
+	opts: { timeoutMs?: number; dispatcher?: typeof suonasiAgent } = {},
 ): Promise<Response> {
-	const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+	const signal = AbortSignal.timeout(opts.timeoutMs ?? FETCH_TIMEOUT_MS);
 	if (fetchFn) {
 		return fetchFn(url, { ...init, signal });
 	}
 	return outgoingFetch(url, {
 		...init,
 		signal,
-		dispatcher: suonasiAgent,
+		dispatcher: opts.dispatcher ?? suonasiAgent,
 	});
 }
 
@@ -485,6 +502,8 @@ async function suonasiGetResponse(
 		store?: KvStore;
 		base?: string;
 		env?: Record<string, string | undefined>;
+		timeoutMs?: number;
+		dispatcher?: typeof suonasiAgent;
 	} = {},
 ): Promise<Response> {
 	const base = opts.base ?? suonasiApiBase(opts.env);
@@ -513,6 +532,7 @@ async function suonasiGetResponse(
 					},
 				},
 				opts.fetchFn,
+				{ timeoutMs: opts.timeoutMs, dispatcher: opts.dispatcher },
 			);
 		} catch (err) {
 			lastErr = new SuonasiApiError(
@@ -814,6 +834,13 @@ async function readImageCapped(
 	return size ? Buffer.concat(chunks, size) : undefined;
 }
 
+export function suonasiOfflineCoverR2Key(
+	coverPath: string,
+	base = suonasiApiBase(),
+): string {
+	return phiraImageR2Key(`suonasi:${base}${coverPath}`);
+}
+
 export async function fetchSuonasiOfflineCover(
 	rawCoverUrl: string | null | undefined,
 	opts: {
@@ -823,11 +850,13 @@ export async function fetchSuonasiOfflineCover(
 		base?: string;
 		env?: Record<string, string | undefined>;
 	} = {},
-): Promise<{ bytes: Buffer; ext: PhiraImageExt; mime: string } | undefined> {
+): Promise<
+	{ bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string } | undefined
+> {
 	const path = suonasiOfflineCoverPath(rawCoverUrl);
 	if (!path) return undefined;
 	const base = opts.base ?? suonasiApiBase(opts.env);
-	const r2Key = phiraImageR2Key(`suonasi:${base}${path}`);
+	const r2Key = suonasiOfflineCoverR2Key(path, base);
 	const custom = Boolean(opts.fetchFn || opts.store || opts.r2 || opts.env);
 
 	const load = async (): Promise<
@@ -874,7 +903,122 @@ export async function fetchSuonasiOfflineCover(
 		got = await job;
 	}
 	if (!got) return undefined;
-	return { ...got, mime: mimeForImageExt(got.ext) };
+	return { ...got, mime: mimeForImageExt(got.ext), r2Key };
+}
+
+type RawOfflineChartMeta = {
+	chart?: RawNativeChart;
+	number?: number;
+	filename?: string;
+	size?: number;
+	download_url?: string;
+	cover_url?: string;
+	original_cover_url?: string;
+};
+
+export type SuonasiOfflineChartMeta = {
+	id: string;
+	number: number;
+	name: string;
+	difficulty: number | null;
+	badge: string;
+	filename: string;
+	size: number;
+	downloadPath: string;
+	coverPath: string | null;
+	updatedAt: string;
+};
+
+export async function fetchSuonasiOfflineChartMeta(
+	id: string,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<SuonasiOfflineChartMeta | null> {
+	const cleanId = id.trim();
+	if (!cleanId) return null;
+	let raw: RawOfflineChartMeta;
+	try {
+		raw = await suonasiGetJson<RawOfflineChartMeta>(
+			`/api/bot/v1/offline-charts/${encodeURIComponent(cleanId)}`,
+			opts,
+		);
+	} catch (err) {
+		if (err instanceof SuonasiApiError && err.code === "not_found") {
+			return null;
+		}
+		throw err;
+	}
+	const chart = raw.chart ? normSuonasiChart(raw.chart) : null;
+	const downloadPath = suonasiOfflineDownloadPath(raw.download_url);
+	if (!chart || !downloadPath) return null;
+	const filename =
+		typeof raw.filename === "string" && raw.filename.trim()
+			? raw.filename.trim()
+			: `${chart.name || chart.id}.zip`;
+	const size = Number(raw.size ?? 0);
+	return {
+		id: chart.id,
+		number: Number(raw.number ?? 0),
+		name: chart.name,
+		difficulty: chart.difficulty,
+		badge: chart.badge,
+		filename,
+		size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0,
+		downloadPath,
+		coverPath: suonasiOfflineCoverPath(raw.cover_url ?? chart.coverUrl),
+		updatedAt: chart.updatedAt,
+	};
+}
+
+function isZipBytes(bytes: Uint8Array): boolean {
+	return (
+		bytes.byteLength >= 4 &&
+		bytes[0] === 0x50 &&
+		bytes[1] === 0x4b &&
+		(bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
+		(bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08)
+	);
+}
+
+export async function fetchSuonasiOfflinePackBytes(
+	rawDownloadUrl: string | null | undefined,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<Buffer | undefined> {
+	const path = suonasiOfflineDownloadPath(rawDownloadUrl);
+	if (!path) return undefined;
+	const res = await suonasiGetResponse(path, {
+		accept: "application/zip, application/octet-stream",
+		fetchFn: opts.fetchFn,
+		store: opts.store,
+		base: opts.base,
+		env: opts.env,
+		timeoutMs: PACK_FETCH_TIMEOUT_MS,
+		dispatcher: suonasiPackAgent,
+	});
+	if (res.status === 404) {
+		await res.body?.cancel().catch(() => {});
+		return undefined;
+	}
+	if (!res.ok) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError(
+			"unavailable",
+			502,
+			`Suonasi offline pack HTTP ${res.status}`,
+		);
+	}
+	const bytes = await readImageCapped(res, MAX_PACK_BYTES);
+	if (!bytes || !isZipBytes(bytes)) return undefined;
+	return bytes;
 }
 
 export async function prefetchSuonasiOfflineCovers(

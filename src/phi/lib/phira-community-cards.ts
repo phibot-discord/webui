@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import { type PhiraStandardRank, phiraStatsBucket } from "@/lib/phira-account";
+import {
+	type PhiraChart,
+	type PhiraStandardRank,
+	phiraStatsBucket,
+} from "@/lib/phira-account";
 import {
 	type CommunityManualStore,
 	type CommunityPlayEntry,
@@ -7,6 +11,7 @@ import {
 	computeCommunityPool,
 	filterCommunityFc30,
 	filterCommunityX30,
+	parseCommunityRank,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
 	suonasiOfflineCoverPath,
@@ -173,6 +178,10 @@ export async function buildPhiraCommunityB19Card(
 		manualStore?: CommunityManualStore | null;
 		showRecordStats?: boolean;
 		stddevExcludeP3?: boolean;
+		fetchMissingCharts?: (
+			ids: number[],
+		) => Promise<{ charts: PhiraChart[]; failedChunks: number }>;
+		onBackfillCharts?: (charts: PhiraChart[]) => void;
 	},
 ) {
 	const notes = opts.notes;
@@ -235,6 +244,44 @@ export async function buildPhiraCommunityB19Card(
 	}
 	for (const e of listEntries) displayed.push(e);
 
+	// Self-heal missing Phira chart metadata (e.g. if sync missed a chunk) for displayed entries
+	let metaFailed = 0;
+	if (opts.fetchMissingCharts) {
+		const missingIds = [
+			...new Set(
+				displayed
+					.filter(
+						(e) =>
+							!e.chart.isOffline &&
+							!e.phiraChart &&
+							e.chart.onlineChartId != null,
+					)
+					.map((e) => e.chart.onlineChartId!),
+			),
+		];
+		if (missingIds.length) {
+			try {
+				const { charts: backfilled, failedChunks } =
+					await opts.fetchMissingCharts(missingIds);
+				metaFailed = failedChunks;
+				if (backfilled.length) {
+					const byId = new Map(backfilled.map((c) => [String(c.id), c]));
+					for (const e of displayed) {
+						const chart = byId.get(e.chart.id);
+						if (!chart) continue;
+						e.phiraChart = chart;
+						if (!e.chart.badge) {
+							e.rank = parseCommunityRank(e.chart.badge, chart.level);
+						}
+					}
+					opts.onBackfillCharts?.(backfilled);
+				}
+			} catch {
+				metaFailed = 1;
+			}
+		}
+	}
+
 	const phiraImgReqs: PhiraImageRequest[] = [];
 	if (snapshot.user.avatar) {
 		phiraImgReqs.push({ url: snapshot.user.avatar, thumb: false });
@@ -254,7 +301,7 @@ export async function buildPhiraCommunityB19Card(
 		prefetchPhiraImages(phiraImgReqs),
 		prefetchSuonasiOfflineCovers(offlineCoverPaths),
 	]);
-	const imagesFailed = phiraImgs.failed + offlineImgs.failed;
+	const imagesFailed = phiraImgs.failed + offlineImgs.failed + metaFailed;
 
 	const avatarSrc = snapshot.user.avatar
 		? (phiraImgs.map.get(phiraImageKey(snapshot.user.avatar, false)) ?? "")

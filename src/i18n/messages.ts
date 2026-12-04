@@ -303,6 +303,18 @@ export type ClientMessages = ToolsMessages & {
 		cardsTitle: string;
 		cardsBody: string;
 		cardsOpen: string;
+		offlineTitle: string;
+		offlineBody: string;
+		offlineSearchLabel: string;
+		offlineSearchPlaceholder: string;
+		offlineDownload: string;
+		offlinePreparing: string;
+		offlineLoading: string;
+		offlineFailed: string;
+		offlineEmpty: string;
+		offlineNoMatch: string;
+		offlineCount: string;
+		offlineCommunityLink: string;
 	};
 	phiraAccount: {
 		switchLabel: string;
@@ -391,6 +403,7 @@ export type ClientMessages = ToolsMessages & {
 		offlineClearChart: string;
 		offlineFromSuonasi: string;
 		offlineRksPreview: string;
+		offlineDownloadPack: string;
 	};
 	simulate: {
 		listLabel: string;
@@ -1662,6 +1675,19 @@ export const en: ClientMessages = {
 		cardsBody:
 			"Bind your public Phira account by user ID or username to render B30, History, Info, x30, FC30, CT30, and Song cards.",
 		cardsOpen: "Open Phira cards",
+		offlineTitle: "Community offline charts",
+		offlineBody:
+			"Unlisted charts from the Suonasi community rating table, cached on PhiBot for direct download.",
+		offlineSearchLabel: "Filter offline charts",
+		offlineSearchPlaceholder: "Filter by title or chart ID",
+		offlineDownload: "Download",
+		offlinePreparing: "Preparing…",
+		offlineLoading: "Loading community offline charts…",
+		offlineFailed: "Couldn't load the community offline chart list right now.",
+		offlineEmpty: "No downloadable offline charts are available right now.",
+		offlineNoMatch: "No offline charts match that filter.",
+		offlineCount: "{n} charts",
+		offlineCommunityLink: "Open community rating cards",
 	},
 	phiraAccount: {
 		switchLabel: "Game",
@@ -1757,6 +1783,7 @@ export const en: ClientMessages = {
 		offlineClearChart: "Clear {name}",
 		offlineFromSuonasi: "Suonasi",
 		offlineRksPreview: "RKS {rks}",
+		offlineDownloadPack: "Download pack",
 	},
 	simulate: {
 		listLabel: "Charts to edit",

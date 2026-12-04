@@ -408,6 +408,19 @@ export const zh: ClientMessages = {
 		cardsBody:
 			"输入 Phira 用户 ID 或用户名即可绑定，生成与 Phigros 相同的 B30、历史、信息、x30、FC30、越30 和单曲成绩图。",
 		cardsOpen: "打开 Phira 成绩图",
+		offlineTitle: "社区定数离线谱",
+		offlineBody:
+			"来自 Suonasi 社区定数表、未上架 Phira 的离线谱面，由 PhiBot 缓存提供下载。",
+		offlineSearchLabel: "筛选离线谱面",
+		offlineSearchPlaceholder: "按曲名或 ID 搜索离线谱",
+		offlineDownload: "下载谱包",
+		offlinePreparing: "正在准备…",
+		offlineLoading: "正在加载社区离线谱…",
+		offlineFailed: "暂时无法加载社区离线谱列表。",
+		offlineEmpty: "当前没有可下载的社区离线谱。",
+		offlineNoMatch: "没有匹配的离线谱面。",
+		offlineCount: "{n} 张谱面",
+		offlineCommunityLink: "打开 Phira 社区定数成绩图",
 	},
 	phiraAccount: {
 		switchLabel: "游戏",
@@ -500,6 +513,7 @@ export const zh: ClientMessages = {
 		offlineClearChart: "清除 {name}",
 		offlineFromSuonasi: "Suonasi 同步",
 		offlineRksPreview: "单曲 RKS {rks}",
+		offlineDownloadPack: "下载谱包",
 	},
 	simulate: {
 		listLabel: "可编辑的谱面",
