@@ -16,6 +16,7 @@ type NavItemId =
 	| "songs"
 	| "charts"
 	| "phira"
+	| "phiraCards"
 	| "guess"
 	| "timing"
 	| "tiers"
@@ -57,6 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
 		id: "scores",
 		items: [
 			...CARD_KINDS.map((kind) => page(kind, `/me/${kind}`)),
+			page("phiraCards", "/me/phira/b30", ["/me/phira"]),
 			...CARD_PAGES.map((p) => page(p.id, p.href)),
 			page("review", REVIEW_PATH),
 			page("compare", "/compare"),

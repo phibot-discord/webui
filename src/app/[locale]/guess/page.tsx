@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { sessionUserId } from "@/auth";
 import { EarGame } from "@/components/EarGame";
+import { GuessArchiveNav } from "@/components/GuessArchiveNav";
 import { GuessGame } from "@/components/GuessGame";
 import Link from "@/components/LocaleLink";
 import { formatDay } from "@/i18n/datetime";
@@ -99,6 +100,7 @@ export default async function GuessPage({
 					</li>
 				</ul>
 			</nav>
+			{daily ? <GuessArchiveNav game={game} day={day} today={today} /> : null}
 			{byEar ? (
 				<EarGame
 					key={puzzle}

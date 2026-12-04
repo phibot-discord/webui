@@ -232,11 +232,16 @@ body p {
 .rank-AT,
 .rank-IN,
 .rank-HD,
-.rank-EZ {
+.rank-EZ,
+.rank-SP {
 	width: 33%;
 	--height: 31.32px;
 	bottom: 0px;
 	position: absolute;
+}
+
+.rank-SP {
+	background-color: #7c4dff;
 }
 
 .rank-AT {
@@ -272,11 +277,16 @@ body p {
 .info-AT,
 .info-IN,
 .info-HD,
-.info-EZ {
+.info-EZ,
+.info-SP {
 	padding-left: 7%;
 	border-right: 3px solid;
 	position: absolute;
 	right: 4%;
+}
+
+.info-SP {
+	border-color: #a78bfa;
 }
 
 .info-AT {

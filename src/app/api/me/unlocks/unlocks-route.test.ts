@@ -137,6 +137,8 @@ test("a read save comes back as the viewer's own counts, never cached", async ()
 		state: "ok",
 		collection: READ.collection,
 		avatars: READ.avatar,
+		singles: READ.single,
+		illustrations: READ.illustration,
 		chapters: {},
 		total: { items: 0, unlocked: 0, full: 0, unread: 0 },
 	});

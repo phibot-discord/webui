@@ -48,6 +48,9 @@ import type { LevelKind } from "@/phi/lib/const";
 import {
 	chartRks,
 	estimateScore,
+	MANUAL_CHALLENGE_MAX_SUM,
+	MANUAL_CHALLENGE_MIN_SUM,
+	MANUAL_INTRO_MAX,
 	MANUAL_MAX_RECORDS,
 	MANUAL_NAME_MAX,
 	type ManualRecord,
@@ -55,8 +58,12 @@ import {
 	manualRecordKey,
 	parseAcc,
 	rankingScoreOf,
+	validChallengeRank,
 	validScore,
 } from "@/phi/lib/manual-score";
+
+const FILTER_LEVELS = ["ALL", "EZ", "HD", "IN", "AT"] as const;
+type FilterLevel = (typeof FILTER_LEVELS)[number];
 
 type Row = {
 	key: string;
@@ -105,9 +112,11 @@ function fieldOf(
 export function ManualScores({
 	initial,
 	defaultName,
+	avatars = [],
 }: {
 	initial: ManualSaveData | null;
 	defaultName: string;
+	avatars?: readonly string[];
 }) {
 	const { m, locale } = useI18n();
 	const t = m.manual;
@@ -130,6 +139,18 @@ export function ManualScores({
 		{ key: string; field: string } | "search" | "save" | undefined
 	>(undefined);
 	const [name, setName] = useState(initial?.playerId || defaultName);
+	const [challengeColor, setChallengeColor] = useState(() =>
+		initial?.challengeModeRank
+			? Math.floor(initial.challengeModeRank / 100)
+			: 0,
+	);
+	const [challengeSum, setChallengeSum] = useState(() =>
+		initial?.challengeModeRank ? String(initial.challengeModeRank % 100) : "",
+	);
+	const [avatar, setAvatar] = useState(initial?.avatar ?? "");
+	const [selfIntro, setSelfIntro] = useState(initial?.selfIntro ?? "");
+	const [filterText, setFilterText] = useState("");
+	const [filterLevel, setFilterLevel] = useState<FilterLevel>("ALL");
 	const [rows, setRows] = useState<Row[]>(() =>
 		rowsFrom(initial?.records ?? []),
 	);
@@ -200,6 +221,31 @@ export function ManualScores({
 			),
 		[parsed, order, locale],
 	);
+	const displayed = useMemo(() => {
+		const needle = filterText.trim().toLowerCase();
+		if (!needle && filterLevel === "ALL") return sorted;
+		return sorted.filter((p) => {
+			if (filterLevel !== "ALL" && p.row.rank !== filterLevel) return false;
+			if (!needle) return true;
+			return (
+				p.song.toLowerCase().includes(needle) ||
+				p.row.id.toLowerCase().includes(needle)
+			);
+		});
+	}, [sorted, filterText, filterLevel]);
+	const challengeRank = useMemo(() => {
+		if (challengeColor < 1 || challengeColor > 5) return 0;
+		const sum = Number.parseInt(challengeSum, 10);
+		if (
+			!Number.isInteger(sum) ||
+			sum < MANUAL_CHALLENGE_MIN_SUM ||
+			sum > MANUAL_CHALLENGE_MAX_SUM
+		) {
+			return 0;
+		}
+		const rank = challengeColor * 100 + sum;
+		return validChallengeRank(rank) ? rank : 0;
+	}, [challengeColor, challengeSum]);
 	const allValid = parsed.every((p) => !p.accError && !p.scoreError);
 	const rks = parsed.every((p) => p.difficulty != null)
 		? rankingScoreOf(
@@ -360,11 +406,21 @@ export function ManualScores({
 			setSubmitted(true);
 			const bad = sorted.find((p) => p.accError || p.scoreError);
 			if (bad) {
-				fieldOf(
-					listRef.current,
-					bad.row.key,
-					bad.accError ? "acc" : "score",
-				)?.focus();
+				const visible = displayed.some((p) => p.row.key === bad.row.key);
+				if (!visible) {
+					setFilterText("");
+					setFilterLevel("ALL");
+					focusNext.current = {
+						key: bad.row.key,
+						field: bad.accError ? "acc" : "score",
+					};
+				} else {
+					fieldOf(
+						listRef.current,
+						bad.row.key,
+						bad.accError ? "acc" : "score",
+					)?.focus();
+				}
 			}
 			return;
 		}
@@ -381,7 +437,13 @@ export function ManualScores({
 			const res = await fetch("/api/manual", {
 				method: "PUT",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ playerId: name, records }),
+				body: JSON.stringify({
+					playerId: name,
+					records,
+					challengeModeRank: challengeRank,
+					avatar: avatar || undefined,
+					selfIntro: selfIntro.trim() || undefined,
+				}),
 			});
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -474,6 +536,80 @@ export function ManualScores({
 					) : null}
 				</div>
 			</div>
+
+			<details
+				className="manual-profile"
+				open={Boolean(
+					initial?.challengeModeRank || initial?.avatar || initial?.selfIntro,
+				)}
+			>
+				<summary>{t.profileTitle}</summary>
+				<div className="manual-profile-grid">
+					<label className="field field-col">
+						<span className="field-label">{t.challengeColor}</span>
+						<select
+							className="input"
+							value={String(challengeColor)}
+							onChange={(e) => {
+								const next = Number(e.target.value);
+								setChallengeColor(next);
+								if (next > 0 && !challengeSum) setChallengeSum("45");
+							}}
+						>
+							<option value="0">{t.challengeNone}</option>
+							{[1, 2, 3, 4, 5].map((tier) => (
+								<option key={tier} value={String(tier)}>
+									{m.compare.challengeColors[tier]}
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="field field-col">
+						<span className="field-label">{t.challengeSum}</span>
+						<input
+							className="input"
+							type="number"
+							inputMode="numeric"
+							min={MANUAL_CHALLENGE_MIN_SUM}
+							max={MANUAL_CHALLENGE_MAX_SUM}
+							disabled={challengeColor === 0}
+							value={challengeColor === 0 ? "" : challengeSum}
+							placeholder="45"
+							onChange={(e) =>
+								setChallengeSum(e.target.value.replace(/\D/g, "").slice(0, 2))
+							}
+						/>
+					</label>
+					{avatars.length ? (
+						<label className="field field-col">
+							<span className="field-label">{t.avatar}</span>
+							<select
+								className="input"
+								value={avatar}
+								onChange={(e) => setAvatar(e.target.value)}
+							>
+								<option value="">{t.avatarDefault}</option>
+								{avatars.map((a) => (
+									<option key={a} value={a}>
+										{a}
+									</option>
+								))}
+							</select>
+						</label>
+					) : null}
+					<label className="field field-col manual-profile-intro">
+						<span className="field-label">{t.selfIntro}</span>
+						<textarea
+							className="input"
+							rows={2}
+							maxLength={MANUAL_INTRO_MAX}
+							value={selfIntro}
+							placeholder={t.selfIntroPlaceholder}
+							onChange={(e) => setSelfIntro(e.target.value)}
+						/>
+					</label>
+				</div>
+			</details>
 
 			<div className="manual-import">
 				<button
@@ -628,176 +764,216 @@ export function ManualScores({
 				</div>
 			) : rows.length ? (
 				<>
-					<SegRadio<ManualOrder>
-						className="manual-order"
-						legend={t.order}
-						value={order}
-						options={[
-							{ value: "desc", label: t.orderDesc },
-							{ value: "asc", label: t.orderAsc },
-						]}
-						onChange={pickOrder}
-					/>
-					<div className="manual-cols" aria-hidden="true">
-						<span>{m.score.chart}</span>
-						<span className="num">{t.acc}</span>
-						<span className="num">{t.score}</span>
-						<span>{t.fc}</span>
-						<span className="num">{t.rks}</span>
-						<span />
+					<div className="manual-toolbar">
+						<SegRadio<ManualOrder>
+							className="manual-order"
+							legend={t.order}
+							value={order}
+							options={[
+								{ value: "desc", label: t.orderDesc },
+								{ value: "asc", label: t.orderAsc },
+							]}
+							onChange={pickOrder}
+						/>
+						<input
+							type="search"
+							className="input manual-filter-q"
+							aria-label={t.filterPlaceholder}
+							placeholder={t.filterPlaceholder}
+							value={filterText}
+							onChange={(e) => setFilterText(e.target.value)}
+						/>
+						<SegRadio<FilterLevel>
+							className="manual-filter-lv"
+							legend={t.filterLevel}
+							value={filterLevel}
+							options={FILTER_LEVELS.map((lv) => ({
+								value: lv,
+								label: lv === "ALL" ? t.filterAll : lv,
+							}))}
+							onChange={setFilterLevel}
+						/>
 					</div>
-					<ul className="manual-rows" ref={listRef} aria-label={t.listLabel}>
-						{sorted.map((p) => {
-							const { row } = p;
-							const base = `${ids}-${p.index}`;
-							const chartId = `${base}-chart`;
-							const showAcc =
-								Boolean(p.accError) &&
-								(submitted || touched.has(`${row.key}:acc`));
-							const showScore =
-								Boolean(p.scoreError) &&
-								(submitted || touched.has(`${row.key}:score`));
-							const estimatedHint = p.score === null && p.estimated != null;
-							return (
-								<li
-									key={row.key}
-									className="manual-row"
-									data-invalid={showAcc || showScore ? "true" : undefined}
-								>
-									<div className="manual-song">
-										<span className={`chart-level chart-level-${row.rank}`}>
-											<span>{row.rank}</span>
-											{p.difficulty != null ? (
-												<span>{p.difficulty.toFixed(1)}</span>
-											) : null}
-										</span>
-										<span className="manual-song-title">{p.song}</span>
-										<span id={chartId} hidden>
-											{p.chart}
-										</span>
-									</div>
-									<div className="manual-cell manual-acc">
-										<label
-											className="manual-label"
-											id={`${base}-acc-l`}
-											htmlFor={`${base}-acc`}
+					{displayed.length ? (
+						<>
+							<div className="manual-cols" aria-hidden="true">
+								<span>{m.score.chart}</span>
+								<span className="num">{t.acc}</span>
+								<span className="num">{t.score}</span>
+								<span>{t.fc}</span>
+								<span className="num">{t.rks}</span>
+								<span />
+							</div>
+							<ul
+								className="manual-rows"
+								ref={listRef}
+								aria-label={t.listLabel}
+							>
+								{displayed.map((p) => {
+									const { row } = p;
+									const base = `${ids}-${p.index}`;
+									const chartId = `${base}-chart`;
+									const showAcc =
+										Boolean(p.accError) &&
+										(submitted || touched.has(`${row.key}:acc`));
+									const showScore =
+										Boolean(p.scoreError) &&
+										(submitted || touched.has(`${row.key}:score`));
+									const estimatedHint = p.score === null && p.estimated != null;
+									return (
+										<li
+											key={row.key}
+											className="manual-row"
+											data-invalid={showAcc || showScore ? "true" : undefined}
 										>
-											{t.acc}
-										</label>
-										<input
-											id={`${base}-acc`}
-											data-row={row.key}
-											data-field="acc"
-											className="input"
-											type="text"
-											inputMode="decimal"
-											autoComplete="off"
-											aria-labelledby={`${base}-acc-l ${chartId}`}
-											aria-invalid={showAcc || undefined}
-											aria-describedby={showAcc ? `${base}-acc-e` : undefined}
-											value={row.acc}
-											onBlur={() => touch(row.key, "acc")}
-											onChange={(e) =>
-												patch(row.key, {
-													acc: e.target.value
-														.replace(/[^\d.]/g, "")
-														.slice(0, 10),
-												})
-											}
-										/>
-										{showAcc ? (
-											<span className="field-error" id={`${base}-acc-e`}>
-												{p.accError}
-											</span>
-										) : null}
-									</div>
-									<div className="manual-cell manual-score">
-										<label
-											className="manual-label"
-											id={`${base}-score-l`}
-											htmlFor={`${base}-score`}
-										>
-											{t.score}
-										</label>
-										<input
-											id={`${base}-score`}
-											data-row={row.key}
-											data-field="score"
-											className="input"
-											type="text"
-											inputMode="numeric"
-											autoComplete="off"
-											placeholder={
-												p.estimated != null ? String(p.estimated) : "—"
-											}
-											aria-labelledby={`${base}-score-l ${chartId}`}
-											aria-invalid={showScore || undefined}
-											aria-describedby={
-												showScore
-													? `${base}-score-e`
-													: estimatedHint
-														? `${base}-score-h`
-														: undefined
-											}
-											value={row.score}
-											onBlur={() => touch(row.key, "score")}
-											onChange={(e) =>
-												patch(row.key, {
-													score: e.target.value.replace(/\D/g, "").slice(0, 7),
-												})
-											}
-										/>
-										{showScore ? (
-											<span className="field-error" id={`${base}-score-e`}>
-												{p.scoreError}
-											</span>
-										) : estimatedHint ? (
-											<span className="manual-estimated" id={`${base}-score-h`}>
-												{t.scoreEstimated}
-											</span>
-										) : null}
-									</div>
-									<div className="manual-cell manual-fc">
-										<label className="manual-fc-toggle">
-											<input
-												type="checkbox"
-												data-row={row.key}
-												data-field="fc"
-												aria-labelledby={`${base}-fc-l ${chartId}`}
-												checked={p.fc}
-												disabled={p.acc === 100}
-												onChange={(e) =>
-													patch(row.key, { fc: e.target.checked })
-												}
-											/>
-											<span id={`${base}-fc-l`}>{t.fc}</span>
-										</label>
-									</div>
-									<div className="manual-end">
-										<p className="manual-cell manual-rks">
-											<span className="manual-label">{t.rks} </span>
-											<span className="manual-rks-value">
-												{p.rks != null ? p.rks.toFixed(2) : "—"}
-											</span>
-										</p>
-										<div className="manual-cell manual-remove">
-											<button
-												type="button"
-												className="btn btn-quiet btn-icon"
-												data-row={row.key}
-												data-field="remove"
-												aria-label={t.removeRow.replaceAll("{chart}", p.chart)}
-												title={t.remove}
-												onClick={() => remove(row.key)}
-											>
-												<Trash size={18} aria-hidden />
-											</button>
-										</div>
-									</div>
-								</li>
-							);
-						})}
-					</ul>
+											<div className="manual-song">
+												<span className={`chart-level chart-level-${row.rank}`}>
+													<span>{row.rank}</span>
+													{p.difficulty != null ? (
+														<span>{p.difficulty.toFixed(1)}</span>
+													) : null}
+												</span>
+												<span className="manual-song-title">{p.song}</span>
+												<span id={chartId} hidden>
+													{p.chart}
+												</span>
+											</div>
+											<div className="manual-cell manual-acc">
+												<label
+													className="manual-label"
+													id={`${base}-acc-l`}
+													htmlFor={`${base}-acc`}
+												>
+													{t.acc}
+												</label>
+												<input
+													id={`${base}-acc`}
+													data-row={row.key}
+													data-field="acc"
+													className="input"
+													type="text"
+													inputMode="decimal"
+													autoComplete="off"
+													aria-labelledby={`${base}-acc-l ${chartId}`}
+													aria-invalid={showAcc || undefined}
+													aria-describedby={
+														showAcc ? `${base}-acc-e` : undefined
+													}
+													value={row.acc}
+													onBlur={() => touch(row.key, "acc")}
+													onChange={(e) =>
+														patch(row.key, {
+															acc: e.target.value
+																.replace(/[^\d.]/g, "")
+																.slice(0, 10),
+														})
+													}
+												/>
+												{showAcc ? (
+													<span className="field-error" id={`${base}-acc-e`}>
+														{p.accError}
+													</span>
+												) : null}
+											</div>
+											<div className="manual-cell manual-score">
+												<label
+													className="manual-label"
+													id={`${base}-score-l`}
+													htmlFor={`${base}-score`}
+												>
+													{t.score}
+												</label>
+												<input
+													id={`${base}-score`}
+													data-row={row.key}
+													data-field="score"
+													className="input"
+													type="text"
+													inputMode="numeric"
+													autoComplete="off"
+													placeholder={
+														p.estimated != null ? String(p.estimated) : "—"
+													}
+													aria-labelledby={`${base}-score-l ${chartId}`}
+													aria-invalid={showScore || undefined}
+													aria-describedby={
+														showScore
+															? `${base}-score-e`
+															: estimatedHint
+																? `${base}-score-h`
+																: undefined
+													}
+													value={row.score}
+													onBlur={() => touch(row.key, "score")}
+													onChange={(e) =>
+														patch(row.key, {
+															score: e.target.value
+																.replace(/\D/g, "")
+																.slice(0, 7),
+														})
+													}
+												/>
+												{showScore ? (
+													<span className="field-error" id={`${base}-score-e`}>
+														{p.scoreError}
+													</span>
+												) : estimatedHint ? (
+													<span
+														className="manual-estimated"
+														id={`${base}-score-h`}
+													>
+														{t.scoreEstimated}
+													</span>
+												) : null}
+											</div>
+											<div className="manual-cell manual-fc">
+												<label className="manual-fc-toggle">
+													<input
+														type="checkbox"
+														data-row={row.key}
+														data-field="fc"
+														aria-labelledby={`${base}-fc-l ${chartId}`}
+														checked={p.fc}
+														disabled={p.acc === 100}
+														onChange={(e) =>
+															patch(row.key, { fc: e.target.checked })
+														}
+													/>
+													<span id={`${base}-fc-l`}>{t.fc}</span>
+												</label>
+											</div>
+											<div className="manual-end">
+												<p className="manual-cell manual-rks">
+													<span className="manual-label">{t.rks} </span>
+													<span className="manual-rks-value">
+														{p.rks != null ? p.rks.toFixed(2) : "—"}
+													</span>
+												</p>
+												<div className="manual-cell manual-remove">
+													<button
+														type="button"
+														className="btn btn-quiet btn-icon"
+														data-row={row.key}
+														data-field="remove"
+														aria-label={t.removeRow.replaceAll(
+															"{chart}",
+															p.chart,
+														)}
+														title={t.remove}
+														onClick={() => remove(row.key)}
+													>
+														<Trash size={18} aria-hidden />
+													</button>
+												</div>
+											</div>
+										</li>
+									);
+								})}
+							</ul>
+						</>
+					) : (
+						<p className="manual-empty">{t.filterEmpty}</p>
+					)}
 				</>
 			) : catalog.status === "failed" ? null : (
 				<p className="manual-empty">{t.empty}</p>

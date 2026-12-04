@@ -21,6 +21,7 @@ export type SongPersonalData = {
 	state: "signed-out" | "unbound" | "ok";
 	rows: YourScore[];
 	similarPlayed?: Record<string, { status: ChartStatus; acc: number }>;
+	practiceRanks?: string[];
 };
 
 const EMPTY: SongPersonalData = { state: "signed-out", rows: [] };
@@ -50,6 +51,7 @@ export function SongPersonalProvider({
 					state?: "unbound" | "ok";
 					rows?: YourScore[];
 					similarPlayed?: Record<string, { status: ChartStatus; acc: number }>;
+					practiceRanks?: string[];
 				};
 				if (ac.signal.aborted) return;
 				if (body.state === "unbound") {
@@ -59,6 +61,9 @@ export function SongPersonalProvider({
 						state: "ok",
 						rows: Array.isArray(body.rows) ? body.rows : [],
 						similarPlayed: body.similarPlayed,
+						practiceRanks: Array.isArray(body.practiceRanks)
+							? body.practiceRanks
+							: [],
 					});
 				}
 			})
@@ -157,7 +162,11 @@ export function SongPersonalSections({
 								</Link>
 							</p>
 						) : personal.rows.length ? (
-							<SongYourScores id={id} rows={personal.rows} />
+							<SongYourScores
+								id={id}
+								rows={personal.rows}
+								practiceRanks={personal.practiceRanks}
+							/>
 						) : (
 							<p className="callout">{t.yoursNone}</p>
 						)}

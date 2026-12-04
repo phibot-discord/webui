@@ -592,7 +592,7 @@ export function GuessGame({
 		const timed = resultText(
 			`${t.shareLabel} ${daily ? day : ""}`.trim(),
 			state,
-			`${window.location.origin}/guess${daily ? "" : `?p=${puzzle}`}`,
+			`${window.location.origin}/guess${live ? "" : `?p=${puzzle}`}`,
 		);
 		try {
 			await navigator.clipboard.writeText(timed);

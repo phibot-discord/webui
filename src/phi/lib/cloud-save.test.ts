@@ -70,7 +70,7 @@ function fakeCloud(
 			new Response(JSON.stringify(v), { status });
 		if (u.href === `${CN}/users/me`)
 			return json({ objectId: "cnUser", nickname: "CN Player" });
-		if (u.pathname === "/1.1/gamesaves/" && method === "GET")
+		if (u.pathname === "/1.1/gamesaves" && method === "GET")
 			return json({ results: row ? [row] : [] });
 		if (u.pathname === "/1.1/fileTokens")
 			return json({

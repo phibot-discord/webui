@@ -34,6 +34,7 @@ export function TagGlossary({
 		name: localizeChartTagName(cat.name, locale),
 		description: localizeChartTagDescription(cat.name, cat.description, locale),
 		tags: (cat.children ?? []).map((tag) => ({
+			id: tag.id,
 			key: tag.name,
 			name: localizeChartTagName(tag.name, locale),
 			description: localizeChartTagDescription(
@@ -175,7 +176,18 @@ export function TagGlossary({
 											const clip = clips[tag.key];
 											return (
 												<div key={tag.key}>
-													<dt>{tag.name}</dt>
+													<dt>
+														{tag.id != null ? (
+															<Link
+																href={`/charts?tag=${tag.id}`}
+																prefetch={false}
+															>
+																{tag.name}
+															</Link>
+														) : (
+															tag.name
+														)}
+													</dt>
 													{tag.description ? <dd>{tag.description}</dd> : null}
 													{clip ? (
 														<dd className="tag-clip-row">

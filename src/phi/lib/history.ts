@@ -90,6 +90,24 @@ export async function applySaveToHistory(
 	return history;
 }
 
+/** Copies or merges score/RKS history from `fromToken` into `toToken` so token changes keep history */
+export async function carrySaveHistory(
+	db: Kv,
+	fromToken: string | null | undefined,
+	toToken: string,
+): Promise<boolean> {
+	if (!fromToken || !toToken || fromToken === toToken) return false;
+	const [fromRaw, toRaw] = await Promise.all([
+		readSaveHistoryRaw(db, fromToken),
+		readSaveHistoryRaw(db, toToken),
+	]);
+	if (!fromRaw) return false;
+	const from = parseSaveHistory(fromRaw);
+	const merged = toRaw ? parseSaveHistory(toRaw).merge(from) : from;
+	await db.set(historyKey(toToken), JSON.stringify(serializeHistory(merged)));
+	return true;
+}
+
 export async function loadHisb30Snaps(
 	db: Kv,
 	userId: string,
@@ -272,6 +290,9 @@ export type UpdateTile = {
 	date_old?: Date;
 	rks_new: number;
 	rks_old: number;
+	difficulty?: number;
+	chartId?: string;
+	inB30?: boolean;
 };
 
 export type UpdateBox = {

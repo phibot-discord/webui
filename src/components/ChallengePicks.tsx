@@ -60,10 +60,19 @@ export function ChallengePicks({ view }: { view: ChallengeView }) {
 																{c.rank}
 															</span>
 															{c.level}
-															<Link href={songPath(c.id)} prefetch={false}>
+															<Link
+																href={`${songPath(c.id)}?lv=${c.rank}`}
+																prefetch={false}
+															>
 																{view.songs[c.id] ?? c.id}
 															</Link>
-															<span className="muted">{c.acc.toFixed(2)}%</span>
+															<Link
+																className="muted"
+																href={`/score?chart=${encodeURIComponent(`${c.id}:${c.rank}`)}&acc=${c.acc.toFixed(2)}&mode=challenge`}
+																prefetch={false}
+															>
+																{c.acc.toFixed(2)}%
+															</Link>
 														</li>
 													))}
 												</ul>

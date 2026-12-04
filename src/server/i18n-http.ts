@@ -68,7 +68,7 @@ export async function localizedRetryAfter(seconds: number, key: ErrorKey) {
 }
 
 export async function localizedRenderError(err: {
-	error: ErrorCode;
+	error: ErrorCode | string;
 	status: number;
 	retryAfter?: number;
 	detail?: string;

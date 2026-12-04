@@ -4,6 +4,7 @@ import { evictOldest, evictToBudget } from "@/phi/lib/lru";
 import { listAssetPrefix } from "./assets";
 import { runInBackground } from "./background";
 import { parseCachedHeight } from "./card-image-cache";
+import { CARD_KINDS, cardCacheKind } from "./card-kinds";
 import {
 	type CardLookupState,
 	lookupCardObject,
@@ -318,6 +319,37 @@ export async function dropUserCards(userId: string): Promise<void> {
 	} catch (err) {
 		logger.warn(
 			`card cache drop skipped: ${err instanceof Error ? err.message : err}`,
+		);
+	}
+}
+
+/** Drops only the user's cached Phira cards (`cards/<user>/phira-*`) without touching Phigros cards */
+export async function dropUserPhiraCards(userId: string): Promise<void> {
+	const dir = userCardDir(userId);
+	const prefix = `${dir}phira-`;
+	for (const k of knownStored.keys()) {
+		if (k.startsWith(prefix)) knownStored.delete(k);
+	}
+	for (const k of cleanedDirs.keys()) {
+		if (k.startsWith(prefix)) cleanedDirs.delete(k);
+	}
+	if (!cacheReady()) return;
+	try {
+		if (cardLinksReady()) {
+			const dirs = [
+				...new Set(
+					CARD_KINDS.map((kind) => `${dir}phira-${cardCacheKind(kind)}/`),
+				),
+			];
+			await poolAll(dirs, 4, async (d) => {
+				await purgeCardPrefix(d);
+			});
+		} else {
+			await deleteCardKeys(prefix);
+		}
+	} catch (err) {
+		logger.warn(
+			`phira card cache drop skipped: ${err instanceof Error ? err.message : err}`,
 		);
 	}
 }

@@ -139,3 +139,24 @@ test("backdated save with changed money inserts into history and preserves V-sha
 	assert.equal(line.data_history[0]?.[3], 100);
 	assert.equal(line.data_history[1]?.[3], 0);
 });
+
+test("SaveHistory.merge combines timelines chronologically and deduplicates equal entries", () => {
+	const older = new SaveHistory(null);
+	older.update(new Save(payloadOn(1, { money: [1, 0, 0, 0, 0] }, 14.5, 101)));
+	older.update(new Save(payloadOn(2, { money: [2, 0, 0, 0, 0] }, 14.8, 102)));
+
+	const newer = new SaveHistory(null);
+	newer.update(new Save(payloadOn(2, { money: [2, 0, 0, 0, 0] }, 14.8, 102)));
+	newer.update(new Save(payloadOn(3, { money: [3, 0, 0, 0, 0] }, 15.1, 103)));
+
+	newer.merge(older);
+	assert.deepEqual(linesOf(newer), {
+		data: [
+			[1, 0, 0, 0, 0],
+			[2, 0, 0, 0, 0],
+			[3, 0, 0, 0, 0],
+		],
+		rks: [14.5, 14.8, 15.1],
+		challengeModeRank: [101, 102, 103],
+	});
+});

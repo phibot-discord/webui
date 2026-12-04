@@ -22,6 +22,7 @@
                 {{if added_rks_notes[0]}} <span
                     style="color: {{added_rks_notes[0].includes('+')?'gold':'red'}};">{{added_rks_notes[0]}}</span>{{/if}}
             </p>
+            {{if !phira}}
             <div class="Challenge">
                 <p>ChallengeMode:</p>
                 {{if dan}}
@@ -34,6 +35,7 @@
                     <p>{{ChallengeModeRank}}</p>
                 </div>
             </div>
+            {{/if}}
             <p>Date: {{Date}}</p>
         </div>
         <div class="rks_line">

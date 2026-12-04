@@ -194,6 +194,23 @@ export function ChartPreview({
 	);
 	const linkedRef = useRef<PreviewLink | null>(null);
 	linkedRef.current = linked;
+	useEffect(() => {
+		const onSeek = (e: Event) => {
+			const d = (e as CustomEvent<PreviewLink>).detail;
+			if (!d) return;
+			applyUrlLink(d);
+			if (
+				d.at !== undefined &&
+				player.current &&
+				(!d.version || d.version === versionId) &&
+				(!d.rank || d.rank === rank)
+			) {
+				player.current.seek(d.at);
+			}
+		};
+		window.addEventListener("phi:preview-seek", onSeek);
+		return () => window.removeEventListener("phi:preview-seek", onSeek);
+	}, [applyUrlLink, versionId, rank]);
 	const [linkDone, setLinkDone] = useState(false);
 	const linkTimer = useRef<number | undefined>(undefined);
 	const level = levels.find((l) => l.rank === rank) ?? levels[0];

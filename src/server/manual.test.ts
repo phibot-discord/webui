@@ -320,3 +320,53 @@ test("a manual score of 0 keeps the chart, scored from its accuracy", () => {
 	assert.equal(records[0]?.score, estimateScore(99, false));
 	assert.ok(save.saveInfo.summary.rankingScore > 0);
 });
+
+test("manual profile fields (challenge, avatar, selfIntro) normalize and carry into SavePayload", () => {
+	seedCatalog();
+	getInfo.avatarid = ["Introduction", "Cipher1"];
+	const out = normalizeManualInput(
+		{
+			playerId: "Yue",
+			records: [{ id: "Credits.Frums.0", rank: "IN", acc: 99 }],
+			challengeModeRank: 448,
+			avatar: "Cipher1",
+			selfIntro: "  hello world  ",
+		},
+		"P",
+	);
+	assert.ok(!("error" in out));
+	if ("error" in out) return;
+	assert.equal(out.challengeModeRank, 448);
+	assert.equal(out.avatar, "Cipher1");
+	assert.equal(out.selfIntro, "hello world");
+
+	const badChallenge = normalizeManualInput(
+		{ records: [], challengeModeRank: 699 },
+		"P",
+	);
+	assert.ok("error" in badChallenge && badChallenge.error === "bad_request");
+
+	const badAvatar = normalizeManualInput(
+		{ records: [], avatar: "NotAnAvatar" },
+		"P",
+	);
+	assert.ok("error" in badAvatar && badAvatar.error === "bad_request");
+
+	const payload = manualSavePayload(
+		{
+			v: 1,
+			playerId: "Yue",
+			updatedAt: "2026-09-20T10:00:00.000Z",
+			rks: 15,
+			records: [],
+			challengeModeRank: 448,
+			avatar: "Cipher1",
+			selfIntro: "hello world",
+		},
+		"u1",
+	);
+	assert.equal(payload.saveInfo?.summary?.challengeModeRank, 448);
+	assert.equal(payload.saveInfo?.summary?.avatar, "Cipher1");
+	assert.equal(payload.gameuser?.avatar, "Cipher1");
+	assert.equal(payload.gameuser?.selfIntro, "hello world");
+});

@@ -87,6 +87,11 @@ const COPY = {
 		bandPhiDesc: "Your best All Perfect charts",
 		bandBest: "Best 27",
 		bandBestDesc: "Highest single-chart RKS",
+		phiraDesc: "Best 20 + Recent 10 make up your Phira RKS",
+		bandBest20: "Best 20 · B1–B20",
+		bandBest20Desc: "Highest single-chart RKS",
+		bandRecent10: "Recent 10 · R1–R10",
+		bandRecent10Desc: "Recent ranked plays counted in RKS",
 		emptyPhi: "No Phi chart yet",
 		overflow: "Overflow",
 		overflowB30: "Not counted toward RKS",
@@ -132,6 +137,11 @@ const COPY = {
 		bandPhiDesc: "最高的 AP 谱面",
 		bandBest: "Best 27",
 		bandBestDesc: "单曲 RKS 最高的 27 张",
+		phiraDesc: "最佳 20 + 最近 10 构成你的 Phira RKS",
+		bandBest20: "Best 20 · B1–B20",
+		bandBest20Desc: "单曲 RKS 最高的 20 张",
+		bandRecent10: "Recent 10 · R1–R10",
+		bandRecent10Desc: "计入 RKS 的近期排名成绩",
 		emptyPhi: "暂无 Phi 谱面",
 		overflow: "溢出",
 		overflowB30: "不计入 RKS",
@@ -177,6 +187,11 @@ const COPY = {
 		bandPhiDesc: "最高の AP 譜面",
 		bandBest: "Best 27",
 		bandBestDesc: "譜面別 RKS の上位",
+		phiraDesc: "Best 20 + Recent 10 で Phira RKS が決まります",
+		bandBest20: "Best 20 · B1–B20",
+		bandBest20Desc: "譜面別 RKS の上位 20 譜面",
+		bandRecent10: "Recent 10 · R1–R10",
+		bandRecent10Desc: "RKS に含まれる最近のランク記録",
 		emptyPhi: "Phi 譜面はまだありません",
 		overflow: "枠外",
 		overflowB30: "RKS に含まれない",
@@ -214,6 +229,9 @@ type LooseRow = {
 	accRank?: unknown;
 	accRanks?: unknown;
 	cross?: unknown;
+	poolKind?: unknown;
+	slotLabel?: unknown;
+	num?: unknown;
 };
 
 export type FittedTitle = { lines: string[]; px: number; clip: boolean };
@@ -376,6 +394,8 @@ function songRow(
 		zebra: boolean;
 		titleW: number;
 		noPush: string;
+		rankPre?: string;
+		rankNum?: string;
 	},
 ): TableRow {
 	const rank = str(row.rank);
@@ -396,8 +416,8 @@ function songRow(
 	return {
 		type: "row",
 		cls,
-		rankPre: opts.phi ? "P" : "#",
-		rankNum: String(opts.index + 1),
+		rankPre: opts.rankPre ?? (opts.phi ? "P" : "#"),
+		rankNum: opts.rankNum ?? String(opts.index + 1),
 		empty: false,
 		ill: str(row.illustration),
 		lines: title.lines,
@@ -451,7 +471,7 @@ function emptyPhiRow(index: number, zebra: boolean, label: string): TableRow {
 }
 
 export function tableItems(
-	data: { phi?: unknown; b19_list?: unknown },
+	data: { phi?: unknown; b19_list?: unknown; poolMode?: unknown },
 	kind: TableKind,
 	copy: TableCopy,
 	noPush: string,
@@ -463,16 +483,107 @@ export function tableItems(
 	mainCount: number;
 } {
 	const crossList = kind === "ct30";
-	const hasPhi = kind === "b30" && Array.isArray(data.phi);
+	const phiraPool = kind === "b30" && data.poolMode === "phira";
+	const hasPhi = !phiraPool && kind === "b30" && Array.isArray(data.phi);
 	const hasPush = kind === "b30" || crossList;
 	const titleW = hasPush ? TITLE_W.push : TITLE_W.wide;
 	const phi = hasPhi ? (data.phi as unknown[]).slice(0, 3) : [];
 	const best = (Array.isArray(data.b19_list) ? data.b19_list : []).filter(
 		(r): r is LooseRow => Boolean(r && typeof r === "object"),
 	);
-	const cutoff = crossList ? Number.POSITIVE_INFINITY : hasPhi ? 27 : 30;
 	const items: TableItem[] = [];
 	const rows: LooseRow[] = [];
+	if (phiraPool) {
+		const bestRows = best.filter((r) => r.poolKind === "best");
+		const recentRows = best.filter((r) => r.poolKind === "recent");
+		const overRows = best.filter(
+			(r) => r.poolKind !== "best" && r.poolKind !== "recent",
+		);
+		items.push({
+			type: "band",
+			cls: "is-best",
+			label: copy.bandBest20,
+			desc: copy.bandBest20Desc,
+		});
+		bestRows.forEach((row, i) => {
+			rows.push(row);
+			items.push(
+				songRow(row, {
+					phi: false,
+					index: i,
+					over: false,
+					zebra: i % 2 === 1,
+					titleW,
+					noPush,
+					rankPre: "B",
+					rankNum: String(i + 1),
+				}),
+			);
+		});
+		if (!bestRows.length) items.push({ type: "note", text: noRows });
+		else if (bestRows.length < 20)
+			items.push({
+				type: "note",
+				text: fill(copy.filled, { n: bestRows.length, cap: 20 }),
+			});
+		items.push({
+			type: "band",
+			cls: "is-phi",
+			label: copy.bandRecent10,
+			desc: copy.bandRecent10Desc,
+		});
+		recentRows.forEach((row, i) => {
+			rows.push(row);
+			items.push(
+				songRow(row, {
+					phi: true,
+					index: i,
+					over: false,
+					zebra: i % 2 === 1,
+					titleW,
+					noPush,
+					rankPre: "R",
+					rankNum: String(i + 1),
+				}),
+			);
+		});
+		if (!recentRows.length) items.push({ type: "note", text: noRows });
+		else if (recentRows.length < 10)
+			items.push({
+				type: "note",
+				text: fill(copy.filled, { n: recentRows.length, cap: 10 }),
+			});
+		if (overRows.length) {
+			items.push({
+				type: "divider",
+				label: copy.overflow,
+				desc: copy.overflowB30,
+			});
+			overRows.forEach((row, i) => {
+				rows.push(row);
+				const n = num(row.num) || bestRows.length + recentRows.length + i + 1;
+				items.push(
+					songRow(row, {
+						phi: false,
+						index: n - 1,
+						over: true,
+						zebra: i % 2 === 1,
+						titleW,
+						noPush,
+						rankPre: "#",
+						rankNum: String(n),
+					}),
+				);
+			});
+		}
+		return {
+			items,
+			rows,
+			hasPush,
+			mainCount: bestRows.length + recentRows.length,
+		};
+	}
+	const cutoff = crossList ? Number.POSITIVE_INFINITY : hasPhi ? 27 : 30;
 	if (hasPhi) {
 		items.push({
 			type: "band",
@@ -595,6 +706,7 @@ export function analysisView(
 	raw: unknown,
 	opts: {
 		hasPhi: boolean;
+		phiraPool?: boolean;
 		copy: TableCopy;
 		t: AnalysisCopy;
 		mainCount?: number;
@@ -628,16 +740,25 @@ export function analysisView(
 	for (let i = slots.length; i < cap; i++)
 		bars.push({ cls: "is-empty", h: 2, label: "" });
 	const hasPhiBars = bars.some((b) => b.cls === "is-phi");
-	const bestRange = `#1–#${bestSlots}`;
-	const legend = [
-		...(hasPhiBars ? [{ cls: "is-phi", text: "P1–P3" }] : []),
-		{
-			cls: "is-best",
-			text: truncated
-				? fill(opts.copy.legendOf, { range: bestRange, n: opts.mainCount ?? 0 })
-				: bestRange,
-		},
-	];
+	const phiBarCount = bars.filter((b) => b.cls === "is-phi").length;
+	const bestRange = opts.phiraPool ? `B1–B${bestSlots}` : `#1–#${bestSlots}`;
+	const legend = opts.phiraPool
+		? [
+				...(bestSlots ? [{ cls: "is-best", text: bestRange }] : []),
+				...(hasPhiBars ? [{ cls: "is-phi", text: `R1–R${phiBarCount}` }] : []),
+			]
+		: [
+				...(hasPhiBars ? [{ cls: "is-phi", text: "P1–P3" }] : []),
+				{
+					cls: "is-best",
+					text: truncated
+						? fill(opts.copy.legendOf, {
+								range: bestRange,
+								n: opts.mainCount ?? 0,
+							})
+						: bestRange,
+				},
+			];
 	const ta = a.tagAnalysis;
 	const strong = tagList(ta?.strong);
 	const weak = tagList(ta?.weak);
@@ -729,15 +850,17 @@ export function prepareTable(
 	const hasAvg = rows.some(
 		(r) => rankLines(r).length || (r.accAvg != null && r.accAvg !== ""),
 	);
-	const hasPhi = kind === "b30" && Array.isArray(data.phi);
+	const phiraPool = kind === "b30" && data.poolMode === "phira";
+	const hasPhi = !phiraPool && kind === "b30" && Array.isArray(data.phi);
 	return {
 		kind,
 		copy: kind === "ct30" ? { ...copy, colRks: copy.colGap } : copy,
 		title: copy.title[kind],
-		desc: copy.desc[kind],
+		desc: phiraPool ? copy.phiraDesc : copy.desc[kind],
 		chips: chipTexts(data.chips),
 		saved: str(data.Date),
 		avatar: str(user.avatar),
+		avatarSrc: str(user.avatarSrc),
 		nameHtml,
 		namePx: name.px,
 		nameClip: name.clip,
@@ -765,6 +888,7 @@ export function prepareTable(
 		items,
 		analysis: analysisView(data.b30Analysis, {
 			hasPhi,
+			phiraPool,
 			mainCount,
 			copy,
 			t: {

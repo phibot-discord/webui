@@ -54,7 +54,10 @@ export function SimilarCharts({
 						{rows.map((r) => (
 							<tr key={`${r.id}:${r.rank}`}>
 								<th scope="row" className="data-song">
-									<Link href={songPath(r.id)} prefetch={false}>
+									<Link
+										href={`${songPath(r.id)}?lv=${r.rank}`}
+										prefetch={false}
+									>
 										{r.title}
 									</Link>
 								</th>

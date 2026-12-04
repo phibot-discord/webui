@@ -36,6 +36,7 @@ test("rooms keep names only and mark the host across id types", () => {
 			locked: true,
 			cycle: false,
 			chart: "星降る夜と一輪の花",
+			chartId: "69901",
 			players: [
 				{ name: "泪稚苒", host: true },
 				{ name: "聆碎a", host: false },
@@ -47,6 +48,7 @@ test("rooms keep names only and mark the host across id types", () => {
 			locked: false,
 			cycle: true,
 			chart: null,
+			chartId: null,
 			players: [],
 		},
 	]);

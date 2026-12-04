@@ -15,14 +15,22 @@ import {
 	ShareNetwork,
 	SlidersHorizontal,
 } from "@/components/icons";
+import { PhiraSongPicker } from "@/components/PhiraSongPicker";
 import { SongPicker } from "@/components/SongPicker";
 import { useI18n } from "@/i18n/provider";
 import type { CardStats } from "@/lib/card-stats";
+import type { PhiraChartOption } from "@/lib/phira-account";
 import { bumpCardReload } from "@/lib/save-refresh";
 import { prepareShareImage } from "@/lib/share-image";
 import type { CardStyle } from "@/phi/lib/card-styles";
-import type { B30AvgKind, RankBandShow, RankScope } from "@/phi/lib/notes";
+import type {
+	B30AvgColor,
+	B30AvgKind,
+	RankBandShow,
+	RankScope,
+} from "@/phi/lib/notes";
 import {
+	type B30Filter,
 	type CardKind,
 	clampCount,
 	SONG_LEVELS,
@@ -58,7 +66,9 @@ type StageProps = {
 	rks: string;
 	counted: boolean;
 	initialCount: number;
+	initialFilter?: B30Filter;
 	tagProfile?: { on: boolean };
+	b30Analysis?: { on: boolean };
 	recordStats?: { on: boolean };
 	stddevExcludeP3?: { on: boolean };
 	persist?: boolean;
@@ -67,15 +77,66 @@ type StageProps = {
 	styles?: readonly CardStyle[];
 	initialStyle?: CardStyle;
 	initialPeer?: B30AvgKind;
+	initialPeerColor?: B30AvgColor;
 	initialRankScope?: RankScope;
 	initialRankBandShow?: RankBandShow;
 	initialPeerWait?: boolean;
+	apiLookup?: { on: boolean };
 	song?: { chart: string; level: SongLevel };
+	phiraSong?: { chartId?: number; played: PhiraChartOption[] };
 };
 
 export function CardStage(props: StageProps) {
+	if (props.phiraSong) {
+		return <PhiraSongStage {...props} phiraSong={props.phiraSong} />;
+	}
 	if (props.song) return <SongStage {...props} song={props.song} />;
 	return <StageBody {...props} />;
+}
+
+function PhiraSongStage(
+	props: StageProps & {
+		phiraSong: { chartId?: number; played: PhiraChartOption[] };
+	},
+) {
+	const { m } = useI18n();
+	const [chartId, setChartId] = useState<number | undefined>(
+		props.phiraSong.chartId,
+	);
+	const [chartName, setChartName] = useState<string | undefined>(() => {
+		if (props.phiraSong.chartId == null) return undefined;
+		return props.phiraSong.played.find((c) => c.id === props.phiraSong.chartId)
+			?.name;
+	});
+
+	const onPick = useCallback((picked: PhiraChartOption) => {
+		setChartId(picked.id);
+		setChartName(picked.name);
+		setParam("chart", String(picked.id));
+	}, []);
+
+	return (
+		<>
+			<PhiraSongPicker
+				played={props.phiraSong.played}
+				chartId={chartId}
+				onPick={onPick}
+			/>
+			{chartId != null ? (
+				<StageBody
+					{...props}
+					phiraChartId={chartId}
+					songName={chartName || `#${chartId}`}
+				/>
+			) : (
+				<div className="card-empty">
+					<ListMagnifyingGlass aria-hidden="true" size={36} />
+					<h2>{m.phiraAccount.songEmptyTitle}</h2>
+					<p>{m.phiraAccount.songEmpty}</p>
+				</div>
+			)}
+		</>
+	);
 }
 
 function SongStage(
@@ -142,7 +203,9 @@ function StageBody({
 	rks,
 	counted,
 	initialCount,
+	initialFilter,
 	tagProfile,
+	b30Analysis,
 	recordStats,
 	stddevExcludeP3,
 	persist = false,
@@ -151,18 +214,26 @@ function StageBody({
 	styles,
 	initialStyle = "classic",
 	initialPeer,
+	initialPeerColor = "blue",
 	initialRankScope = "all",
 	initialRankBandShow = "place",
 	initialPeerWait = false,
+	apiLookup,
 	song,
+	phiraChartId,
 	songName,
 	hold,
-}: StageProps & { songName?: string; hold?: boolean }) {
+}: StageProps & {
+	phiraChartId?: number;
+	songName?: string;
+	hold?: boolean;
+}) {
 	const { locale, m } = useI18n();
 	const panelId = useId();
 	const summaryId = useId();
 	const [open, setOpen] = useState(false);
 	const [count, setCount] = useState(initialCount);
+	const [b30Filter, setB30Filter] = useState<B30Filter>(initialFilter ?? "all");
 	const [stats, setStats] = useState<CardStats>();
 	const [loaded, setLoaded] = useState<{ url: string; src: string }>();
 	const [view, setView] = useState<CardView>();
@@ -190,6 +261,11 @@ function StageBody({
 		tagProfile?.on ?? true,
 		save((on: boolean) => ({ showTagAnalysis: on })),
 	);
+	const analysis = useNoteSetting(
+		b30Analysis?.on ?? true,
+		save((on: boolean) => ({ showB30Analysis: on })),
+		{ onApply: () => bumpCardReload() },
+	);
 	const recStats = useNoteSetting(
 		recordStats?.on ?? true,
 		save((on: boolean) => ({ showRecordStats: on })),
@@ -208,6 +284,11 @@ function StageBody({
 		save((k: B30AvgKind) => ({ b30AvgKind: k })),
 		{ onApply: () => bumpCardReload() },
 	);
+	const peerColor = useNoteSetting<B30AvgColor>(
+		initialPeerColor,
+		save((c: B30AvgColor) => ({ b30AvgColor: c })),
+		{ onApply: () => bumpCardReload() },
+	);
 	const rankScope = useNoteSetting<RankScope>(
 		initialRankScope,
 		save((s: RankScope) => ({ rankScope: s })),
@@ -223,6 +304,11 @@ function StageBody({
 		save((on: boolean) => ({ peerWait: on })),
 		{ onApply: () => bumpCardReload() },
 	);
+	const apiUsage = useNoteSetting(
+		apiLookup?.on ?? true,
+		save((on: boolean) => ({ allowApiUsage: on })),
+		{ onApply: () => bumpCardReload() },
+	);
 
 	const onCount = useCallback((next: number) => {
 		const n = clampCount(String(next));
@@ -230,8 +316,16 @@ function StageBody({
 		setParam("count", String(n));
 	}, []);
 
+	const onB30Filter = useCallback((next: B30Filter) => {
+		setB30Filter(next);
+		setParam("filter", next === "all" ? undefined : next);
+	}, []);
+
 	const u = new URL(srcBase, "http://local.invalid");
 	if (counted) u.searchParams.set("count", String(count));
+	if (initialFilter !== undefined && b30Filter !== "all") {
+		u.searchParams.set("filter", b30Filter);
+	}
 	u.searchParams.set("locale", locale);
 	if (tagProfile) u.searchParams.set("tags", tags.applied ? "1" : "0");
 	if (recordStats) u.searchParams.set("stats", recStats.applied ? "1" : "0");
@@ -242,6 +336,8 @@ function StageBody({
 	if (song) {
 		u.searchParams.set("chart", song.chart);
 		u.searchParams.set("level", song.level);
+	} else if (phiraChartId != null) {
+		u.searchParams.set("chart", String(phiraChartId));
 	}
 	const src = `${u.pathname}${u.search}`;
 
@@ -259,8 +355,13 @@ function StageBody({
 	const filename = [
 		fileSafe(player),
 		kind,
+		initialFilter !== undefined && b30Filter !== "all" ? b30Filter : "",
 		styles && style.applied !== "classic" ? style.applied : "",
-		song ? `${fileSafe(song.chart)}-${song.level}` : "",
+		song
+			? `${fileSafe(song.chart)}-${song.level}`
+			: phiraChartId != null
+				? `phira-${phiraChartId}`
+				: "",
 		today(),
 	]
 		.filter(Boolean)
@@ -274,6 +375,9 @@ function StageBody({
 			: "";
 	const summary = [
 		styles ? m.card.styleNames[style.applied] : "",
+		initialFilter !== undefined && b30Filter !== "all"
+			? m.card.b30FilterNames[b30Filter]
+			: "",
 		counted ? `${m.card.charts} ${count}` : "",
 		size,
 	]
@@ -443,15 +547,20 @@ function StageBody({
 					style={style}
 					count={counted ? count : undefined}
 					onCount={counted ? onCount : undefined}
+					b30Filter={initialFilter !== undefined ? b30Filter : undefined}
+					onB30Filter={initialFilter !== undefined ? onB30Filter : undefined}
 					backgrounds={persist ? backgrounds : undefined}
 					background={persist && backgrounds ? background : undefined}
 					tags={tagProfile ? tags : undefined}
+					b30Analysis={persist && b30Analysis ? analysis : undefined}
 					recordStats={recordStats ? recStats : undefined}
 					stddevExcludeP3={stddevExcludeP3 ? sdExcludeP3 : undefined}
 					peer={persist && initialPeer ? peer : undefined}
+					peerColor={persist && initialPeer ? peerColor : undefined}
 					rankScope={persist && initialPeer ? rankScope : undefined}
 					rankBandShow={persist && initialPeer ? rankBandShow : undefined}
 					peerWait={persist && initialPeer ? peerWait : undefined}
+					apiLookup={persist && apiLookup ? apiUsage : undefined}
 					stats={stats}
 					diagnostics={persist}
 				/>

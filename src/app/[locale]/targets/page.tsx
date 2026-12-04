@@ -55,17 +55,23 @@ export default async function TargetsPage() {
 		const { save } = loaded.bound;
 		const list = inGameSongs(catalog.list);
 		const set = targetSetOf(save, list);
+		const keptKeys = kept.map((k) => practiceKey(k.id, k.rank));
 		return (
 			<Desk {...loaded.desk}>
 				<PracticeList view={practiceView(save, kept, list)} />
-				<TargetsList
-					view={targetsView(save, list, set)}
-					kept={kept.map((k) => practiceKey(k.id, k.rank))}
-				/>
+				<TargetsList view={targetsView(save, list, set)} kept={keptKeys} />
 				<SnapshotLinks view="targets" />
-				<NearMisses view={nearMissesView(save, list, set)} />
-				{votes ? <FormTargets {...formTargetsView(save, list, votes)} /> : null}
-				<TargetSuggestions view={suggestionsView(save, index, list)} />
+				<NearMisses view={nearMissesView(save, list, set)} kept={keptKeys} />
+				{votes ? (
+					<FormTargets
+						{...formTargetsView(save, list, votes)}
+						kept={keptKeys}
+					/>
+				) : null}
+				<TargetSuggestions
+					view={suggestionsView(save, index, list)}
+					kept={keptKeys}
+				/>
 				<ChallengePicks view={challengeView(save, list)} />
 			</Desk>
 		);

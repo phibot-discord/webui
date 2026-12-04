@@ -9,7 +9,7 @@
 	<div class="sc-top">
 		<div class="sc-eyebrow"><div class="sc-mark"></div><p>{{sc.vt.eyebrow}}</p></div>
 		<div class="sc-player">
-			{{if sc.player.avatar}}<img class="sc-avatar" src="{{_res_path}}html/avatar/{{sc.player.avatar}}.png" alt="">{{/if}}
+			{{if sc.player.avatarSrc}}<img class="sc-avatar" src="{{sc.player.avatarSrc}}" alt="">{{else if sc.player.avatar}}<img class="sc-avatar" src="{{_res_path}}html/avatar/{{sc.player.avatar}}.png" alt="">{{/if}}
 			<div class="sc-player-t">
 				<p class="sc-player-n">{{sc.player.name}}</p>
 				{{if sc.player.rks}}<p class="sc-player-r">RKS {{sc.player.rks}}</p>{{/if}}

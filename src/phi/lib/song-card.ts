@@ -69,7 +69,7 @@ type SongRecord = {
 type ApFcCell = { total: number; ap: number; fc: number };
 
 export type SongLevelRow = {
-	level: LbLevel;
+	level: LbLevel | "SP";
 	constant: number;
 	notes?: number;
 	record: SongRecord | null;
@@ -77,9 +77,27 @@ export type SongLevelRow = {
 	apfc: ApFcCell | null;
 };
 
+export type PhiraSongMeta = {
+	chartId: number;
+	ranked: boolean;
+	stable: boolean;
+	rating: number | null;
+	ratingCount: number | null;
+	top15Count: number;
+	top15MinScore: number | null;
+	judges?: {
+		perfect: number;
+		good: number;
+		bad: number;
+		miss: number;
+		maxCombo: number;
+		speed: number;
+	};
+};
+
 export type SongCardData = {
 	id: string;
-	level: LbLevel;
+	level: LbLevel | "SP";
 	title: string;
 	composer: string;
 	charter: string;
@@ -88,7 +106,7 @@ export type SongCardData = {
 	notes?: number;
 	noteKinds: { tap: number; drag: number; hold: number; flick: number } | null;
 	jacket: string;
-	player: { name: string; rks: number; avatar: string };
+	player: { name: string; rks: number; avatar: string; avatarSrc?: string };
 	record: SongRecord | null;
 	overall: Placement | null;
 	band: Placement | null;
@@ -103,6 +121,7 @@ export type SongCardData = {
 		board: LookupState;
 	};
 	asOf: string;
+	phira?: PhiraSongMeta;
 };
 
 type Settled<T> =

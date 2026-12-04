@@ -10,6 +10,7 @@ import { getDataHost } from "@/server/data-host";
 import { jsonEtagResponse, privateJson } from "@/server/http";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
+import { getPracticeList } from "@/server/practice-list";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 import { songPageView, songSimilar } from "@/server/song-page";
 
@@ -41,14 +42,25 @@ export async function GET(request: Request) {
 				);
 				return undefined;
 			});
-		const [got, view] = await Promise.all([
+		const [got, view, practiceList] = await Promise.all([
 			loadBound(host, userId, { memo: true }),
 			songPageView(id, () => undefined),
+			getPracticeList(userId).catch(() => []),
 		]);
 		if (!view) return codeError(404, "not_found");
 		if ("error" in got) return privateJson({ state: "unbound" });
 
-		const etag = cardEtag(["me-song", userId, saveRevision(got.save), view.id]);
+		const practiceRanks = practiceList
+			.filter((item) => item.id === view.id)
+			.map((item) => item.rank)
+			.sort();
+		const etag = cardEtag([
+			"me-song",
+			userId,
+			saveRevision(got.save),
+			view.id,
+			practiceRanks.join(","),
+		]);
 		const history = await historyJob;
 		const records = got.save.gameRecord[view.id] ?? [];
 		const rows: YourScore[] = [];
@@ -95,7 +107,7 @@ export async function GET(request: Request) {
 
 		return jsonEtagResponse(
 			request,
-			JSON.stringify({ state: "ok", rows, similarPlayed }),
+			JSON.stringify({ state: "ok", rows, similarPlayed, practiceRanks }),
 			etag,
 			CACHE,
 		);

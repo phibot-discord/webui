@@ -37,3 +37,13 @@ export function guessHref(game: GuessGame, daily: boolean): string {
 	if (game === "ear") return `/guess?${EAR_PARAM}=${daily ? EAR_DAILY : "new"}`;
 	return daily ? "/guess" : "/guess?p=new";
 }
+
+export function guessDayHref(
+	game: GuessGame,
+	day: string,
+	today: string,
+): string {
+	if (day === today) return guessHref(game, true);
+	if (game === "ear") return `/guess?${EAR_PARAM}=${dailyId(day)}`;
+	return `/guess?p=${dailyId(day)}`;
+}

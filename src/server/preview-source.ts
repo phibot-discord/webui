@@ -36,7 +36,7 @@ export function previewItem(
 		: links(illKey(stem, "low"));
 	return {
 		title: song.song,
-		path: songPath(song.id),
+		path: `${songPath(song.id)}?lv=${level}`,
 		level,
 		constant: cell[0],
 		source: { chart, pack: false, music, ...(cover ? { cover } : {}) },

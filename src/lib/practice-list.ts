@@ -2,7 +2,7 @@ import { LEVEL, type LevelKind } from "@/phi/lib/const";
 
 export const PRACTICE_MAX = 30;
 const PRACTICE_GOALS = ["acc", "fc", "ap"] as const;
-type PracticeGoal = (typeof PRACTICE_GOALS)[number];
+export type PracticeGoal = (typeof PRACTICE_GOALS)[number];
 
 export type PracticeItem = {
 	id: string;
@@ -87,6 +87,25 @@ export function withPracticeItem(
 	const key = practiceKey(item.id, item.rank);
 	const rest = list.filter((x) => practiceKey(x.id, x.rank) !== key);
 	return rest.length >= PRACTICE_MAX ? "full" : [...rest, item];
+}
+
+export function withPracticeItems(
+	list: readonly PracticeItem[],
+	incoming: readonly PracticeItem[],
+): { items: PracticeItem[]; added: number; full: boolean } {
+	let cur = [...list];
+	let added = 0;
+	let full = false;
+	for (const item of incoming) {
+		const next = withPracticeItem(cur, item);
+		if (next === "full") {
+			full = true;
+			continue;
+		}
+		cur = next;
+		added++;
+	}
+	return { items: cur, added, full };
 }
 
 export function withoutPracticeItem(

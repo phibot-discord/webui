@@ -9,6 +9,7 @@ import {
 	practiceId,
 	puzzleKind,
 	shareText,
+	shiftGuessDay,
 } from "./guess";
 
 test("the day turns over at midnight in UTC+8", () => {
@@ -94,4 +95,12 @@ test("a daily id names a real day from the first daily to today", () => {
 	assert.equal(puzzleKind("d-2028-02-29", "2028-03-01"), "daily");
 	assert.equal(puzzleKind("d-2027-02-29", "2027-03-01"), undefined);
 	assert.equal(puzzleKind("d-2026-11-31", "2026-12-31"), undefined);
+});
+
+test("shiftGuessDay steps within the archive window", () => {
+	assert.equal(shiftGuessDay("2026-11-01", -1, "2026-11-10"), "2026-10-31");
+	assert.equal(shiftGuessDay("2026-10-31", -1, "2026-11-10"), undefined);
+	assert.equal(shiftGuessDay("2026-11-09", 1, "2026-11-10"), "2026-11-10");
+	assert.equal(shiftGuessDay("2026-11-10", 1, "2026-11-10"), undefined);
+	assert.equal(shiftGuessDay("2026-11-30", 1, "2026-12-05"), "2026-12-01");
 });

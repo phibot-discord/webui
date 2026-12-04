@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { ManualScores } from "@/components/ManualScores";
 import { localeHref, signInHref } from "@/i18n/server";
+import { getInfo } from "@/phi/lib/get-info";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { loadManual } from "@/server/manual";
 import { pageMetadata } from "@/server/og-meta";
+import { ensureSongInfo } from "@/server/song-info";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +27,17 @@ export default async function ManualPage() {
 		const host = await getDataHost();
 		if (await host.lib.getToken(host.rt, userId))
 			redirect(await localeHref("/me/b30"));
-		const data = await loadManual(host.db, userId);
+		const [data] = await Promise.all([
+			loadManual(host.db, userId),
+			ensureSongInfo().catch(() => undefined),
+		]);
 		return (
 			<main id="content" className="page manual-page">
-				<ManualScores initial={data ?? null} defaultName={name} />
+				<ManualScores
+					initial={data ?? null}
+					defaultName={name}
+					avatars={getInfo.avatarid}
+				/>
 			</main>
 		);
 	});

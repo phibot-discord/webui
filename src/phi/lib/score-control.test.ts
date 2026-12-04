@@ -6,6 +6,7 @@ import {
 	exactScore,
 	hitsTarget,
 	MAX_SCORE,
+	planAccuracy,
 	planScore,
 	SCORE_TOLERANCE,
 	type ScoreMode,
@@ -159,4 +160,52 @@ test("unreachable targets report the nearest reachable scores", () => {
 	assert.ok(res.nearest);
 	assert.equal(res.nearest?.below, 999_685);
 	assert.equal(res.nearest?.above, MAX_SCORE);
+});
+
+test("planAccuracy computes FC Good budget, break budget, and tradeoff rows", () => {
+	// 1000 notes, target 99.50% -> floor((1 - 0.995) * 1000 / 0.35) = floor(14.2857) = 14 Goods (FC)
+	// max Bad/Miss = floor(0.005 * 1000) = 5 breaks
+	const res = planAccuracy(1000, 99.5);
+	assert.ok(res);
+	assert.equal(res.maxGoodsFc, 14);
+	assert.equal(res.maxBadMiss, 5);
+	assert.equal(res.truncated, false);
+	assert.equal(res.rows.length, 6);
+	assert.deepEqual(
+		res.rows.map((r) => [r.badMiss, r.maxGood, r.perfect]),
+		[
+			[0, 14, 986],
+			[1, 11, 988],
+			[2, 8, 990],
+			[3, 5, 992],
+			[4, 2, 994],
+			[5, 0, 995],
+		],
+	);
+	for (const row of res.rows) {
+		assert.ok(row.acc >= 99.5 - 1e-9);
+		assert.equal(row.perfect + row.maxGood + row.badMiss, 1000);
+		// Adding one more Good should drop below targetAcc
+		if (row.perfect > 0) {
+			assert.ok(
+				accuracyOf(row.perfect - 1, row.maxGood + 1, 1000) < 99.5,
+				`row ${row.badMiss} should be tight`,
+			);
+		}
+	}
+});
+
+test("planAccuracy handles 100%, 0%, and invalid inputs", () => {
+	const ap = planAccuracy(800, 100);
+	assert.ok(ap);
+	assert.equal(ap.maxGoodsFc, 0);
+	assert.equal(ap.maxBadMiss, 0);
+	assert.equal(ap.rows.length, 1);
+	assert.equal(ap.rows[0]?.perfect, 800);
+	assert.equal(ap.rows[0]?.challengeScore, MAX_SCORE);
+
+	assert.equal(planAccuracy(0, 99), undefined);
+	assert.equal(planAccuracy(1000, 100.1), undefined);
+	assert.equal(planAccuracy(1000, -1), undefined);
+	assert.equal(planAccuracy(1000, Number.NaN), undefined);
 });

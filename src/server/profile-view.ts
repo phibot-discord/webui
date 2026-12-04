@@ -1,6 +1,6 @@
 import type { DiffChart } from "@/lib/difficulty-table";
 import type { TagAnalysis } from "@/phi/lib/b30-analysis";
-import { slotsStddev } from "@/phi/lib/b30-analysis";
+import { buildRksHistogram, slotsStddev } from "@/phi/lib/b30-analysis";
 import { localizeChartTagLabels, type PhiLocale } from "@/phi/lib/card-i18n";
 import {
 	CHART_TAG_VOTES_SOURCE,
@@ -52,7 +52,7 @@ export type ProfileChartRow = {
 
 export type ProfileTagUse = { chart: number; share: number; votes: number };
 
-type ProfileTagView = ProfileTagRow & { uses: ProfileTagUse[] };
+type ProfileTagView = ProfileTagRow & { id?: number; uses: ProfileTagUse[] };
 
 type ProfileCategoryView = ProfileCategory & { uses: ProfileTagUse[] };
 
@@ -65,6 +65,7 @@ export type TagProfileView = Pick<
 	| "averageRks"
 	| "rks"
 	| "insufficient"
+	| "radar"
 > & {
 	categories: ProfileCategoryView[];
 	tags: ProfileTagView[];
@@ -79,11 +80,14 @@ export type TagProfileView = Pick<
 	minCharts: number;
 };
 
+export type ProfileHistogram = ReturnType<typeof buildRksHistogram>;
+
 export type PlayerProfileView = {
 	best: ProfileB30Row[];
 	extra: ProfileB30Row[];
 	average: number;
 	stddev: number;
+	histogram: ProfileHistogram;
 	profile: TagProfileView | null;
 	votesMissing: boolean;
 };
@@ -146,12 +150,15 @@ export function playerProfileView(
 	const average = slots.length
 		? slots.reduce((s, r) => s + r.rks, 0) / slots.length
 		: 0;
-	const stddev = slotsStddev(
-		slots.map((r) => ({
-			kind: r.slot.startsWith("P") ? ("phi" as const) : ("best" as const),
-			rks: r.rks,
-		})),
-	);
+	const histInput = slots.map((r) => ({
+		id: r.id,
+		rank: r.rank,
+		rks: r.rks,
+		kind: r.slot.startsWith("P") ? ("phi" as const) : ("best" as const),
+		slot: r.slot,
+	}));
+	const stddev = slotsStddev(histInput);
+	const histogram = buildRksHistogram(histInput);
 	let profile: TagProfileView | null = null;
 	if (votes) {
 		let detail = tagProfileDetail(profileRecordsOf(save.gameRecord), votes);
@@ -167,6 +174,8 @@ export function playerProfileView(
 			([name, list]) => [name, list] as const,
 		);
 		const usesByName = new Map(tagUses);
+		const idByName = new Map<string, number>();
+		for (const [id, info] of votes.tags) idByName.set(info.name, id);
 		profile = {
 			range: a.range,
 			recordCount: a.recordCount,
@@ -175,14 +184,19 @@ export function playerProfileView(
 			averageRks: a.averageRks,
 			rks: a.rks,
 			insufficient: a.insufficient,
+			radar: a.radar,
 			categories: a.categories.map((c, i) => ({
 				...c,
 				uses: uses(detail.byCategory.get(detail.analysis.categories[i]!.name)),
 			})),
-			tags: a.tags.map((t, i) => ({
-				...t,
-				uses: uses(usesByName.get(detail.analysis.tags[i]!.name)),
-			})),
+			tags: a.tags.map((t, i) => {
+				const rawName = detail.analysis.tags[i]!.name;
+				return {
+					...t,
+					id: idByName.get(rawName),
+					uses: uses(usesByName.get(rawName)),
+				};
+			}),
 			charts: detail.charts.map((c) => ({
 				id: c.id,
 				song: songs.get(c.id) ?? c.id.replace(/\.0$/, ""),
@@ -212,6 +226,7 @@ export function playerProfileView(
 		extra: ranked.slice(27),
 		average,
 		stddev,
+		histogram,
 		profile,
 		votesMissing: !votes,
 	};

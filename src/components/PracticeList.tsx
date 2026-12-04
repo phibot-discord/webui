@@ -60,10 +60,38 @@ export function PracticeList({ view }: { view: PracticeView }) {
 					<div className="cb-count">
 						<p className="field-hint">
 							{fill(t.count, { n: view.rows.length, max: view.max })}
+							{view.projected ? (
+								<>
+									{" · "}
+									{fill(t.projected, {
+										before: view.projected.before.toFixed(4),
+										after: view.projected.after.toFixed(4),
+										delta:
+											view.projected.delta >= 5e-5
+												? `+${view.projected.delta.toFixed(4)}`
+												: "0.0000",
+									})}
+								</>
+							) : null}
 						</p>
-						<button type="button" className="btn btn-ghost" onClick={playThese}>
-							{m.charts.jukePlay}
-						</button>
+						<div className="cb-count-actions">
+							{view.projected ? (
+								<Link
+									className="btn btn-ghost"
+									href="/simulate?from=practice"
+									prefetch={false}
+								>
+									{t.openSim}
+								</Link>
+							) : null}
+							<button
+								type="button"
+								className="btn btn-ghost"
+								onClick={playThese}
+							>
+								{m.charts.jukePlay}
+							</button>
+						</div>
 					</div>
 					{juke ? (
 						<ChartJukebox
@@ -98,7 +126,10 @@ export function PracticeList({ view }: { view: PracticeView }) {
 									return (
 										<tr key={key} data-done={r.done ? "true" : undefined}>
 											<th scope="row" className="data-song">
-												<Link href={songPath(r.id)} prefetch={false}>
+												<Link
+													href={`${songPath(r.id)}?lv=${r.rank}`}
+													prefetch={false}
+												>
 													{song}
 												</Link>
 											</th>

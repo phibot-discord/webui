@@ -158,10 +158,12 @@
 .rank-IN,
 .rank-HD,
 .rank-EZ,
+.rank-SP,
 .rank-AT.clip-box,
 .rank-IN.clip-box,
 .rank-HD.clip-box,
-.rank-EZ.clip-box {
+.rank-EZ.clip-box,
+.rank-SP.clip-box {
 	height: 31px !important;
 	overflow: hidden !important;
 	z-index: 2 !important;
@@ -213,7 +215,8 @@
 .info-AT,
 .info-IN,
 .info-HD,
-.info-EZ {
+.info-EZ,
+.info-SP {
 	display: flex !important;
 	flex-direction: row !important;
 	justify-content: center !important;

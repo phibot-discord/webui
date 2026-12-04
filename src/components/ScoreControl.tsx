@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChartSearch, useChartCatalog } from "@/components/ChartSearch";
 import { X } from "@/components/icons";
+import Link from "@/components/LocaleLink";
 import { Announce, useSettled } from "@/components/Tool";
 import { localeTag } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
@@ -14,9 +15,12 @@ import {
 	findChart,
 } from "@/lib/chart-catalog";
 import { fetchRank, rankUrl } from "@/lib/rank-lookup";
+import { songPath } from "@/lib/song-path";
 import {
+	type AccuracyBudgetResult,
 	MAX_NOTES,
 	MAX_SCORE,
+	planAccuracy,
 	planScore,
 	type ScoreMode,
 	type ScorePlan,
@@ -25,9 +29,26 @@ import {
 export type ScoreControlInitial = {
 	notes?: string;
 	target?: string;
+	acc?: string;
 	mode?: string;
 	chart?: string;
 };
+
+type GoalKind = "score" | "acc";
+
+function cleanAcc(raw: string | undefined): string {
+	if (!raw) return "";
+	const cleaned = raw.replace(/[^0-9.]/g, "");
+	const dot = cleaned.indexOf(".");
+	const text =
+		dot < 0
+			? cleaned.slice(0, 3)
+			: `${cleaned.slice(0, dot).slice(0, 3)}.${cleaned
+					.slice(dot + 1)
+					.replaceAll(".", "")
+					.slice(0, 4)}`;
+	return text;
+}
 
 function parseChartRef(raw: string | undefined): ChartRef | undefined {
 	if (!raw) return;
@@ -100,6 +121,7 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 	const catalog = useChartCatalog();
 	const ids = useId();
 	const chartLabelId = `${ids}-chart`;
+	const goalLabelId = `${ids}-goal`;
 	const modeLabelId = `${ids}-mode`;
 	const notesHintId = `${ids}-notes-hint`;
 	const notesErrorId = `${ids}-notes-error`;
@@ -108,7 +130,11 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 	const chartBox = useRef<HTMLDivElement>(null);
 	const targetRef = useRef<HTMLInputElement>(null);
 	const [notes, setNotes] = useState(digits(initial.notes, MAX_NOTES));
+	const [goalKind, setGoalKind] = useState<GoalKind>(
+		initial.acc && !initial.target ? "acc" : "score",
+	);
 	const [target, setTarget] = useState(digits(initial.target, MAX_SCORE));
+	const [accText, setAccText] = useState(cleanAcc(initial.acc));
 	const [mode, setMode] = useState<ScoreMode>(asMode(initial.mode));
 	const [chart, setChart] = useState<ChartRef | undefined>(
 		parseChartRef(initial.chart),
@@ -135,20 +161,41 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 			else url.searchParams.delete(k);
 		};
 		set("n", notes);
-		set("s", target);
+		set("s", goalKind === "score" ? target : undefined);
+		set("acc", goalKind === "acc" ? accText : undefined);
 		set("mode", mode === "challenge" ? mode : undefined);
 		set("chart", chart ? `${chart.id}:${chart.rank}` : undefined);
 		window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-	}, [notes, target, mode, chart]);
+	}, [notes, goalKind, target, accText, mode, chart]);
 
 	const total = Number(notes);
 	const score = Number(target);
+	const accVal = accText !== "" ? Number(accText) : Number.NaN;
 	const notesBad = notes !== "" && (total < 1 || total > MAX_NOTES);
-	const targetBad = target !== "" && score > MAX_SCORE;
-	const ready = notes !== "" && target !== "" && !notesBad && !targetBad;
+	const targetBad = goalKind === "score" && target !== "" && score > MAX_SCORE;
+	const accBad =
+		goalKind === "acc" &&
+		accText !== "" &&
+		(!Number.isFinite(accVal) || accVal < 0 || accVal > 100);
+	const ready =
+		goalKind === "score" &&
+		notes !== "" &&
+		target !== "" &&
+		!notesBad &&
+		!targetBad;
+	const accReady =
+		goalKind === "acc" &&
+		notes !== "" &&
+		accText !== "" &&
+		!notesBad &&
+		!accBad;
 	const result = useMemo(
 		() => (ready ? planScore(total, score, mode) : undefined),
 		[ready, total, score, mode],
+	);
+	const budget = useMemo(
+		() => (accReady ? planAccuracy(total, accVal) : undefined),
+		[accReady, total, accVal],
 	);
 	const best = result?.plans[0];
 	const none = t.none
@@ -165,7 +212,13 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 					.replaceAll("{exact}", best.exact.toFixed(2))
 			: none;
 	const said = useSettled(
-		notesBad ? t.notesRange : targetBad ? t.targetRange : outcome,
+		notesBad
+			? t.notesRange
+			: targetBad
+				? t.targetRange
+				: accBad
+					? t.accRange
+					: outcome,
 	);
 
 	function pick(song: ChartSummary, rank: ChartLevel) {
@@ -204,7 +257,13 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 								<span>{picked.difficulty.toFixed(1)}</span>
 							</span>
 							<span className="score-picked-song">
-								<span className="score-picked-title">{picked.song.song}</span>
+								<Link
+									className="score-picked-title"
+									href={`${songPath(chart.id)}?lv=${chart.rank}`}
+									prefetch={false}
+								>
+									{picked.song.song}
+								</Link>
 								<span className="score-picked-meta">
 									<span className="score-picked-parts">
 										<span>{picked.song.composer}</span>
@@ -227,6 +286,27 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 					) : null}
 				</div>
 				<div className="score-inputs">
+					<div className="field field-col">
+						<span className="field-label" id={goalLabelId}>
+							{t.goalKind}
+						</span>
+						<fieldset className="seg" aria-labelledby={goalLabelId}>
+							<button
+								type="button"
+								aria-pressed={goalKind === "score"}
+								onClick={() => setGoalKind("score")}
+							>
+								{t.goalScore}
+							</button>
+							<button
+								type="button"
+								aria-pressed={goalKind === "acc"}
+								onClick={() => setGoalKind("acc")}
+							>
+								{t.goalAcc}
+							</button>
+						</fieldset>
+					</div>
 					<div className="field field-col">
 						<label className="field-label" htmlFor={`${ids}-notes`}>
 							{t.notes}
@@ -257,63 +337,93 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 							{t.notesHint}
 						</span>
 					</div>
-					<div className="field field-col">
-						<label className="field-label" htmlFor={`${ids}-target`}>
-							{t.target}
-						</label>
-						<input
-							ref={targetRef}
-							id={`${ids}-target`}
-							type="text"
-							inputMode="numeric"
-							pattern="[0-9]*"
-							autoComplete="off"
-							value={target}
-							placeholder="999999"
-							aria-invalid={targetBad || undefined}
-							aria-describedby={targetBad ? targetErrorId : undefined}
-							onChange={(e) => setTarget(digits(e.target.value, MAX_SCORE))}
-						/>
-						{targetBad ? (
-							<span className="field-error" id={targetErrorId}>
-								{t.targetRange}
+					{goalKind === "score" ? (
+						<div className="field field-col">
+							<label className="field-label" htmlFor={`${ids}-target`}>
+								{t.target}
+							</label>
+							<input
+								ref={targetRef}
+								id={`${ids}-target`}
+								type="text"
+								inputMode="numeric"
+								pattern="[0-9]*"
+								autoComplete="off"
+								value={target}
+								placeholder="999999"
+								aria-invalid={targetBad || undefined}
+								aria-describedby={targetBad ? targetErrorId : undefined}
+								onChange={(e) => setTarget(digits(e.target.value, MAX_SCORE))}
+							/>
+							{targetBad ? (
+								<span className="field-error" id={targetErrorId}>
+									{t.targetRange}
+								</span>
+							) : null}
+						</div>
+					) : (
+						<div className="field field-col">
+							<label className="field-label" htmlFor={`${ids}-acc`}>
+								{t.accTarget}
+							</label>
+							<input
+								id={`${ids}-acc`}
+								type="text"
+								inputMode="decimal"
+								autoComplete="off"
+								value={accText}
+								placeholder="99.50"
+								aria-invalid={accBad || undefined}
+								aria-describedby={accBad ? targetErrorId : undefined}
+								onChange={(e) => setAccText(cleanAcc(e.target.value))}
+							/>
+							{accBad ? (
+								<span className="field-error" id={targetErrorId}>
+									{t.accRange}
+								</span>
+							) : null}
+						</div>
+					)}
+					{goalKind === "score" ? (
+						<div className="field field-col">
+							<span className="field-label" id={modeLabelId}>
+								{t.mode}
 							</span>
-						) : null}
-					</div>
-					<div className="field field-col">
-						<span className="field-label" id={modeLabelId}>
-							{t.mode}
-						</span>
-						<fieldset
-							className="seg"
-							aria-labelledby={modeLabelId}
-							aria-describedby={mode === "challenge" ? modeHintId : undefined}
-						>
-							<button
-								type="button"
-								aria-pressed={mode === "normal"}
-								onClick={() => setMode("normal")}
+							<fieldset
+								className="seg"
+								aria-labelledby={modeLabelId}
+								aria-describedby={mode === "challenge" ? modeHintId : undefined}
 							>
-								{t.modeNormal}
-							</button>
-							<button
-								type="button"
-								aria-pressed={mode === "challenge"}
-								onClick={() => setMode("challenge")}
-							>
-								{t.modeChallenge}
-							</button>
-						</fieldset>
-						{mode === "challenge" ? (
-							<span className="field-hint" id={modeHintId}>
-								{t.challengeHint}
-							</span>
-						) : null}
-					</div>
+								<button
+									type="button"
+									aria-pressed={mode === "normal"}
+									onClick={() => setMode("normal")}
+								>
+									{t.modeNormal}
+								</button>
+								<button
+									type="button"
+									aria-pressed={mode === "challenge"}
+									onClick={() => setMode("challenge")}
+								>
+									{t.modeChallenge}
+								</button>
+							</fieldset>
+							{mode === "challenge" ? (
+								<span className="field-hint" id={modeHintId}>
+									{t.challengeHint}
+								</span>
+							) : null}
+						</div>
+					) : null}
 				</div>
 			</section>
 
 			<Announce>{said}</Announce>
+
+			{budget ? (
+				<BudgetResult budget={budget} chart={picked ? chart : undefined} />
+			) : null}
 
 			{result ? (
 				isNonEmpty(result.plans) ? (
@@ -524,6 +634,89 @@ function ChartRank({ chart, acc }: { chart: ChartRef; acc: number }) {
 	);
 }
 
+function BudgetResult({
+	budget,
+	chart,
+}: {
+	budget: AccuracyBudgetResult;
+	chart: ChartRef | undefined;
+}) {
+	const { m } = useI18n();
+	const t = m.score;
+	const ids = useId();
+	const fcRow = budget.rows[0];
+	return (
+		<section className="score-result" aria-labelledby={`${ids}-h`}>
+			<h2 id={`${ids}-h`}>{t.budgetTitle}</h2>
+			<dl className="plan-grid">
+				<div>
+					<dt>{t.budgetFcGoods}</dt>
+					<dd>{budget.maxGoodsFc}</dd>
+				</div>
+				<div>
+					<dt>{t.budgetMaxBreaks}</dt>
+					<dd>{budget.maxBadMiss}</dd>
+				</div>
+				{fcRow ? (
+					<div>
+						<dt>{t.budgetChallenge}</dt>
+						<dd>{fcRow.challengeScore.toLocaleString("en-US")}</dd>
+					</div>
+				) : null}
+				<div>
+					<dt>{t.acc}</dt>
+					<dd>{fmtAcc(fcRow ? fcRow.acc : budget.targetAcc)}</dd>
+				</div>
+			</dl>
+			{chart ? <ChartRank chart={chart} acc={budget.targetAcc} /> : null}
+			<h2 id={`${ids}-t`}>{t.budgetTable}</h2>
+			<div className="data-scroll">
+				<table className="data-table">
+					<thead>
+						<tr>
+							<th scope="col" className="num">
+								{t.badMiss}
+							</th>
+							<th scope="col" className="num">
+								{t.budgetMaxGood}
+							</th>
+							<th scope="col" className="num">
+								{t.budgetMinPerfect}
+							</th>
+							<th scope="col" className="num">
+								{t.acc}
+							</th>
+							<th scope="col" className="num">
+								{t.modeChallenge}
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{budget.rows.map((r) => (
+							<tr key={r.badMiss}>
+								<th scope="row" className="num">
+									{r.badMiss}
+								</th>
+								<td className="num">{r.maxGood}</td>
+								<td className="num">{r.perfect}</td>
+								<td className="num">{fmtAcc(r.acc)}</td>
+								<td className="num">
+									{r.challengeScore.toLocaleString("en-US")}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			{budget.truncated ? (
+				<p className="field-hint">
+					{t.budgetTruncated.replaceAll("{n}", String(budget.rows.length))}
+				</p>
+			) : null}
+		</section>
+	);
+}
+
 function ScoreControlFromUrl() {
 	const sp = useSearchParams();
 	return (
@@ -531,6 +724,7 @@ function ScoreControlFromUrl() {
 			initial={{
 				notes: sp.get("n") ?? undefined,
 				target: sp.get("s") ?? undefined,
+				acc: sp.get("acc") ?? undefined,
 				mode: sp.get("mode") ?? undefined,
 				chart: sp.get("chart") ?? undefined,
 			}}

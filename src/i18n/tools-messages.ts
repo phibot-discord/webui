@@ -74,6 +74,8 @@ export type ToolsMessages = {
 		full: string;
 		failed: string;
 		count: string;
+		projected: string;
+		openSim: string;
 	};
 	challengePicks: {
 		title: string;
@@ -150,6 +152,9 @@ export type ToolsMessages = {
 		slightHint: string;
 		few: string;
 		chartsFor: string;
+		drillTag: string;
+		histLabel: string;
+		radarLabel: string;
 		expected: string;
 		share: string;
 		third: string;
@@ -190,6 +195,8 @@ export type ToolsMessages = {
 		count: string;
 		tile: string;
 		none: string;
+		openTiers: string;
+		tiersTitle: string;
 	};
 	timing: {
 		title: string;
@@ -245,6 +252,9 @@ export type ToolsMessages = {
 		imageFailed: string;
 		rowEmpty: string;
 		mark: string;
+		playedOnly: string;
+		playedEmpty: string;
+		fromProfile: string;
 	};
 	trend: {
 		title: string;
@@ -424,6 +434,15 @@ export type ToolsMessages = {
 		only: string;
 		filter: string;
 		filters: Record<"all" | "a" | "b", string>;
+		levelFilter: string;
+		levelAll: string;
+		sortLabel: string;
+		sorts: Record<"gap" | "closest" | "constant", string>;
+		onlyList: string;
+		acc: string;
+		image: string;
+		imageBusy: string;
+		imageFailed: string;
 		song: string;
 		level: string;
 		constant: string;
@@ -509,6 +528,11 @@ export type ToolsMessages = {
 		boardMine: string;
 		boardMore: string;
 		wonIn: string;
+		archiveLabel: string;
+		archivePrev: string;
+		archiveNext: string;
+		archivePick: string;
+		archiveToday: string;
 	};
 	rankCurve: {
 		title: string;
@@ -676,6 +700,9 @@ export type ToolsMessages = {
 		jukeLoading: string;
 		jukeFailed: string;
 		jukeStopped: string;
+		noteMix: string;
+		noteMixNone: string;
+		noteKinds: Record<"tap" | "drag" | "hold" | "flick", string>;
 	};
 	formTargets: {
 		title: string;
@@ -973,6 +1000,8 @@ export const toolsEn: ToolsMessages = {
 		full: "The practice list holds {max} charts. Remove one first.",
 		failed: "That did not save. Try again.",
 		count: "{n} of {max}",
+		projected: "If reached: {before} → {after} ({delta})",
+		openSim: "Open in Simulator",
 	},
 	challengePicks: {
 		title: "Challenge mode picks",
@@ -1060,6 +1089,9 @@ export const toolsEn: ToolsMessages = {
 			"Leaning: the net holds in under 99% of resamples; shown in full on the card. Slight: the tag changes your lost accuracy by under about 12%; its number is dimmed on the card. Faint: under about 7%; listed after the others and dimmed on the card. Ordinary score swings alone can produce any of these, so treat them as hints.",
 		few: "On fewer than {n} of your charts: not listed on the card.",
 		chartsFor: "Charts counted for {name}",
+		drillTag: "Browse un-AP'd charts with this tag →",
+		histLabel: "B30 RKS distribution across P1–P3 and B1–B27",
+		radarLabel: "Chart tag category radar",
 		expected: "Expected acc",
 		share: "Share",
 		third: "Third",
@@ -1143,6 +1175,8 @@ export const toolsEn: ToolsMessages = {
 		count: "{n} charts",
 		tile: "{song} {level} {c}: {acc}%",
 		none: "None",
+		openTiers: "Edit in Tier List Maker",
+		tiersTitle: "Level {level} — What suits you",
 	},
 	timing: {
 		title: "Timing test",
@@ -1206,6 +1240,9 @@ export const toolsEn: ToolsMessages = {
 		imageFailed: "The picture could not be drawn in this browser.",
 		rowEmpty: "Empty",
 		mark: "Made on {host}",
+		playedOnly: "Played only",
+		playedEmpty: "No unplaced played charts left.",
+		fromProfile: "What suits you",
 	},
 	trend: {
 		title: "RKS trend",
@@ -1402,6 +1439,15 @@ export const toolsEn: ToolsMessages = {
 		only: "{name} has {n} charts the other has not played.",
 		filter: "Show",
 		filters: { all: "All", a: "{name} ahead", b: "{name} ahead" },
+		levelFilter: "Difficulty",
+		levelAll: "All",
+		sortLabel: "Sort",
+		sorts: { gap: "Biggest gap", closest: "Closest", constant: "Constant" },
+		onlyList: "{name} only ({n})",
+		acc: "Acc",
+		image: "Download picture",
+		imageBusy: "Drawing the picture…",
+		imageFailed: "The picture could not be drawn in this browser.",
 		song: "Song",
 		level: "Level",
 		constant: "Constant",
@@ -1509,6 +1555,11 @@ export const toolsEn: ToolsMessages = {
 		boardMine: "You are #{rank} of {total}.",
 		boardMore: "{n} players solved it.",
 		wonIn: "Got it on try {n}, in {time}.",
+		archiveLabel: "Past daily puzzles",
+		archivePrev: "Previous day",
+		archiveNext: "Next day",
+		archivePick: "Pick a date",
+		archiveToday: "Today",
 	},
 	rankCurve: {
 		title: "Accuracy and rank",
@@ -1699,6 +1750,14 @@ export const toolsEn: ToolsMessages = {
 		jukeFailed: "That chart could not be loaded. Skipping it.",
 		jukeStopped:
 			"Several charts in a row could not be loaded, so the jukebox stopped.",
+		noteMix: "Note mix",
+		noteMixNone: "Off",
+		noteKinds: {
+			tap: "Tap %",
+			drag: "Drag %",
+			hold: "Hold %",
+			flick: "Flick %",
+		},
 	},
 	formTargets: {
 		title: "Below your usual form",
@@ -1976,6 +2035,8 @@ export const toolsEn: ToolsMessages = {
 			charts:
 				"chart list, constants, difficulty, filter, notes per second, bpm, jukebox",
 			phira: "pez, chart pack, download charts, phira download",
+			phiraCards:
+				"phira cards, phira score cards, phira b20, phira r10, phira profile",
 			guess: "quiz, guess, daily puzzle, illustration, wordle",
 			timing: "tap test, rhythm test, latency, offset, consistency",
 			tiers: "tier list, ranking, difficulty ranking, tier maker",
@@ -2000,6 +2061,7 @@ export const toolsEn: ToolsMessages = {
 			versions: "patch notes, game versions, updates, constant changes",
 			account: "login, sign in, settings, discord, taptap",
 			bind: "link save, connect save, qr code, qr, session token, sessiontoken, taptap",
+			phiraBind: "link phira, connect phira, phira id, phira uid",
 			manual:
 				"enter scores, type scores, no account mode, without taptap, offline",
 			migrate: "transfer save, copy save, migrate, change account, new account",

@@ -131,7 +131,7 @@ export type FilesMessages = {
 		image: string;
 		newTab: string;
 		sections: Record<
-			"tips" | "avatars" | "credits",
+			"tips" | "avatars" | "illustrations" | "singles" | "credits",
 			{ name: string; lede: string }
 		>;
 	};
@@ -147,8 +147,13 @@ export type FilesMessages = {
 		itemEntries: string;
 		itemUnread: string;
 		avatars: string;
+		illustrations: string;
+		singles: string;
 		onlyMissing: string;
 		avatarsDone: string;
+		illustrationsDone: string;
+		singlesDone: string;
+		sharedTitleNote: string;
 		owned: string;
 		refresh: string;
 		refreshLink: string;
@@ -453,6 +458,14 @@ export const filesEn: FilesMessages = {
 				name: "Avatars",
 				lede: "Every avatar in the game, with its name.",
 			},
+			illustrations: {
+				name: "Illustrations",
+				lede: "Song jackets you can unlock as profile backgrounds from plays.",
+			},
+			singles: {
+				name: "Single Collection",
+				lede: "Songs in the Single Collection shop, marked with the ones your save has unlocked.",
+			},
 			credits: {
 				name: "Staff roll",
 				lede: "The credits that scroll in Settings › About us.",
@@ -471,8 +484,14 @@ export const filesEn: FilesMessages = {
 		itemEntries: "{n} of {total} entries unlocked",
 		itemUnread: "{n} unread",
 		avatars: "You have {n} of {total} avatars",
+		illustrations: "You have {n} of {total} illustrations",
+		singles: "You have {n} of {total} Single Collection songs",
 		onlyMissing: "Only the ones you don't have",
 		avatarsDone: "You have every avatar.",
+		illustrationsDone: "You have every song illustration.",
+		singlesDone: "You have every Single Collection song.",
+		sharedTitleNote:
+			"Songs that share the exact same title (such as Another Me) cannot be told apart in the save.",
 		owned: "You have it",
 		refresh: "Refresh your save once to see what you have unlocked here.",
 		refreshLink: "Go to Your cards",
@@ -805,6 +824,14 @@ export const filesZh: FilesMessages = {
 				name: "头像",
 				lede: "游戏内的全部头像，以及它们的名称。",
 			},
+			illustrations: {
+				name: "曲绘背景",
+				lede: "游玩曲目可随机掉落解锁的曲绘背景。",
+			},
+			singles: {
+				name: "单曲精选集",
+				lede: "单曲精选集商店中的曲目，登录后标出存档已解锁的曲目。",
+			},
 			credits: {
 				name: "制作人员名单",
 				lede: "设置 › 关于我们 中滚动显示的制作人员名单。",
@@ -823,8 +850,14 @@ export const filesZh: FilesMessages = {
 		itemEntries: "已解锁 {n} / {total} 条",
 		itemUnread: "{n} 条未读",
 		avatars: "已获得 {n} / {total} 个头像",
+		illustrations: "已解锁 {n} / {total} 张曲绘",
+		singles: "已解锁 {n} / {total} 首单曲",
 		onlyMissing: "只看未获得的",
 		avatarsDone: "你已获得全部头像。",
+		illustrationsDone: "你已解锁全部曲绘。",
+		singlesDone: "你已解锁全部单曲精选集曲目。",
+		sharedTitleNote:
+			"存档按曲名记录解锁，重名曲目（例如两首 Another Me）无法区分。",
 		owned: "已获得",
 		refresh: "刷新一次存档后，这里会显示你的解锁情况。",
 		refreshLink: "前往「你的成绩」",

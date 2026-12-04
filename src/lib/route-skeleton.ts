@@ -17,6 +17,7 @@ export type RouteSkeletonSpec =
 			kind: string;
 			styleParam?: string | null;
 			publicOnly?: boolean;
+			cardsOnly?: boolean;
 	  }
 	| {
 			type: "page";
@@ -57,6 +58,25 @@ export function routeSkeletonSpec(
 
 	if (bare.startsWith("/me/")) {
 		const sub = bare.slice("/me/".length);
+		if (sub === "phira") {
+			return {
+				type: "page",
+				className: "page-bind",
+				lines: 4,
+				copy: "default",
+			};
+		}
+		if (sub.startsWith("phira/")) {
+			const kind = sub.slice("phira/".length);
+			if (isCardKind(kind)) {
+				return {
+					type: "desk",
+					kind,
+					styleParam: params?.get("style") ?? null,
+					cardsOnly: true,
+				};
+			}
+		}
 		if (sub === "manual") {
 			return {
 				type: "page",

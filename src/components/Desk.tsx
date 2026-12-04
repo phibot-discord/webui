@@ -38,6 +38,8 @@ export function Desk({
 	rks,
 	lastSyncedIso,
 	saveSource,
+	badge,
+	switcher,
 	publicHint,
 	note,
 	tools,
@@ -48,6 +50,8 @@ export function Desk({
 	rks?: string;
 	lastSyncedIso?: string;
 	saveSource?: SaveSource;
+	badge?: ReactNode;
+	switcher?: ReactNode;
 	publicHint?: boolean;
 	note?: string;
 	tools?: ReactNode;
@@ -57,6 +61,7 @@ export function Desk({
 	const { m } = useI18n();
 	return (
 		<main id="content" className="page desk">
+			{switcher}
 			<header className="desk-mast">
 				<div className="desk-id">
 					<h1 className="desk-name">{title}</h1>
@@ -88,6 +93,7 @@ export function Desk({
 									</Link>
 								</span>
 							) : null}
+							{badge ? <span>{badge}</span> : null}
 						</p>
 					) : null}
 					{publicHint ? (

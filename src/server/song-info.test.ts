@@ -9,7 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Catalog, knownBackground } from "../phi/lib/catalog";
+import {
+	Catalog,
+	cardBackgroundKey,
+	knownBackground,
+} from "../phi/lib/catalog";
 import { getInfo } from "../phi/lib/get-info";
 import { parseInfoFileCache } from "../phi/lib/info-file";
 import type { FoolsSong } from "./fools";
@@ -293,10 +297,25 @@ test("getInfo.init replaces songs so a newer info.csv can drop old ids", async (
 	assert.ok(catalog.randomIll("blur").endsWith("illBlur/NWAD.Knighthood.png"));
 	assert.equal(knownBackground("NWAD.Knighthood"), "NWAD.Knighthood.0");
 	assert.equal(knownBackground("missing"), "");
+	assert.equal(cardBackgroundKey("NWAD.Knighthood.0"), "NWAD.Knighthood.0");
+	assert.equal(cardBackgroundKey("missing"), undefined);
 	assert.equal(
 		catalog.ill("NWAD.Knighthood", "blur"),
 		catalog.randomIll("blur"),
 	);
+	// On a cold start before getInfo loads, cardBackgroundKey keeps the saved ID intact
+	const savedList = getInfo.illlist;
+	const savedSet = getInfo.illSet;
+	getInfo.illlist = [];
+	getInfo.illSet = new Set();
+	try {
+		assert.equal(knownBackground("NWAD.Knighthood.0"), "");
+		assert.equal(cardBackgroundKey("NWAD.Knighthood.0"), "NWAD.Knighthood.0");
+		assert.equal(cardBackgroundKey("   "), undefined);
+	} finally {
+		getInfo.illlist = savedList;
+		getInfo.illSet = savedSet;
+	}
 });
 
 test("syncReady accepts pending as a count or as ill-sync's file list", () => {

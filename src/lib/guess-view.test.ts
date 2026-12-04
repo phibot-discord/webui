@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gameOf } from "./guess";
-import { guessHref, guessView } from "./guess-view";
+import { guessDayHref, guessHref, guessView } from "./guess-view";
 
 const TODAY = "2026-11-21";
 
@@ -100,4 +100,17 @@ test("only ear names the game by ear", () => {
 	for (const raw of [undefined, null, "", "jacket", "EAR", 1, ["ear"]]) {
 		assert.equal(gameOf(raw), "jacket");
 	}
+});
+
+test("guessDayHref links today cleanly and past days with d-YYYY-MM-DD", () => {
+	assert.equal(guessDayHref("jacket", TODAY, TODAY), "/guess");
+	assert.equal(
+		guessDayHref("jacket", "2026-11-20", TODAY),
+		"/guess?p=d-2026-11-20",
+	);
+	assert.equal(guessDayHref("ear", TODAY, TODAY), "/guess?ear=daily");
+	assert.equal(
+		guessDayHref("ear", "2026-11-20", TODAY),
+		"/guess?ear=d-2026-11-20",
+	);
 });

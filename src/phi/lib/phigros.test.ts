@@ -683,7 +683,7 @@ function cloud(me: () => Response, saves: () => Response = me) {
 	setTapHttpForTest(async (url) => {
 		const path = new URL(String(url)).pathname;
 		if (path.endsWith("/users/me")) return me();
-		if (path.includes("/gamesaves/")) return saves();
+		if (path.endsWith("/gamesaves")) return saves();
 		assert.fail(`unexpected ${path}`);
 	});
 }

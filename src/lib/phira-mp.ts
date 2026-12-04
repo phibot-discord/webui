@@ -11,6 +11,7 @@ export type MpRoom = {
 	locked: boolean;
 	cycle: boolean;
 	chart: string | null;
+	chartId: string | null;
 	players: { name: string; host: boolean }[];
 };
 

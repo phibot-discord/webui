@@ -13,8 +13,24 @@ import { useI18n } from "@/i18n/provider";
 import { type CardStats, cardSource, formatDuration } from "@/lib/card-stats";
 import { createNoteSaves } from "@/lib/note-saves";
 import type { CardStyle } from "@/phi/lib/card-styles";
-import type { B30AvgKind, RankBandShow, RankScope } from "@/phi/lib/notes";
-import type { CardKind } from "@/server/card-kinds";
+import type {
+	B30AvgColor,
+	B30AvgKind,
+	RankBandShow,
+	RankScope,
+} from "@/phi/lib/notes";
+import {
+	B30_FILTERS,
+	type B30Filter,
+	type CardKind,
+} from "@/server/card-kinds";
+
+const PEER_COLORS = [
+	"blue",
+	"red",
+	"gold",
+	"green",
+] as const satisfies readonly B30AvgColor[];
 
 const PEER_KINDS = [
 	"none",
@@ -209,15 +225,20 @@ export function CardOptions({
 	style,
 	count,
 	onCount,
+	b30Filter,
+	onB30Filter,
 	backgrounds,
 	background,
 	tags,
+	b30Analysis,
 	recordStats,
 	stddevExcludeP3,
 	peer,
+	peerColor,
 	rankScope,
 	rankBandShow,
 	peerWait,
+	apiLookup,
 	stats,
 	diagnostics = false,
 	extra,
@@ -227,15 +248,20 @@ export function CardOptions({
 	style: NoteSetting<CardStyle>;
 	count?: number;
 	onCount?: (next: number) => void;
+	b30Filter?: B30Filter;
+	onB30Filter?: (next: B30Filter) => void;
 	backgrounds?: BackgroundOption[];
 	background?: NoteSetting<string>;
 	tags?: NoteSetting<boolean>;
+	b30Analysis?: NoteSetting<boolean>;
 	recordStats?: NoteSetting<boolean>;
 	stddevExcludeP3?: NoteSetting<boolean>;
 	peer?: NoteSetting<B30AvgKind>;
+	peerColor?: NoteSetting<B30AvgColor>;
 	rankScope?: NoteSetting<RankScope>;
 	rankBandShow?: NoteSetting<RankBandShow>;
 	peerWait?: NoteSetting<boolean>;
+	apiLookup?: NoteSetting<boolean>;
 	stats?: CardStats;
 	diagnostics?: boolean;
 	extra?: ReactNode;
@@ -243,6 +269,7 @@ export function CardOptions({
 	const { m } = useI18n();
 	const card = m.card;
 	const waitNoteId = useId();
+	const apiNoteId = useId();
 	const sdNoteId = useId();
 	const saving = (s?: { pending: boolean }) =>
 		s?.pending ? card.optionsSaving : undefined;
@@ -282,6 +309,17 @@ export function CardOptions({
 			) : null}
 			{count != null && onCount ? (
 				<CountSelect value={count} onChange={onCount} />
+			) : null}
+			{b30Filter && onB30Filter ? (
+				<SegRadio
+					legend={card.b30Filter}
+					value={b30Filter}
+					options={B30_FILTERS.map((f) => ({
+						value: f,
+						label: card.b30FilterNames[f],
+					}))}
+					onChange={onB30Filter}
+				/>
 			) : null}
 			{peer ? (
 				<SegRadio
@@ -332,6 +370,19 @@ export function CardOptions({
 					onChange={rankBandShow.set}
 				/>
 			) : null}
+			{peer && peerColor && peerValue !== "none" ? (
+				<SegRadio
+					legend={card.peerColor}
+					value={peerColor.value}
+					status={saving(peerColor)}
+					error={failed(peerColor)}
+					options={PEER_COLORS.map((c) => ({
+						value: c,
+						label: card.peerColorNames[c],
+					}))}
+					onChange={peerColor.set}
+				/>
+			) : null}
 			{peer && peerWait && peerValue !== "none" ? (
 				<fieldset className="opt" aria-describedby={waitNoteId}>
 					<legend className="opt-label">
@@ -358,12 +409,38 @@ export function CardOptions({
 					) : null}
 				</fieldset>
 			) : null}
-			{tags || recordStats ? (
+			{apiLookup ? (
+				<fieldset className="opt" aria-describedby={apiNoteId}>
+					<legend className="opt-label">
+						{card.apiUsageLegend}
+						<OptStatus>{saving(apiLookup)}</OptStatus>
+					</legend>
+					<div className="opt-checks">
+						<label className="opt-check">
+							<input
+								type="checkbox"
+								checked={apiLookup.value}
+								onChange={(e) => apiLookup.set(e.target.checked)}
+							/>
+							{card.apiUsage}
+						</label>
+					</div>
+					<p className="opt-note" id={apiNoteId}>
+						{card.apiUsageHint}
+					</p>
+					{apiLookup.failed ? (
+						<p className="field-error opt-error" role="alert">
+							{card.saveFailed}
+						</p>
+					) : null}
+				</fieldset>
+			) : null}
+			{tags || b30Analysis || recordStats ? (
 				<fieldset className="opt">
 					<legend className="opt-label">
 						{card.show}
 						<OptStatus>
-							{tags?.pending || recordStats?.pending
+							{tags?.pending || b30Analysis?.pending || recordStats?.pending
 								? card.optionsSaving
 								: undefined}
 						</OptStatus>
@@ -379,6 +456,16 @@ export function CardOptions({
 								{card.tagProfile}
 							</label>
 						) : null}
+						{b30Analysis ? (
+							<label className="opt-check">
+								<input
+									type="checkbox"
+									checked={b30Analysis.value}
+									onChange={(e) => b30Analysis.set(e.target.checked)}
+								/>
+								{card.b30Analysis}
+							</label>
+						) : null}
 						{recordStats ? (
 							<label className="opt-check">
 								<input
@@ -390,7 +477,7 @@ export function CardOptions({
 							</label>
 						) : null}
 					</div>
-					{tags?.failed || recordStats?.failed ? (
+					{tags?.failed || b30Analysis?.failed || recordStats?.failed ? (
 						<p className="field-error opt-error" role="alert">
 							{card.saveFailed}
 						</p>

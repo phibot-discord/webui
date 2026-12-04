@@ -1,16 +1,19 @@
 import QRCode from "qrcode";
+import { type BackupDiff, diffBackupRecords } from "@/lib/backup-diff";
 import {
 	cloudSyncFetch,
 	cloudSyncReady,
 	isCloudSyncToken,
 } from "@/phi/lib/cloud-sync";
-import { Summary } from "@/phi/lib/phigros";
+import { getInfo } from "@/phi/lib/get-info";
+import { readSaveRecordsFromZip, Summary } from "@/phi/lib/phigros";
 import { getToken } from "@/phi/lib/saves";
 import { isTapUserId } from "./auth-tickets";
 import { bindCloudSync, leftCloudSync } from "./bind";
 import { getDataHost } from "./data-host";
 import { logger } from "./logger";
 import { loadManual } from "./manual";
+import { ensureSongInfo } from "./song-info";
 
 export type RelayDevice = {
 	id: string;
@@ -27,6 +30,10 @@ export type RelayDevice = {
 export type SaveSummary = {
 	rks: number | null;
 	challengeModeRank: number | null;
+	gameVersion: number | null;
+	cleared: number | null;
+	fullCombo: number | null;
+	phi: number | null;
 };
 
 export type SaveFile = {
@@ -106,6 +113,16 @@ const SAID: readonly RelayErrCode[] = [
 const LEASE_MINUTES = 30 * 24 * 60;
 const RENEW_MINUTES = 5 * 24 * 60;
 
+function sumCounts(values: readonly number[]): number | null {
+	if (values.length !== 4) return null;
+	let sum = 0;
+	for (const v of values) {
+		if (!Number.isFinite(v) || v < 0) return null;
+		sum += v;
+	}
+	return sum;
+}
+
 function summaryOf(raw: string | null): SaveSummary | null {
 	if (!raw) return null;
 	try {
@@ -113,6 +130,13 @@ function summaryOf(raw: string | null): SaveSummary | null {
 		return {
 			rks: Number.isFinite(s.rankingScore) ? s.rankingScore : null,
 			challengeModeRank: s.challengeModeRank || null,
+			gameVersion:
+				Number.isInteger(s.gameVersion) && s.gameVersion > 0
+					? s.gameVersion
+					: null,
+			cleared: sumCounts(s.cleared),
+			fullCombo: sumCounts(s.fullCombo),
+			phi: sumCounts(s.phi),
 		};
 	} catch {
 		return null;
@@ -338,6 +362,57 @@ export async function backupFile(
 			`save backup file unreachable: ${err instanceof Error ? err.message : err}`,
 		);
 		return { error: "relay_unavailable", status: 502 };
+	}
+}
+
+export async function diffBackup(
+	discordId: string,
+	id: string,
+): Promise<{ diff: BackupDiff } | BackupErr> {
+	const listing = await ask(
+		() => fetchDevices(discordId, true),
+		readListing,
+		UNAVAILABLE,
+	);
+	if ("error" in listing) return { error: "relay_unavailable", status: 502 };
+	const current = listing.backups?.current;
+	const target = listing.backups?.backups.find((b) => b.id === id);
+	if (!current) return { error: "no_save", status: 404 };
+	if (!target) return { error: "no_file", status: 404 };
+	const [curFile, bakFile] = await Promise.all([
+		backupFile(discordId, current.id),
+		backupFile(discordId, target.id),
+		ensureSongInfo().catch(() => undefined),
+	]);
+	if ("error" in curFile) return curFile;
+	if ("error" in bakFile) return bakFile;
+	try {
+		const [curRecords, bakRecords] = await Promise.all([
+			readSaveRecordsFromZip(curFile.bytes),
+			readSaveRecordsFromZip(bakFile.bytes),
+		]);
+		const rksDelta =
+			current.summary?.rks != null && target.summary?.rks != null
+				? Math.round((target.summary.rks - current.summary.rks) * 1e4) / 1e4
+				: null;
+		const diff = diffBackupRecords(
+			curRecords,
+			bakRecords,
+			(songId, rank) => {
+				const raw = getInfo.raw(songId);
+				const song =
+					raw?.song || getInfo.idgetsong(songId) || songId.replace(/\.0$/, "");
+				const constant = Number(raw?.chart?.[rank]?.difficulty) || 0;
+				return { song, constant };
+			},
+			rksDelta,
+		);
+		return { diff };
+	} catch (err) {
+		logger.warn(
+			`backup diff unreadable: ${err instanceof Error ? err.message : err}`,
+		);
+		return { error: "no_summary", status: 422 };
 	}
 }
 

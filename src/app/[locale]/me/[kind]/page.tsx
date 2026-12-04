@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { CardNav } from "@/components/CardNav";
 import { CardStage } from "@/components/CardStage";
 import { Desk } from "@/components/Desk";
+import { GameSwitch } from "@/components/GameSwitch";
 import { getMessages, signInHref } from "@/i18n/server";
 import {
 	cardStyles,
@@ -14,13 +15,19 @@ import {
 } from "@/phi/lib/card-styles";
 import { backgroundOptions, knownBackground } from "@/phi/lib/catalog";
 import {
+	b30AvgColorOf,
 	getNotes,
 	rankBandShowOf,
 	rankScopeOf,
 	shownB30AvgKind,
 } from "@/phi/lib/notes";
 import { loadCardDesk } from "@/server/card-desk";
-import { clampCount, isCardKind, parseSongLevel } from "@/server/card-kinds";
+import {
+	clampCount,
+	isCardKind,
+	parseB30Filter,
+	parseSongLevel,
+} from "@/server/card-kinds";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { pageOg } from "@/server/og-meta";
@@ -51,6 +58,7 @@ export default async function KindPage({
 	searchParams: Promise<{
 		count?: string;
 		style?: string;
+		filter?: string;
 		chart?: string;
 		level?: string;
 	}>;
@@ -78,7 +86,11 @@ export default async function KindPage({
 		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 
 		return (
-			<Desk {...desk} nav={<CardNav current={kind} />}>
+			<Desk
+				{...desk}
+				switcher={<GameSwitch active="phigros" kind={kind} />}
+				nav={<CardNav current={kind} />}
+			>
 				<CardStage
 					kind={kind}
 					srcBase={`/api/card/${kind}`}
@@ -86,9 +98,13 @@ export default async function KindPage({
 					rks={rks}
 					counted={counted}
 					initialCount={clampCount(q.count)}
+					initialFilter={kind === "b30" ? parseB30Filter(q.filter) : undefined}
 					persist
 					tagProfile={
 						tagged ? { on: notes.showTagAnalysis !== false } : undefined
+					}
+					b30Analysis={
+						kind === "b30" ? { on: notes.showB30Analysis !== false } : undefined
 					}
 					recordStats={
 						counted ? { on: notes.showRecordStats !== false } : undefined
@@ -105,9 +121,15 @@ export default async function KindPage({
 							(isStyledKind(kind) ? notes.cardStyle?.[kind] : undefined),
 					)}
 					initialPeer={kind === "b30" ? shownB30AvgKind(notes) : undefined}
+					initialPeerColor={kind === "b30" ? b30AvgColorOf(notes) : undefined}
 					initialRankScope={rankScopeOf(notes)}
 					initialRankBandShow={rankBandShowOf(notes)}
 					initialPeerWait={notes.peerWait === true}
+					apiLookup={
+						kind === "b30" || kind === "song"
+							? { on: notes.allowApiUsage !== false }
+							: undefined
+					}
 					song={
 						kind === "song"
 							? {

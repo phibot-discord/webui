@@ -8,11 +8,13 @@ const knownBackground = (id: string) =>
 test("every valid field lands in one patch", () => {
 	const body = {
 		showTagAnalysis: false,
+		showB30Analysis: false,
 		showRecordStats: true,
 		stddevExcludeP3: true,
 		cardBackground: "Song.A",
 		cardStyle: { kind: "b30", style: "table" },
 		b30AvgKind: "rank",
+		b30AvgColor: "gold",
 		rankScope: "band",
 		rankBandShow: "percent",
 		peerWait: true,
@@ -21,6 +23,16 @@ test("every valid field lands in one patch", () => {
 	assert.ok("patch" in parsed);
 	assert.deepEqual(parsed.patch, { ...body, allowApiUsage: true });
 	assert.deepEqual(parsed.reply, { ok: true, ...body, allowApiUsage: true });
+});
+
+test("explicit allowApiUsage false opts out of phib19 lookups", () => {
+	const parsed = parseNotesPatch({ allowApiUsage: false }, knownBackground);
+	assert.ok("patch" in parsed);
+	assert.deepEqual(parsed.patch, { allowApiUsage: false });
+	assert.deepEqual(
+		parseNotesPatch({ b30AvgColor: "purple" }, knownBackground),
+		{ error: "bad_request" },
+	);
 });
 
 test("picking a peer badge turns API lookups back on; picking Off leaves them as they are", () => {
@@ -93,9 +105,6 @@ test("an empty background clears it", () => {
 test("fields only the Discord bot sets are not accepted from the browser", () => {
 	const botFields = {
 		theme: "snow",
-		b30AvgColor: "red",
-		allowApiUsage: false,
-		showB30Analysis: false,
 	};
 	assert.deepEqual(parseNotesPatch(botFields, knownBackground), {
 		error: "bad_request",

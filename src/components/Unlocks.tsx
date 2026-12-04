@@ -30,14 +30,26 @@ type Copy = Messages["unlocks"];
 
 type Why = "manual" | "refresh" | "unreadable";
 
+type GalleryKind = "avatars" | "illustrations" | "singles";
+
 type View =
 	| { kind: "idle" }
 	| { kind: "missing"; why: Why }
-	| { kind: "ok"; reply: UnlocksShown; avatars: ReadonlySet<string> };
+	| {
+			kind: "ok";
+			reply: UnlocksShown;
+			avatars: ReadonlySet<string>;
+			illustrations: ReadonlySet<string>;
+			singles: ReadonlySet<string>;
+	  };
 
 const IDLE: View = { kind: "idle" };
 const LOCKED_KEY = "phi-unlocks-locked";
-const MISSING_KEY = "phi-unlocks-missing";
+const MISSING_KEYS: Record<GalleryKind, string> = {
+	avatars: "phi-unlocks-missing",
+	illustrations: "phi-unlocks-missing-ill",
+	singles: "phi-unlocks-missing-singles",
+};
 
 const UnlocksContext = createContext<{ view: View; want: () => void }>({
 	view: IDLE,
@@ -51,7 +63,13 @@ async function fetchUnlocks(): Promise<View> {
 		const reply = parseUnlocksReply(await res.json());
 		if (!reply || reply.state === "none") return IDLE;
 		if (reply.state === "ok")
-			return { kind: "ok", reply, avatars: new Set(reply.avatars) };
+			return {
+				kind: "ok",
+				reply,
+				avatars: new Set(reply.avatars),
+				illustrations: new Set(reply.illustrations.map((s) => s.trim())),
+				singles: new Set(reply.singles.map((s) => s.trim())),
+			};
 		return { kind: "missing", why: reply.state };
 	} catch {
 		return IDLE;
@@ -238,34 +256,75 @@ export function UnlockMark({
 	);
 }
 
-export function AvatarUnlocks({ names, t }: { names: string[]; t: Copy }) {
+export function GalleryUnlocks({
+	kind,
+	names,
+	hasSharedTitle = false,
+	t,
+}: {
+	kind: GalleryKind;
+	names: string[];
+	hasSharedTitle?: boolean;
+	t: Copy;
+}) {
 	const view = useWantedView();
-	const [on, setOn] = useStoredSwitch(MISSING_KEY);
+	const [on, setOn] = useStoredSwitch(MISSING_KEYS[kind]);
 	if (view.kind === "missing") return <MissingNote why={view.why} t={t} />;
 	if (view.kind !== "ok") return null;
-	const owned = names.filter((name) => view.avatars.has(name)).length;
+	const owned = names.filter((name) => view[kind].has(name.trim())).length;
+	const countText =
+		kind === "avatars"
+			? t.avatars
+			: kind === "illustrations"
+				? t.illustrations
+				: t.singles;
+	const doneText =
+		kind === "avatars"
+			? t.avatarsDone
+			: kind === "illustrations"
+				? t.illustrationsDone
+				: t.singlesDone;
 	return (
 		<div className="unlock-head">
 			<div className="unlock-bar">
 				<p className="field-hint">
-					{fill(t.avatars, { n: owned, total: names.length })}
+					{fill(countText, { n: owned, total: names.length })}
 				</p>
 				<OnlySwitch on={on} set={setOn} label={t.onlyMissing} />
 			</div>
+			{hasSharedTitle ? (
+				<p className="field-hint">{t.sharedTitleNote}</p>
+			) : null}
 			{on && owned === names.length ? (
-				<p className="field-hint">{t.avatarsDone}</p>
+				<p className="field-hint">{doneText}</p>
 			) : null}
 		</div>
 	);
 }
 
-export function AvatarMark({ name, t }: { name: string; t: Copy }) {
+export function AvatarUnlocks({ names, t }: { names: string[]; t: Copy }) {
+	return <GalleryUnlocks kind="avatars" names={names} t={t} />;
+}
+
+export function GalleryMark({
+	kind,
+	name,
+	t,
+}: {
+	kind: GalleryKind;
+	name: string;
+	t: Copy;
+}) {
 	const { view } = useContext(UnlocksContext);
-	if (view.kind !== "ok" || !view.avatars.has(name)) return null;
+	if (view.kind !== "ok" || !view[kind].has(name.trim())) return null;
 	return (
 		<span className="avatar-own">
 			<Check size={14} weight="bold" aria-hidden />
 			<span className="sr-only">{t.owned}</span>
 		</span>
 	);
+}
+
+export function AvatarMark({ name, t }: { name: string; t: Copy }) {
+	return <GalleryMark kind="avatars" name={name} t={t} />;
 }

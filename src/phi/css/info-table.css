@@ -194,6 +194,10 @@
 	gap: 16px;
 }
 
+.it-charts.is-pair {
+	grid-template-columns: repeat(2, 1fr);
+}
+
 .it-chart {
 	display: flex;
 	flex-direction: column;

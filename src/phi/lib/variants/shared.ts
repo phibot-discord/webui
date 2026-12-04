@@ -1,7 +1,7 @@
 import { textEm } from "../text-fit";
 import type { RankParts } from "./b19-common";
 
-export const LEVELS = new Set(["EZ", "HD", "IN", "AT", "LEGACY"]);
+export const LEVELS = new Set(["EZ", "HD", "IN", "AT", "SP", "LEGACY"]);
 export const GRADES = new Set([
 	"phi",
 	"FC",
@@ -180,15 +180,29 @@ export function regroupBoxes<T = unknown>(boxLine: unknown): RawBoxGroup<T>[] {
 	return groups;
 }
 
-export function snapChartMap(
-	snap: unknown,
-): Map<string, { id: string; rank: string }> {
-	const out = new Map<string, { id: string; rank: string }>();
+export type SnapChartEntry = {
+	id: string;
+	rank: string;
+	name?: string;
+	difficulty?: number;
+	ill?: string;
+};
+
+export function snapChartMap(snap: unknown): Map<string, SnapChartEntry> {
+	const out = new Map<string, SnapChartEntry>();
 	const s = rec(snap);
 	for (const raw of [...list(s.phi), ...list(s.b27)]) {
 		const c = rec(raw);
 		const id = str(c.id);
-		if (id) out.set(`${id}|${str(c.rank)}`, { id, rank: str(c.rank) });
+		if (!id) continue;
+		const entry: SnapChartEntry = { id, rank: str(c.rank) };
+		const name = str(c.name);
+		if (name) entry.name = name;
+		const diff = optNum(c.difficulty);
+		if (diff != null) entry.difficulty = diff;
+		const ill = str(c.ill);
+		if (ill) entry.ill = ill;
+		out.set(`${id}|${entry.rank}`, entry);
 	}
 	return out;
 }

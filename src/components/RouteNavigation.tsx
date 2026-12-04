@@ -71,6 +71,7 @@ function RouteSkeleton({ spec }: { spec: RouteSkeletonSpec }) {
 				kind={spec.kind}
 				styleParam={spec.styleParam}
 				publicOnly={spec.publicOnly}
+				cardsOnly={spec.cardsOnly}
 			/>
 		);
 	}

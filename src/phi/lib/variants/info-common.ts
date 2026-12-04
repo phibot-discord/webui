@@ -292,6 +292,7 @@ export type InfoView = {
 	challenge: { mode: number; rank: number } | null;
 	dataText: string;
 	avatar: string;
+	avatarSrc: string;
 	banner: string;
 	intro: { html: string; px: number; lines: number } | null;
 	levels: InfoLevel[];
@@ -311,6 +312,7 @@ export type InfoView = {
 		acc: InfoChart | null;
 	};
 	trends: { chart: InfoChart | null; title: string; value: string }[];
+	singleTrend: boolean;
 	tip: string;
 	generated: string;
 };
@@ -431,6 +433,23 @@ export function infoView(
 			xTicks: accTicks,
 		}),
 	};
+	const isPhira = data.phira === true;
+	const trends = [
+		{
+			chart: charts.rks,
+			title: copy.rksTrend,
+			value: num(user.rks) > 0 ? num(user.rks).toFixed(4) : "—",
+		},
+		...(isPhira
+			? []
+			: [
+					{
+						chart: charts.data,
+						title: copy.dataTrend,
+						value: dataText && dataText !== "0KiB" ? dataText : "—",
+					},
+				]),
+	];
 	return {
 		copy,
 		nameHtml,
@@ -439,6 +458,7 @@ export function infoView(
 		challenge: mode > 0 && rank > 0 ? { mode, rank } : null,
 		dataText: dataText && dataText !== "0KiB" ? dataText : "",
 		avatar: str(user.avatar),
+		avatarSrc: str(user.avatarSrc),
 		banner: str(user.backgroundurl),
 		intro: fitIntro(str(user.selfIntro), geo.introW, {
 			maxLines: geo.introMaxLines,
@@ -448,18 +468,8 @@ export function infoView(
 		levels,
 		totals,
 		charts,
-		trends: [
-			{
-				chart: charts.rks,
-				title: copy.rksTrend,
-				value: num(user.rks) > 0 ? num(user.rks).toFixed(4) : "—",
-			},
-			{
-				chart: charts.data,
-				title: copy.dataTrend,
-				value: dataText && dataText !== "0KiB" ? dataText : "—",
-			},
-		],
+		trends,
+		singleTrend: trends.length === 1,
 		tip: tips,
 		generated: fCompute.formatDate(now, "YYYY/MM/DD"),
 	};

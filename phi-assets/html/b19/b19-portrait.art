@@ -20,7 +20,7 @@
 
 		<div class="b19p-id">
 			<div class="b19p-avatar">
-				{{if pv.avatar}}<img src="{{_res_path}}html/avatar/{{pv.avatar}}.png" alt="">{{/if}}
+				{{if pv.avatarSrc}}<img src="{{pv.avatarSrc}}" alt="">{{else if pv.avatar}}<img src="{{_res_path}}html/avatar/{{pv.avatar}}.png" alt="">{{/if}}
 			</div>
 			<div class="b19p-id-text">
 				<div class="b19p-name{{if pv.nameMulti}} is-multi{{/if}}" style="font-size:{{pv.namePx}}px;">

@@ -205,6 +205,8 @@ type Row = {
 	accRank?: unknown;
 	accRanks?: unknown;
 	cross?: unknown;
+	poolKind?: unknown;
+	slotLabel?: unknown;
 };
 
 export type ChartRowView = {
@@ -604,16 +606,69 @@ function chartRow(
 }
 
 export function buildRows(
-	data: { phi?: unknown; b19_list?: unknown },
+	data: { phi?: unknown; b19_list?: unknown; poolMode?: unknown },
 	kind: CardKind,
 	vt: PortraitCopy,
 ): RowView[] {
 	const out: RowView[] = [];
-	const hasPhi = Array.isArray(data.phi);
+	const phiraPool = kind === "b30" && data.poolMode === "phira";
+	const hasPhi = !phiraPool && Array.isArray(data.phi);
 	const phi = hasPhi ? (data.phi as (Row | undefined)[]) : [];
 	const best = Array.isArray(data.b19_list) ? (data.b19_list as Row[]) : [];
 	const crossList = kind === "ct30";
 	const showPush = kind === "b30" || crossList;
+	if (phiraPool) {
+		const bestRows = best.filter(
+			(r) => r && typeof r === "object" && r.poolKind === "best",
+		);
+		const recentRows = best.filter(
+			(r) => r && typeof r === "object" && r.poolKind === "recent",
+		);
+		const overRows = best.filter(
+			(r) =>
+				r &&
+				typeof r === "object" &&
+				r.poolKind !== "best" &&
+				r.poolKind !== "recent",
+		);
+		bestRows.forEach((row, i) => {
+			out.push(
+				chartRow(row, {
+					label: str(row.slotLabel) || `B${i + 1}`,
+					gold: false,
+					over: false,
+					showPush,
+					vt,
+				}),
+			);
+		});
+		recentRows.forEach((row, i) => {
+			out.push(
+				chartRow(row, {
+					label: str(row.slotLabel) || `R${i + 1}`,
+					gold: true,
+					over: false,
+					showPush,
+					vt,
+				}),
+			);
+		});
+		if (overRows.length) {
+			out.push({ type: "overflow", note: vt.overflowNoteB30 });
+			overRows.forEach((row, i) => {
+				out.push(
+					chartRow(row, {
+						label: `#${num(row.num) ?? bestRows.length + recentRows.length + i + 1}`,
+						gold: false,
+						over: true,
+						showPush,
+						vt,
+					}),
+				);
+			});
+		}
+		return out;
+	}
 	if (hasPhi) {
 		for (let i = 0; i < Math.max(3, phi.length); i++) {
 			const row = phi[i];
@@ -732,6 +787,9 @@ export function buildHistogram(h: HistogramIn, kind: CardKind) {
 	});
 	const phiCount = slots.filter((s) => s.kind === "phi").length;
 	const bestCount = n - phiCount;
+	const isPhiraRecent = slots.some(
+		(s) => s.kind === "phi" && /^R\d+$/i.test(String(s.label ?? "").trim()),
+	);
 	return {
 		bars,
 		ticks,
@@ -739,7 +797,11 @@ export function buildHistogram(h: HistogramIn, kind: CardKind) {
 		avgBottom: Math.round(
 			(Math.min(100, Math.max(0, num(h.averagePosition) ?? 0)) / 100) * plotH,
 		),
-		legendPhi: phiCount ? `P1–P${phiCount}` : "",
+		legendPhi: phiCount
+			? isPhiraRecent
+				? `R1–R${phiCount}`
+				: `P1–P${phiCount}`
+			: "",
 		legendBest: bestCount
 			? kind === "b30"
 				? `B1–B${bestCount}`
@@ -1018,6 +1080,7 @@ export function buildView(data: CardData, ctx: VariantContext) {
 	const kind: CardKind = ctx.kind;
 	const user = (data.gameuser ?? {}) as {
 		avatar?: unknown;
+		avatarSrc?: unknown;
 		ChallengeMode?: unknown;
 		ChallengeModeRank?: unknown;
 		rks?: unknown;
@@ -1058,6 +1121,7 @@ export function buildView(data: CardData, ctx: VariantContext) {
 			kind,
 			compact: wantsCompact(parts),
 			avatar: str(user.avatar),
+			avatarSrc: str(user.avatarSrc),
 			nameMulti: name.multi,
 			rks: fixed(user.rks, 4),
 			sd: kind === "b30" && sd != null && sd > 0 ? `±${sd.toFixed(2)}` : "",

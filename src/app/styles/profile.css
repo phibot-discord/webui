@@ -331,3 +331,95 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+.pp-hist {
+	margin-top: var(--space-4);
+	max-width: 38rem;
+}
+
+.pp-hist-svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.pp-hist-grid {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+
+.pp-hist-avg {
+	stroke: var(--primary);
+	stroke-width: 1.25;
+	stroke-dasharray: 4 3;
+}
+
+.pp-hist-tick,
+.pp-hist-axis {
+	fill: var(--muted);
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+}
+
+.pp-hist-bar {
+	fill: color-mix(in oklch, var(--primary) 65%, var(--surface-2));
+	transition: fill 120ms ease;
+}
+
+.pp-hist-bar.is-phi {
+	fill: color-mix(in oklch, var(--accent, var(--primary)) 85%, white);
+}
+
+.pp-hist-bar.is-active,
+.pp-hist-bar:hover {
+	fill: var(--primary);
+}
+
+.pp-hist-readout {
+	margin: var(--space-1) 0 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.pp-radar {
+	margin: var(--space-3) 0 var(--space-4);
+	max-width: 22rem;
+}
+
+.pp-radar-svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.pp-radar-grid,
+.pp-radar-axis {
+	fill: none;
+	stroke: var(--line);
+	stroke-width: 1;
+}
+
+.pp-radar-shape {
+	fill: color-mix(in oklch, var(--primary) 22%, transparent);
+	stroke: var(--primary);
+	stroke-width: 2;
+}
+
+.pp-radar-dot {
+	fill: var(--primary);
+}
+
+.pp-radar-label {
+	fill: var(--ink);
+	font-size: 10.5px;
+	font-weight: 600;
+}
+
+.pp-radar-val {
+	fill: var(--muted);
+	font-size: 9.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.pp-drill {
+	margin: 0 0 var(--space-2);
+}

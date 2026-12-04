@@ -13,8 +13,14 @@ export const TEXTS_INDEX_KEY = "texts/index.json";
 export type TipLists = ReadonlyMap<CollectionLang, readonly string[]>;
 export const NO_TIPS: TipLists = new Map();
 
-/** The Other resources page: the loading tips, the avatars and the About us staff roll */
-export const TEXT_SECTIONS = ["tips", "avatars", "credits"] as const;
+/** The Other resources page: loading tips, avatars, song illustrations, single collection and About us */
+export const TEXT_SECTIONS = [
+	"tips",
+	"avatars",
+	"illustrations",
+	"singles",
+	"credits",
+] as const;
 export type TextSection = (typeof TEXT_SECTIONS)[number];
 
 /** phi-specials' `texts/story.json`: its groups are shown where they belong, not as a section of their own */

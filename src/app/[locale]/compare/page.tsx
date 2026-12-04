@@ -66,6 +66,8 @@ export default async function ComparePage({
 		const result = compareSides(sa.side, sb.side);
 		const ids = new Set([
 			...result.both.map((h) => h.id),
+			...result.onlyAList.map((r) => r[0]),
+			...result.onlyBList.map((r) => r[0]),
 			...result.best.a.map((r) => r[0]),
 			...result.best.b.map((r) => r[0]),
 		]);
@@ -77,12 +79,15 @@ export default async function ComparePage({
 			rks,
 			challenge,
 		});
+		const canDare =
+			Boolean(viewer) && (a.toLowerCase() === "me" || b.toLowerCase() === "me");
 		view = (
 			<CompareView
 				a={player(sa.side)}
 				b={player(sb.side)}
 				result={result}
 				songs={songs}
+				canDare={canDare}
 			/>
 		);
 	}

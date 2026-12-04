@@ -254,7 +254,7 @@ beforeEach(async () => {
 				return json({ code: 211, error: "Could not find user." }, 400);
 			if (path === "/users/me")
 				return json({ objectId: account.userId, nickname: account.nickname });
-			if (path.startsWith("/gamesaves/?") && method === "GET")
+			if (path.startsWith("/gamesaves?") && method === "GET")
 				return json({ results: account.rows });
 			if (path === "/fileTokens") {
 				pendingFile = `newFile${++seq}`;

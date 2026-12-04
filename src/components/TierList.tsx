@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "@/components/LocaleLink";
 import { useHeaderSession } from "@/components/useHeaderSession";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob } from "@/lib/apk-version";
@@ -207,6 +208,8 @@ export function TierList({
 	const [title, setTitle] = useState(initial?.title ?? "");
 	const [copied, setCopied] = useState(false);
 	const [picture, setPicture] = useState<"idle" | "busy" | "failed">("idle");
+	const [playedOnly, setPlayedOnly] = useState(false);
+	const hasMine = Boolean(mine && Object.keys(mine).length > 0);
 	const path = tiersPath(level, keys, placed, title);
 	const written = useRef(path);
 	const copiedTimer = useRef<number | undefined>(undefined);
@@ -341,40 +344,55 @@ export function TierList({
 		}
 	}
 
-	const tile = (item: TierItem) => (
-		<li key={item.key}>
-			<button
-				type="button"
-				className="tier-tile"
-				aria-pressed={held.has(item.key)}
-				title={fill(t.tile, {
-					title: item.title,
-					level: item.rank,
-					c: item.c.toFixed(1),
-				})}
-				onClick={() => toggle(item.key)}
-			>
-				{item.jacket ? (
-					// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
-					<img
-						src={item.jacket}
-						alt=""
-						loading="lazy"
-						decoding="async"
-						width={128}
-						height={68}
-					/>
-				) : null}
-				<span className="tier-name">{item.title}</span>
-				<span className="tier-meta">
-					<span className={`chart-level chart-level-${item.rank}`}>
-						{item.rank}
-					</span>{" "}
-					{item.c.toFixed(1)}
-				</span>
-			</button>
-		</li>
+	const looseShown = useMemo(
+		() =>
+			playedOnly && hasMine && mine
+				? board.loose.filter((item) => mine[item.key] !== undefined)
+				: board.loose,
+		[board.loose, playedOnly, hasMine, mine],
 	);
+
+	const tile = (item: TierItem) => {
+		const acc = mine?.[item.key];
+		const baseTitle = fill(t.tile, {
+			title: item.title,
+			level: item.rank,
+			c: item.c.toFixed(1),
+		});
+		return (
+			<li key={item.key}>
+				<button
+					type="button"
+					className="tier-tile"
+					aria-pressed={held.has(item.key)}
+					title={
+						acc !== undefined ? `${baseTitle} · ${acc.toFixed(2)}%` : baseTitle
+					}
+					onClick={() => toggle(item.key)}
+				>
+					{item.jacket ? (
+						// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
+						<img
+							src={item.jacket}
+							alt=""
+							loading="lazy"
+							decoding="async"
+							width={128}
+							height={68}
+						/>
+					) : null}
+					<span className="tier-name">{item.title}</span>
+					<span className="tier-meta">
+						<span className={`chart-level chart-level-${item.rank}`}>
+							{item.rank}
+						</span>{" "}
+						{item.c.toFixed(1)}
+						{acc !== undefined ? ` · ${acc.toFixed(2)}%` : ""}
+					</span>
+				</button>
+			</li>
+		);
+	};
 
 	const note = [
 		copied ? t.copied : "",
@@ -435,19 +453,33 @@ export function TierList({
 			<section className="tier-tray">
 				<div className="tier-tray-head">
 					<h2>{t.unsorted}</h2>
-					<button
-						type="button"
-						className="btn btn-ghost btn-sm"
-						disabled={!held.size}
-						onClick={unplace}
-					>
-						{t.moveBack}
-					</button>
+					<div className="tier-tray-controls">
+						{hasMine ? (
+							<label className="opt-check tier-played-check">
+								<input
+									type="checkbox"
+									checked={playedOnly}
+									onChange={(e) => setPlayedOnly(e.target.checked)}
+								/>
+								{t.playedOnly}
+							</label>
+						) : null}
+						<button
+							type="button"
+							className="btn btn-ghost btn-sm"
+							disabled={!held.size}
+							onClick={unplace}
+						>
+							{t.moveBack}
+						</button>
+					</div>
 				</div>
-				{board.loose.length ? (
-					<ul className="tier-tiles">{board.loose.map(tile)}</ul>
+				{looseShown.length ? (
+					<ul className="tier-tiles">{looseShown.map(tile)}</ul>
 				) : (
-					<p className="field-hint">{t.unsortedEmpty}</p>
+					<p className="field-hint">
+						{playedOnly && board.loose.length ? t.playedEmpty : t.unsortedEmpty}
+					</p>
 				)}
 			</section>
 			<div className="tier-actions">
@@ -460,6 +492,15 @@ export function TierList({
 					>
 						{t.fill}
 					</button>
+				) : null}
+				{session.signedIn ? (
+					<Link
+						className="btn btn-ghost"
+						href="/profile#suits-you"
+						prefetch={false}
+					>
+						{t.fromProfile}
+					</Link>
 				) : null}
 				<button type="button" className="btn btn-ghost" onClick={clear}>
 					{t.clear}

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	cleanSelfIntro,
 	effectiveScore,
 	estimateScore,
 	parseAcc,
 	rankingScoreOf,
 	roundAcc,
 	validAcc,
+	validChallengeRank,
 	validScore,
 } from "./manual-score";
 
@@ -68,4 +70,17 @@ test("a score of 0 counts as no score, so the estimate is used", () => {
 		estimateScore(99, true),
 	);
 	assert.equal(effectiveScore({ acc: 100, score: 0 }), 1_000_000);
+});
+
+test("challenge mode rank and self intro validation", () => {
+	assert.equal(validChallengeRank(0), true);
+	assert.equal(validChallengeRank(448), true);
+	assert.equal(validChallengeRank(554), true);
+	assert.equal(validChallengeRank(103), true);
+	assert.equal(validChallengeRank(100), false);
+	assert.equal(validChallengeRank(600), false);
+	assert.equal(validChallengeRank(155), false);
+	assert.equal(validChallengeRank(-1), false);
+	assert.equal(cleanSelfIntro("  <b>hello</b>  "), "bhello/b");
+	assert.equal(cleanSelfIntro("x".repeat(250)).length, 200);
 });

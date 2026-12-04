@@ -177,7 +177,16 @@ async function cardFromResponse(
 	res: Response,
 	t0: number,
 ): Promise<CardBlob> {
-	const parsed = parseCardStats(res.headers.get(CARD_STATS_HEADER));
+	const parsed =
+		parseCardStats(res.headers.get(CARD_STATS_HEADER)) ??
+		(res.redirected
+			? {
+					cache: "hit" as const,
+					store: "r2" as const,
+					cacheMs: 0,
+					totalMs: Math.round(performance.now() - t0),
+				}
+			: undefined);
 	const blob = await res.blob();
 	if (privateCard) {
 		const etag = unquoteEtag(res.headers.get("etag"));
@@ -215,7 +224,8 @@ async function fetchCardAttempt(
 	t0: number,
 	retried: boolean,
 ): Promise<CardBlob> {
-	const privateCard = src.startsWith("/api/card/");
+	const privateCard =
+		src.startsWith("/api/card/") || src.startsWith("/api/phira/card/");
 	const reload = retried || Date.now() < freshUntil;
 	const cached =
 		privateCard && !reload ? await readBrowserCard(src) : undefined;
@@ -235,7 +245,16 @@ async function fetchCardAttempt(
 	});
 	if (res.status === 304 && cached) {
 		const parsed = parseCardStats(res.headers.get(CARD_STATS_HEADER));
-		return cardFromBlob(cached.blob, parsed, t0);
+		return cardFromBlob(
+			cached.blob,
+			parsed ?? {
+				cache: "hit",
+				revalidated: true,
+				cacheMs: 0,
+				totalMs: Math.round(performance.now() - t0),
+			},
+			t0,
+		);
 	}
 	if (
 		res.ok &&

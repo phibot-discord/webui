@@ -4,6 +4,8 @@ import { currentGroup, navGroupsAt } from "./nav";
 
 test("a page lights up its group", () => {
 	assert.equal(currentGroup("/me/b30"), "scores");
+	assert.equal(currentGroup("/me/phira"), "scores");
+	assert.equal(currentGroup("/me/phira/b30"), "scores");
 	assert.equal(currentGroup("/progress"), "scores");
 	assert.equal(currentGroup("/compare"), "scores");
 	assert.equal(currentGroup("/targets"), "tools");

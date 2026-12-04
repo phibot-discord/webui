@@ -3,6 +3,7 @@ import {
 	parsePracticeList,
 	withoutPracticeItem,
 	withPracticeItem,
+	withPracticeItems,
 } from "@/lib/practice-list";
 import { kvKey } from "@/phi/lib/const";
 import { getDataHost } from "./data-host";
@@ -30,6 +31,15 @@ export async function keepPracticeItem(
 	if (next === "full") return "full";
 	await write(userId, next);
 	return "ok";
+}
+
+export async function keepPracticeItems(
+	userId: string,
+	incoming: readonly PracticeItem[],
+): Promise<{ added: number; full: boolean }> {
+	const res = withPracticeItems(await getPracticeList(userId), incoming);
+	if (res.added > 0) await write(userId, res.items);
+	return { added: res.added, full: res.full };
 }
 
 export async function dropPracticeItem(

@@ -8,11 +8,26 @@ import { useI18n } from "@/i18n/provider";
 import {
 	DIFF_TIERS,
 	type DiffChart,
+	type DiffTier,
 	defaultLevel,
 	difficultyTable,
 } from "@/lib/difficulty-table";
 import { songPath } from "@/lib/song-path";
+import {
+	cleanTitle,
+	encodeTiers,
+	type Placed,
+	type Tier,
+} from "@/lib/tier-list";
 import { fill } from "@/phi/lib/card-i18n";
+
+const DIFF_TO_TIER: Record<DiffTier, Tier> = {
+	great: "S",
+	good: "A",
+	even: "B",
+	hard: "C",
+	wall: "D",
+};
 
 export function DifficultyTable({
 	charts,
@@ -27,6 +42,25 @@ export function DifficultyTable({
 	const levels = useMemo(() => difficultyTable(charts), [charts]);
 	const [level, setLevel] = useState(() => defaultLevel(levels));
 	const shown = levels.find((l) => l.level === level) ?? levels[0];
+	const tierHref = useMemo(() => {
+		if (!shown) return undefined;
+		const keys: string[] = [];
+		const placed: Placed = {};
+		for (const diffTier of DIFF_TIERS) {
+			const tier = DIFF_TO_TIER[diffTier];
+			for (const c of shown.tiers[diffTier]) {
+				const key = `${c.id}:${c.rank}`;
+				keys.push(key);
+				placed[key] = tier;
+			}
+		}
+		const q = new URLSearchParams({ l: String(shown.level) });
+		const code = encodeTiers(keys, placed);
+		if (code) q.set("t", code);
+		const name = cleanTitle(fill(t.tiersTitle, { level: shown.level }));
+		if (name) q.set("n", name);
+		return `/tiers?${q}`;
+	}, [shown, t.tiersTitle]);
 	if (!shown) return null;
 	return (
 		<section
@@ -58,7 +92,7 @@ export function DifficultyTable({
 									{shown.tiers[tier].map((c) => (
 										<li key={`${c.id}:${c.rank}`}>
 											<Link
-												href={songPath(c.id)}
+												href={`${songPath(c.id)}?lv=${c.rank}`}
 												prefetch={false}
 												className="dt-tile"
 												title={fill(t.tile, {
@@ -97,7 +131,17 @@ export function DifficultyTable({
 					</div>
 				))}
 			</dl>
-			<SnapshotLinks view="suits" level={shown.level} />
+			<SnapshotLinks
+				view="suits"
+				level={shown.level}
+				lead={
+					tierHref ? (
+						<Link className="btn btn-ghost" href={tierHref} prefetch={false}>
+							{t.openTiers}
+						</Link>
+					) : undefined
+				}
+			/>
 		</section>
 	);
 }

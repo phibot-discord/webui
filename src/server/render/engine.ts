@@ -55,9 +55,9 @@ const heightCache = new Map<string, number>();
 const HEIGHT_CACHE_MAX = 200;
 
 /** Root wrapper and canvas filler; both passes style them, so they share one parsed tree */
-function wrapPixelRoot(html: string, badge?: BadgeSide) {
+function wrapPixelRoot(html: string, badge?: BadgeSpec) {
 	const root = `<div class="phi-pixel-fill"></div><div class="phi-pixel-root">`;
-	const end = `${badge ? `<div class="phi-source-badge is-${badge}">PhiBot Save</div>` : ""}</div>`;
+	const end = `${badge ? `<div class="phi-source-badge is-${badge.side}">${badge.label}</div>` : ""}</div>`;
 	if (/<body\b/i.test(html)) {
 		const opened = html.replace(/<body\b([^>]*)>/i, `<body$1>${root}`);
 		return /<\/body>/i.test(opened)
@@ -68,6 +68,13 @@ function wrapPixelRoot(html: string, badge?: BadgeSide) {
 }
 
 export type BadgeSide = "left" | "right";
+export type BadgeSpec = { side: BadgeSide; label: string };
+
+function normalizeBadge(badge?: BadgeSide | BadgeSpec): BadgeSpec | undefined {
+	if (!badge) return undefined;
+	if (typeof badge === "string") return { side: badge, label: "PhiBot Save" };
+	return badge.label ? badge : undefined;
+}
 
 const SOURCE_BADGE_CSS = `.phi-source-badge { position: absolute; top: 12px; z-index: 50; display: flex; align-items: center; justify-content: center; height: 24px; margin: 0; padding: 2px 11px 0; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 12px; background-color: rgba(8, 12, 22, 0.72); color: #ffffff; font-family: Aldrich, NotoSansSC, sans-serif; font-size: 13px; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; } .phi-source-badge.is-right { right: 12px; } .phi-source-badge.is-left { left: 12px; }`;
 
@@ -166,7 +173,7 @@ export type RenderHtmlOptions = {
 	paintQuality?: PaintQuality;
 	maxRatio?: number;
 	signal?: AbortSignal;
-	badge?: BadgeSide;
+	badge?: BadgeSide | BadgeSpec;
 };
 
 export class RenderEngine {
@@ -263,11 +270,12 @@ export class RenderEngine {
 
 		const ja = isJapaneseDocument(rawHtml);
 		const prepared = ja ? preferJapaneseFonts(html) : html;
+		const badge = normalizeBadge(opts.badge);
 		const sharedSheets = [
 			...sheets.sheets,
 			`.help_box, .line { overflow: visible !important; max-height: none !important; }`,
 			...inline,
-			...(opts.badge ? [SOURCE_BADGE_CSS] : []),
+			...(badge ? [SOURCE_BADGE_CSS] : []),
 		].map((sheet) => transformSheet(ja ? preferJapaneseFonts(sheet) : sheet));
 		const tAssets = performance.now();
 		const missing = new Set(rewritten.missingImages);
@@ -279,7 +287,7 @@ export class RenderEngine {
 				`card ${id}: ${missingImages.length} image(s) missing: ${names.join(", ")}`,
 			);
 		}
-		const wrappedHtml = wrapPixelRoot(prepared, opts.badge);
+		const wrappedHtml = wrapPixelRoot(prepared, badge);
 		const hasEmoji = mayHaveEmoji(prepared);
 		const [local, remote] = await Promise.all([
 			fitPaintImages(
@@ -504,7 +512,7 @@ export class RenderEngine {
 			encoding?: RenderEncoding;
 			alternates?: RenderEncoding[];
 			signal?: AbortSignal;
-			badge?: boolean;
+			badge?: boolean | string;
 		} = {},
 	): Promise<RenderedImage> {
 		const started = performance.now();
@@ -512,6 +520,12 @@ export class RenderEngine {
 		const tHtml = performance.now();
 		const html = await def.html(data, helpers);
 		const htmlMs = performance.now() - tHtml;
+		const badgeLabel =
+			typeof opts.badge === "string"
+				? opts.badge.trim()
+				: opts.badge
+					? "PhiBot Save"
+					: "";
 		const img = await this.renderHtml(html, {
 			width: def.width,
 			height: opts.height ?? def.height,
@@ -525,7 +539,9 @@ export class RenderEngine {
 			paintQuality: opts.paintQuality,
 			maxRatio: def.maxRatio,
 			signal: opts.signal,
-			badge: opts.badge ? (def.badgeSide ?? "right") : undefined,
+			badge: badgeLabel
+				? { side: def.badgeSide ?? "right", label: badgeLabel }
+				: undefined,
 		});
 		logger.info(
 			`renderTemplate ${def.id} total ${fmtMs(performance.now() - started)}`,

@@ -7,6 +7,7 @@ test("the sitemap lists these pages", () => {
 		"/",
 		"/songs",
 		"/charts",
+		"/tags",
 		"/score",
 		"/phira",
 		"/guess",

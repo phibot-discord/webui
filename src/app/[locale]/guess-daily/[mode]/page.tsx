@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EarGame } from "@/components/EarGame";
+import { GuessArchiveNav } from "@/components/GuessArchiveNav";
 import { GuessGame } from "@/components/GuessGame";
 import Link from "@/components/LocaleLink";
 import { formatDay } from "@/i18n/datetime";
@@ -84,6 +85,7 @@ export default async function GuessDailyPage({
 					</li>
 				</ul>
 			</nav>
+			<GuessArchiveNav game={mode} day={today} today={today} />
 			{byEar ? (
 				<EarGame
 					key={puzzle}

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import test from "node:test";
 import { isTimeoutError } from "@/server/outgoing";
 import {
 	isRetryableTapNet,
 	isTapApiFailure,
 	isTapRateLimited,
+	resolveSameOriginRedirect,
 	setTapHttpForTest,
 	TAPAPI_TIMEOUT_MS,
 	TapApiError,
@@ -401,5 +403,79 @@ test("a 304 answer is passed through as a 304, not turned into a TapTap failure"
 		assert.equal(await res.text(), "");
 	} finally {
 		setTapHttpForTest();
+	}
+});
+
+test("resolveSameOriginRedirect accepts relative and same-origin locations, and rejects foreign origins", () => {
+	const base = "https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves/?skip=0";
+	assert.equal(
+		resolveSameOriginRedirect(base, "/1.1/gamesaves?skip=0")?.href,
+		"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves?skip=0",
+	);
+	assert.equal(
+		resolveSameOriginRedirect(
+			base,
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves",
+		)?.href,
+		"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves",
+	);
+	assert.equal(
+		resolveSameOriginRedirect(base, "https://evil.example/1.1/gamesaves"),
+		undefined,
+	);
+	assert.equal(resolveSameOriginRedirect(base, null), undefined);
+});
+
+test("proxied CN requests follow same-origin 301 redirects through the proxy, and respect redirect: manual", async () => {
+	const seen: string[] = [];
+	const server = createServer((req, res) => {
+		const target = String(req.headers["x-tap-target"] ?? "");
+		seen.push(target);
+		if (target.includes("/gamesaves/")) {
+			res.writeHead(301, { location: "/1.1/gamesaves?skip=0" });
+			res.end();
+			return;
+		}
+		if (target.includes("/foreign")) {
+			res.writeHead(301, { location: "https://other.example/secret" });
+			res.end();
+			return;
+		}
+		res.writeHead(200, { "content-type": "application/json" });
+		res.end(JSON.stringify({ ok: true }));
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const addr = server.address();
+	const port = typeof addr === "object" && addr ? addr.port : 0;
+	const prev = process.env.TAP_PROXY_URL;
+	process.env.TAP_PROXY_URL = `http://127.0.0.1:${port}/tap-proxy`;
+	try {
+		const ok = await tapFetch(
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves/?skip=0",
+		);
+		assert.equal(ok.status, 200);
+		assert.deepEqual(seen, [
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves/?skip=0",
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves?skip=0",
+		]);
+
+		seen.length = 0;
+		const manual = await tapFetch(
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves/?skip=0",
+			{ redirect: "manual" },
+		);
+		assert.equal(manual.status, 301);
+		assert.equal(seen.length, 1);
+
+		seen.length = 0;
+		const foreign = await tapFetch(
+			"https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/foreign",
+		);
+		assert.equal(foreign.status, 301);
+		assert.equal(seen.length, 1);
+	} finally {
+		if (prev === undefined) delete process.env.TAP_PROXY_URL;
+		else process.env.TAP_PROXY_URL = prev;
+		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
 });

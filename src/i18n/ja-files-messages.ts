@@ -147,6 +147,14 @@ export const filesJa: FilesMessages = {
 				name: "アバター",
 				lede: "ゲーム内のすべてのアバターと、その名前です。",
 			},
+			illustrations: {
+				name: "イラスト",
+				lede: "プレイで解放できる曲ジャケットの背景です。",
+			},
+			singles: {
+				name: "シングルコレクション",
+				lede: "シングルコレクションの楽曲一覧です。サインインすると解放済みに印が付きます。",
+			},
 			credits: {
 				name: "スタッフロール",
 				lede: "設定 › About us でスクロール表示されるクレジットです。",
@@ -165,8 +173,14 @@ export const filesJa: FilesMessages = {
 		itemEntries: "{total} 件中 {n} 件を解放済み",
 		itemUnread: "未読 {n} 件",
 		avatars: "アバター {total} 個中 {n} 個を入手済み",
+		illustrations: "イラスト {total} 枚中 {n} 枚を解放済み",
+		singles: "シングル {total} 曲中 {n} 曲を解放済み",
 		onlyMissing: "未入手のみ表示",
 		avatarsDone: "すべてのアバターを入手済みです。",
+		illustrationsDone: "すべての曲イラストを解放済みです。",
+		singlesDone: "すべてのシングル曲を解放済みです。",
+		sharedTitleNote:
+			"セーブデータは曲名で記録するため、同名曲（Another Me など）は区別できません。",
 		owned: "入手済み",
 		refresh: "セーブデータを一度更新すると、ここに解放状況が表示されます。",
 		refreshLink: "「あなたのカード」へ",

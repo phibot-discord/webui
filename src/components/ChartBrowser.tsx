@@ -22,6 +22,9 @@ import {
 	chartQuery,
 	chartsHref,
 	filterChoices,
+	isNoteSortKey,
+	NOTE_SORT_KEYS,
+	type NoteSortKey,
 	parseChartQuery,
 	Q_MAX,
 	type SortKey,
@@ -70,6 +73,19 @@ function fold(s: string) {
 function clock(sec: number | null) {
 	if (sec == null) return "—";
 	return `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+}
+
+const NOTE_INDEX: Record<NoteSortKey, 4 | 5 | 6 | 7> = {
+	tap: 4,
+	drag: 5,
+	hold: 6,
+	flick: 7,
+};
+
+function noteShare(chart: BrowseChart, kind: NoteSortKey): number | null {
+	const total = chart[3];
+	if (!total) return null;
+	return (chart[NOTE_INDEX[kind]] / total) * 100;
 }
 
 function keepStatus(filter: StatusFilter, mine: Row["mine"]) {
@@ -248,6 +264,11 @@ export function ChartBrowser({
 					return r.song.length;
 				case "acc":
 					return r.mine?.[1] ?? null;
+				case "tap":
+				case "drag":
+				case "hold":
+				case "flick":
+					return noteShare(r.chart, sort.key);
 			}
 		};
 		const dir = sort.desc ? -1 : 1;
@@ -319,6 +340,8 @@ export function ChartBrowser({
 			</button>
 		</th>
 	);
+
+	const activeNote: NoteSortKey | "" = isNoteSortKey(sort.key) ? sort.key : "";
 
 	return (
 		<>
@@ -442,6 +465,30 @@ export function ChartBrowser({
 						))}
 					</select>
 				</div>
+				<div className="field field-col">
+					<label className="field-label" htmlFor={`${ids}-nm`}>
+						{t.noteMix}
+					</label>
+					<select
+						id={`${ids}-nm`}
+						className="input"
+						value={activeNote}
+						onChange={(e) => {
+							const next = e.target.value as NoteSortKey | "";
+							setSort(
+								next ? { key: next, desc: true } : { key: "c", desc: true },
+							);
+							reset();
+						}}
+					>
+						<option value="">{t.noteMixNone}</option>
+						{NOTE_SORT_KEYS.map((k) => (
+							<option key={k} value={k}>
+								{t.noteKinds[k]}
+							</option>
+						))}
+					</select>
+				</div>
 				{mine ? (
 					<div className="field field-col">
 						<label className="field-label" htmlFor={`${ids}-st`}>
@@ -507,7 +554,10 @@ export function ChartBrowser({
 						{picked.chart[1]}
 					</span>
 					<span>{picked.chart[2].toFixed(1)}</span>
-					<Link href={songPath(picked.song.id)} prefetch={false}>
+					<Link
+						href={`${songPath(picked.song.id)}?lv=${picked.chart[1]}`}
+						prefetch={false}
+					>
 						{picked.song.title}
 					</Link>
 					{picked.mine ? (
@@ -525,6 +575,9 @@ export function ChartBrowser({
 									<th scope="col">{t.level}</th>
 									{head("c", t.constant)}
 									{head("notes", t.notes)}
+									{activeNote
+										? head(activeNote, t.noteKinds[activeNote])
+										: null}
 									{head("nps", t.nps)}
 									{head("bpm", t.bpm)}
 									{head("length", t.length)}
@@ -536,7 +589,10 @@ export function ChartBrowser({
 								{list.slice(0, shown).map((r) => (
 									<tr key={r.key}>
 										<th scope="row" className="data-song">
-											<Link href={songPath(r.song.id)} prefetch={false}>
+											<Link
+												href={`${songPath(r.song.id)}?lv=${r.chart[1]}`}
+												prefetch={false}
+											>
 												{r.song.title}
 											</Link>
 											{r.song.composer ? (
@@ -549,7 +605,30 @@ export function ChartBrowser({
 											</span>
 										</td>
 										<td className="num">{r.chart[2].toFixed(1)}</td>
-										<td className="num">{r.chart[3] || "—"}</td>
+										<td
+											className="num"
+											title={
+												r.chart[3]
+													? `Tap ${r.chart[4]} · Drag ${r.chart[5]} · Hold ${r.chart[6]} · Flick ${r.chart[7]}`
+													: undefined
+											}
+										>
+											{r.chart[3] || "—"}
+										</td>
+										{activeNote ? (
+											<td className="num">
+												{r.chart[3] ? (
+													<>
+														{(noteShare(r.chart, activeNote) ?? 0).toFixed(1)}%{" "}
+														<span className="muted">
+															({r.chart[NOTE_INDEX[activeNote]]})
+														</span>
+													</>
+												) : (
+													"—"
+												)}
+											</td>
+										) : null}
 										<td className="num">{r.nps ? r.nps.toFixed(2) : "—"}</td>
 										<td className="num">{r.song.bpm ?? "—"}</td>
 										<td className="num">{clock(r.song.length)}</td>
@@ -563,6 +642,32 @@ export function ChartBrowser({
 												<span className="muted">—</span>
 											)}
 										</td>
+										<div className="field field-col">
+											<label className="field-label" htmlFor={`${ids}-nm`}>
+												{t.noteMix}
+											</label>
+											<select
+												id={`${ids}-nm`}
+												className="input"
+												value={activeNote}
+												onChange={(e) => {
+													const next = e.target.value as NoteSortKey | "";
+													setSort(
+														next
+															? { key: next, desc: true }
+															: { key: "c", desc: true },
+													);
+													reset();
+												}}
+											>
+												<option value="">{t.noteMixNone}</option>
+												{NOTE_SORT_KEYS.map((k) => (
+													<option key={k} value={k}>
+														{t.noteKinds[k]}
+													</option>
+												))}
+											</select>
+										</div>
 										{mine ? (
 											<td className="num">
 												{r.mine ? (

@@ -18,21 +18,25 @@
         </div><div class="rks clip-box">
             <p>{{(+(gameuser.rks || 0)).toFixed(4)}}{{if rksStddev > 0}} <span class="rks-sd">±{{(+(rksStddev || 0)).toFixed(2)}}</span>{{/if}}</p>
         </div><div class="avatar clip-box">
-            <img src="{{_res_path}}html/avatar/{{gameuser.avatar}}.png" alt="{{gameuser.avatar}}">
+            {{if gameuser.avatarSrc}}<img src="{{gameuser.avatarSrc}}" alt="avatar">{{else}}<img src="{{_res_path}}html/avatar/{{gameuser.avatar}}.png" alt="{{gameuser.avatar}}">{{/if}}
         </div>
+        {{if !phira}}
         <div class="clgBox">
             <div class="Challenge">
             <img src="{{_res_path}}html/otherimg/{{gameuser.ChallengeMode}}.png" alt="Challenge">
             <p>{{gameuser.ChallengeModeRank}}</p>
             </div>
         </div>
+        {{/if}}
         <div class="date">
             <p>{{Date}}</p>
         </div>
+        {{if !phira}}
         <div class="dataBox clip-box">
             <img src="{{_res_path}}html/otherimg/data.png" alt="data">
             <p>{{gameuser.data}}</p>
         </div>
+        {{/if}}
         {{if spInfo}}
         <div class="spInfoBox">
             {{each spInfo v}}
@@ -61,7 +65,7 @@
     <div class="song phi_song">
         <div class="ill-box">
             <div class="num clip-box">
-                <p name="pvis">P{{$index+1}}</p>
+                <p name="pvis">{{song.slotLabel || ('P' + ($index+1))}}</p>
             </div>
             <div class="ill clip-box">
                 <img src="{{song.illustration}}" alt="ill">
@@ -178,7 +182,7 @@
 
     {{each b19_list song}}
     
-    {{if $index == (phi ? 27 : 30) && cardKind != 'ct30'}}
+    {{if (overflowAt != null ? $index == overflowAt : $index == (phi ? 27 : 30)) && cardKind != 'ct30'}}
     <div class="over_flow">
         <div class="flow_line_box_l">
             <div class="flow_line" style="width:50%;flex:none;height:15px;background:#ffffff"></div>
@@ -199,10 +203,10 @@
     {{/if}}
 
 
-    <div class="song {{$index < (phi ? 27 : 30) || cardKind == 'ct30' ? 'b_song':''}}">
+    <div class="song {{$index < (phi ? 27 : 30) || cardKind == 'ct30' ? (song.isPoolGold ? 'phi_song' : 'b_song') : ''}}">
         <div class="ill-box">
             <div class="num clip-box">
-                <p name="pvis">#{{song.num}}</p>
+                <p name="pvis">{{song.slotLabel || ('#' + song.num)}}</p>
             </div>
             <div class="ill clip-box">
                 <img src="{{song.illustration}}" alt="ill">
@@ -414,9 +418,9 @@
         </div>
         <div class="histogram-legend">
             {{if b30Analysis.histogramPhiSlots}}
-            <p><span class="legend-dot phi-dot"></span>P1-P3</p>
+            <p><span class="legend-dot phi-dot"></span>{{b30Analysis.histogramPhiLabel || 'P1-P3'}}</p>
             {{/if}}
-            <p><span class="legend-dot best-dot"></span>B1-B27</p>
+            <p><span class="legend-dot best-dot"></span>{{b30Analysis.histogramBestLabel || 'B1-B27'}}</p>
             <p>{{b30Analysis.histogram.count}}{{t.histSlotsUnit}}</p>
         </div>
     </section>

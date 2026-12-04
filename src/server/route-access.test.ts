@@ -117,6 +117,13 @@ test("a route counts as gated only when every handler it can read returns authed
 	}
 });
 
-test("only b30, hisb30 and info can be shared", () => {
-	assert.deepEqual(CARD_KINDS.filter(isPublicKind), ["b30", "hisb30", "info"]);
+test("only b30, hisb30, info, x30, fc30 and ct30 can be shared", () => {
+	assert.deepEqual(CARD_KINDS.filter(isPublicKind), [
+		"b30",
+		"hisb30",
+		"info",
+		"x30",
+		"fc30",
+		"ct30",
+	]);
 });

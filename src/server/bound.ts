@@ -23,6 +23,7 @@ import type { DataHost } from "./data-host";
 import { getDataHost } from "./data-host";
 import { logger, withDiscordUid } from "./logger";
 import { loadManual, manualSave } from "./manual";
+import { getPracticeList } from "./practice-list";
 import { ensureSongInfo } from "./song-info";
 
 export type ErrorCode =
@@ -252,12 +253,13 @@ async function refreshSaveFor(userId: string): Promise<
 				(old) => (old ? refreshSide(old) : null),
 				() => null,
 			);
+		const practiceJob = getPracticeList(userId).catch(() => []);
 		const save = await host.lib.updateSave(host.rt, host.db, userId, {
 			bound: token,
 		});
 		let summary: RefreshSummary | null = null;
 		try {
-			summary = refreshSummary(before, refreshSide(save));
+			summary = refreshSummary(before, refreshSide(save), await practiceJob);
 		} catch {
 			summary = null;
 		}

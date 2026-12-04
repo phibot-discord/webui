@@ -7,6 +7,7 @@ export const SITEMAP_PAGES = [
 	"/",
 	"/songs",
 	"/charts",
+	"/tags",
 	"/score",
 	"/phira",
 	"/guess",

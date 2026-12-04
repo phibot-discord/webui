@@ -45,7 +45,7 @@ type RenderOpts = {
 	encoding?: RenderEncoding;
 	alternates?: RenderEncoding[];
 	signal?: AbortSignal;
-	badge?: boolean;
+	badge?: boolean | string;
 };
 
 export type WebHost = DataHost & {

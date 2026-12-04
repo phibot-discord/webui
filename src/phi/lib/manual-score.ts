@@ -5,6 +5,9 @@ import { fCompute } from "./fcompute";
 
 export const MANUAL_MAX_RECORDS = 2000;
 export const MANUAL_NAME_MAX = 32;
+export const MANUAL_INTRO_MAX = 200;
+export const MANUAL_CHALLENGE_MIN_SUM = 3;
+export const MANUAL_CHALLENGE_MAX_SUM = 54;
 
 export type ManualRecord = {
 	id: string;
@@ -20,6 +23,9 @@ export type ManualSaveData = {
 	records: ManualRecord[];
 	updatedAt: string;
 	rks: number;
+	challengeModeRank?: number;
+	avatar?: string;
+	selfIntro?: string;
 };
 
 export function manualRecordKey(id: string, rank: string) {
@@ -49,6 +55,29 @@ export function validScore(v: unknown): v is number {
 	return (
 		typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000
 	);
+}
+
+export function validChallengeRank(v: unknown): v is number {
+	if (typeof v !== "number" || !Number.isInteger(v)) return false;
+	if (v === 0) return true;
+	const tier = Math.floor(v / 100);
+	const sum = v % 100;
+	return (
+		tier >= 1 &&
+		tier <= 5 &&
+		sum >= MANUAL_CHALLENGE_MIN_SUM &&
+		sum <= MANUAL_CHALLENGE_MAX_SUM
+	);
+}
+
+export function cleanSelfIntro(raw: unknown): string {
+	if (typeof raw !== "string") return "";
+	return raw
+		.replace(/[<>]/g, "")
+		.replace(/\r\n?/g, "\n")
+		.trim()
+		.slice(0, MANUAL_INTRO_MAX)
+		.trim();
 }
 
 export function estimateScore(acc: number, fc: boolean) {

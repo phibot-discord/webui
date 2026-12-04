@@ -49,6 +49,8 @@ test("head to head counts wins on charts both played", () => {
 	assert.deepEqual(r.wins, { a: 1, b: 1, ties: 1 });
 	assert.equal(r.onlyA, 1);
 	assert.equal(r.onlyB, 1);
+	assert.equal(r.onlyAList[0]?.[0], "s4.0");
+	assert.equal(r.onlyBList[0]?.[0], "s5.0");
 	assert.equal(r.both[0]?.id, "s2.0", "the biggest gap first");
 	assert.equal(r.both[0]?.diff, -1.5);
 });

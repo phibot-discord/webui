@@ -12,7 +12,7 @@
 	</div>
 	<div class="ib-root it">
 		<header class="ib-panel it-head">
-			<img class="it-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">
+			{{if iv.avatarSrc}}<img class="it-avatar" src="{{iv.avatarSrc}}">{{else}}<img class="it-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">{{/if}}
 			<div class="it-id">
 				<div class="ib-kicker"><div class="ib-kicker-bar"></div><p>{{iv.copy.kicker}}</p></div>
 				<p class="it-name" style="font-size:{{iv.namePx}}px;">{{@iv.nameHtml}}</p>
@@ -91,7 +91,7 @@
 			</div>
 		</section>
 
-		<section class="it-charts">
+		<section class="it-charts{{if iv.singleTrend}} is-pair{{/if}}">
 			{{each iv.trends tr}}
 			<div class="ib-panel it-chart">
 				<div class="it-chart-head">

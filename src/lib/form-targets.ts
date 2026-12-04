@@ -10,6 +10,7 @@ export type FormTarget = {
 	expected: number;
 	gain: number;
 	weak: string[];
+	weakIds?: Record<string, number>;
 };
 
 const BEST_SLOTS = 27;
@@ -45,6 +46,8 @@ export function formTargets(
 			weakOf.set(u.chart, list);
 		}
 	}
+	const idByName = new Map<string, number>();
+	for (const [id, info] of votes.tags) idByName.set(info.name, id);
 	const out: FormTarget[] = [];
 	detail.charts.forEach((pc, i) => {
 		if (!(pc.expected > pc.acc + EPS)) return;
@@ -52,6 +55,12 @@ export function formTargets(
 		const base = inBest.has(key(pc.id, pc.level)) ? pc.rks : floor;
 		const gain = (target - base) / SLOTS;
 		if (!(gain > EPS)) return;
+		const weak = weakOf.get(i) ?? [];
+		const weakIds: Record<string, number> = {};
+		for (const name of weak) {
+			const tid = idByName.get(name);
+			if (tid !== undefined) weakIds[name] = tid;
+		}
 		out.push({
 			id: pc.id,
 			rank: pc.level,
@@ -59,7 +68,8 @@ export function formTargets(
 			acc: pc.acc,
 			expected: pc.expected,
 			gain,
-			weak: weakOf.get(i) ?? [],
+			weak,
+			...(Object.keys(weakIds).length ? { weakIds } : {}),
 		});
 	});
 	return out

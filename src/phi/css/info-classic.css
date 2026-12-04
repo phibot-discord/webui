@@ -314,6 +314,10 @@
 	gap: 16px;
 }
 
+.ic-trends.is-single {
+	grid-template-columns: 1fr;
+}
+
 .ic-trend,
 .ic-acc {
 	display: flex;

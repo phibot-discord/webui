@@ -10,6 +10,7 @@ import {
 	practiceReached,
 	withoutPracticeItem,
 	withPracticeItem,
+	withPracticeItems,
 } from "./practice-list";
 
 const item = (id: string, at = 1): PracticeItem => ({
@@ -217,4 +218,28 @@ test("the same song at two levels gives two entries with distinct keys", () => {
 	]).map((x) => x.key);
 	assert.deepEqual(keys, ["A.0:IN", "A.0:AT"]);
 	assert.equal(new Set(keys).size, 2);
+});
+
+test("withPracticeItems merges batch additions, updates existing entries, and caps at PRACTICE_MAX", () => {
+	const existing = many(PRACTICE_MAX - 1);
+	const res = withPracticeItems(existing, [
+		{ id: "S0.A.0", rank: "IN", goal: "ap", at: 100 },
+		{ id: "Added1.0", rank: "AT", goal: "acc", value: 99.5, at: 101 },
+		{ id: "Overflow.0", rank: "IN", goal: "fc", at: 102 },
+	]);
+	assert.equal(res.items.length, PRACTICE_MAX);
+	assert.equal(res.added, 2);
+	assert.equal(res.full, true);
+	assert.ok(
+		res.items.some((x) => x.id === "S0.A.0" && x.goal === "ap"),
+		"existing chart updated",
+	);
+	assert.ok(
+		res.items.some((x) => x.id === "Added1.0" && x.rank === "AT"),
+		"new chart fit within cap",
+	);
+	assert.ok(
+		!res.items.some((x) => x.id === "Overflow.0"),
+		"overflow skipped cleanly",
+	);
 });

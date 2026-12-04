@@ -136,6 +136,18 @@ test("status and the accuracy sort are ignored for visitors without scores", () 
 		key: "acc",
 		desc: false,
 	});
+	assert.deepEqual(parseChartQuery(P("sort=flick"), anon).sort, {
+		key: "flick",
+		desc: true,
+	});
+	assert.equal(
+		chartQuery({ ...DEFAULT, sort: { key: "drag", desc: true } }),
+		"sort=drag",
+	);
+	assert.equal(
+		chartQuery({ ...DEFAULT, sort: { key: "tap", desc: false } }),
+		"sort=tap&dir=asc",
+	);
 });
 
 test("reading what was written gives the same address", () => {

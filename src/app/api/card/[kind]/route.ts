@@ -4,6 +4,7 @@ import { CARD_DIRECT_HEADER, CARD_PROGRESS_HEADER } from "@/lib/card-progress";
 import { parsePhiLocale } from "@/phi/lib/card-i18n";
 import { authed } from "@/server/authed";
 import { cardDownloadFilename } from "@/server/cache";
+import { parseB30Filter } from "@/server/card-kinds";
 import { type PaintStream, paintStream } from "@/server/card-stream";
 import {
 	CARD_FILE_EXT,
@@ -69,6 +70,10 @@ export async function GET(
 			linkCacheControl: "private, max-age=3600",
 			epoch: url.searchParams.get("epoch") ?? undefined,
 			style: url.searchParams.get("style") ?? undefined,
+			b30Filter:
+				kind === "b30"
+					? parseB30Filter(url.searchParams.get("filter"))
+					: undefined,
 			chart: url.searchParams.get("chart") ?? undefined,
 			level: url.searchParams.get("level") ?? undefined,
 			fresh: wantsReload(request.headers),

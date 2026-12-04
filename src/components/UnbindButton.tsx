@@ -1,15 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-	useCallback,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-	useTransition,
-} from "react";
-import { SteadyButton, ToolPop, useToolDismiss } from "@/components/Tool";
+import { useEffect, useState, useTransition } from "react";
+import { InlineConfirm } from "@/components/InlineConfirm";
 import { useI18n } from "@/i18n/provider";
 import { persistCardReload } from "@/lib/save-refresh";
 
@@ -18,50 +11,48 @@ const UNBIND_WAIT_MS = 75_000;
 
 export function UnbindButton({
 	manual = false,
+	scope = "phigros",
 	inline = false,
 	small = false,
 }: {
 	manual?: boolean;
+	scope?: "phigros" | "phira";
 	inline?: boolean;
 	small?: boolean;
 }) {
 	const { m } = useI18n();
-	const copy = manual
+	const phira = scope === "phira";
+	const copy = phira
 		? {
-				button: m.manual.clear,
-				confirm: m.manual.clearConfirm,
-				yes: m.manual.clear,
-				pending: m.manual.clearing,
-				failed: m.manual.clearFailed,
+				button: m.phiraAccount.unbind,
+				question: m.phiraAccount.unbindQuestion,
+				hold: m.phiraAccount.unbindHold,
+				yes: m.phiraAccount.unbindYes,
+				done: m.phiraAccount.unbindDone,
+				failed: m.phiraAccount.unbindFailed,
 			}
-		: {
-				button: m.bind.unbind,
-				confirm: m.bind.unbindConfirm,
-				yes: m.bind.unbindYes,
-				pending: m.bind.unbinding,
-				failed: m.bind.unbindFailed,
-			};
+		: manual
+			? {
+					button: m.manual.clear,
+					question: m.manual.clearQuestion,
+					hold: m.manual.clearHold,
+					yes: m.manual.clearYes,
+					done: m.manual.clearDone,
+					failed: m.manual.clearFailed,
+				}
+			: {
+					button: m.bind.unbind,
+					question: m.bind.unbindQuestion,
+					hold: m.bind.unbindHold,
+					yes: m.bind.unbindYes,
+					done: m.bind.unbindDone,
+					failed: m.bind.unbindFailed,
+				};
 	const router = useRouter();
-	const root = useRef<HTMLDivElement>(null);
-	const trigger = useRef<HTMLButtonElement>(null);
-	const confirmBox = useRef<HTMLFieldSetElement>(null);
-	const titleId = useId();
-	const boxId = useId();
-	const [confirming, setConfirming] = useState(false);
-	const [pending, setPending] = useState(false);
 	const [waiting, setWaiting] = useState(false);
 	const [refreshing, startRefresh] = useTransition();
 	const [error, setError] = useState<string>();
-	const busy = pending || waiting;
 	const failed = copy.failed;
-	const close = useCallback(() => {
-		if (!busy) setConfirming(false);
-	}, [busy]);
-	useToolDismiss(confirming && !inline, close, root);
-
-	useEffect(() => {
-		if (inline && confirming) confirmBox.current?.focus();
-	}, [inline, confirming]);
 
 	useEffect(() => {
 		if (!waiting || refreshing) return;
@@ -82,119 +73,71 @@ export function UnbindButton({
 	}, [waiting, failed]);
 
 	async function unbind() {
-		if (busy) return;
-		setPending(true);
+		if (waiting) return;
 		setError(undefined);
+		let res: Response;
 		try {
-			const res = await fetch("/api/unbind", { method: "POST" });
-			const data = (await res.json().catch(() => ({}))) as { error?: string };
-			if (!res.ok) {
-				setError(data.error || failed);
-				return;
-			}
-			persistCardReload();
-			setWaiting(true);
-			startRefresh(() => router.refresh());
+			res = await fetch(phira ? "/api/phira/unbind" : "/api/unbind", {
+				method: "POST",
+			});
 		} catch {
 			setError(failed);
-		} finally {
-			setPending(false);
+			throw new Error(failed);
 		}
+		const data = (await res.json().catch(() => ({}))) as { error?: string };
+		if (!res.ok) {
+			const msg = data.error || failed;
+			setError(msg);
+			throw new Error(msg);
+		}
+		persistCardReload();
+		setWaiting(true);
+		startRefresh(() => router.refresh());
 	}
 
-	const question = (
-		<p className="tool-pop-copy" id={titleId}>
-			{copy.confirm}
-		</p>
-	);
-	const body = (
-		<>
-			{error ? (
-				<p className="field-error tool-pop-error" role="alert">
-					{error}
-				</p>
-			) : null}
-			<div className="tool-pop-actions">
-				<SteadyButton
-					className="btn-danger"
-					type="button"
-					aria-disabled={busy || undefined}
-					aria-busy={busy || undefined}
-					labels={[copy.yes, copy.pending]}
-					onClick={() => void unbind()}
-				>
-					{busy ? copy.pending : copy.yes}
-				</SteadyButton>
-				<button
-					className="btn btn-ghost"
-					type="button"
-					disabled={busy}
-					onClick={() => {
-						setConfirming(false);
-						trigger.current?.focus();
-					}}
-				>
-					{m.bind.unbindNo}
-				</button>
-			</div>
-		</>
+	const control = (
+		<InlineConfirm
+			label={copy.button}
+			question={copy.question}
+			confirmLabel={copy.yes}
+			cancelLabel={m.bind.unbindNo}
+			holdHint={copy.hold}
+			doneLabel={copy.done}
+			undoWindow={0}
+			tone="destructive"
+			size={small ? "sm" : "md"}
+			fullWidth={inline}
+			isDisabled={waiting}
+			className={inline ? "menu-ic-danger" : undefined}
+			onConfirm={unbind}
+			onStageChange={(next, prev) => {
+				if (next === "rest" || (prev === "rest" && next === "asking")) {
+					setError(undefined);
+				}
+			}}
+		/>
 	);
 
 	if (inline) {
 		return (
 			<div className="menu-item">
-				<button
-					ref={trigger}
-					className="btn btn-ghost menu-btn menu-btn-danger"
-					type="button"
-					aria-expanded={confirming}
-					aria-controls={confirming ? boxId : undefined}
-					disabled={busy}
-					onClick={() => {
-						setError(undefined);
-						setConfirming((open) => !open);
-					}}
-				>
-					{copy.button}
-				</button>
-				{confirming ? (
-					<fieldset
-						ref={confirmBox}
-						className="menu-confirm"
-						id={boxId}
-						tabIndex={-1}
-					>
-						<legend className="tool-pop-copy" id={titleId}>
-							{copy.confirm}
-						</legend>
-						{body}
-					</fieldset>
+				{control}
+				{error ? (
+					<p className="field-error unbind-wrap-error" role="alert">
+						{error}
+					</p>
 				) : null}
 			</div>
 		);
 	}
 
 	return (
-		<div className="tool" ref={root}>
-			<button
-				ref={trigger}
-				className={small ? "btn btn-ghost btn-sm" : "btn btn-ghost"}
-				type="button"
-				aria-expanded={confirming}
-				aria-haspopup="dialog"
-				disabled={busy}
-				onClick={() => {
-					setError(undefined);
-					setConfirming((open) => !open);
-				}}
-			>
-				{copy.button}
-			</button>
-			{confirming ? (
-				<ToolPop labelledBy={titleId}>
-					{question}
-					{body}
-				</ToolPop>
+		<div className="unbind-wrap">
+			{control}
+			{error ? (
+				<p className="field-error unbind-wrap-error" role="alert">
+					{error}
+				</p>
 			) : null}
 		</div>
 	);

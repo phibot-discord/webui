@@ -144,6 +144,8 @@ export type UnlocksShown = {
 	state: "ok";
 	collection: Record<string, UnlockCounts>;
 	avatars: string[];
+	singles: string[];
+	illustrations: string[];
 	chapters: Record<string, UnlockTally>;
 	total: UnlockTally;
 };
@@ -187,6 +189,8 @@ export function unlocksReply(
 		state: "ok",
 		collection,
 		avatars: unlocks.avatar,
+		singles: unlocks.single,
+		illustrations: unlocks.illustration,
 		chapters: Object.fromEntries(groups),
 		total: tally(index.items),
 	};
@@ -216,8 +220,12 @@ export function parseUnlocksReply(raw: unknown): UnlocksReply | undefined {
 	if (o.state !== "ok") return undefined;
 	const collection = countsOf(o.collection);
 	const avatars = namesOf(o.avatars);
+	const singles = o.singles === undefined ? [] : namesOf(o.singles);
+	const illustrations =
+		o.illustrations === undefined ? [] : namesOf(o.illustrations);
 	const total = tallyOf(o.total);
-	if (!collection || !avatars || !total) return undefined;
+	if (!collection || !avatars || !singles || !illustrations || !total)
+		return undefined;
 	if (!o.chapters || typeof o.chapters !== "object") return undefined;
 	const chapters = new Map<string, UnlockTally>();
 	for (const [id, value] of Object.entries(o.chapters)) {
@@ -229,6 +237,8 @@ export function parseUnlocksReply(raw: unknown): UnlocksReply | undefined {
 		state: "ok",
 		collection,
 		avatars,
+		singles,
+		illustrations,
 		chapters: Object.fromEntries(chapters),
 		total,
 	};

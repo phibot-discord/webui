@@ -438,8 +438,10 @@ export function difficultyChip(rank: string, level?: number): Chip {
 	};
 }
 
-// Recovers the chart constant from rks = constant × ((acc − 55) / 45)²
+// Recovers the chart constant from rks = constant × ((acc − 55) / 45)² (or uses an explicit difficulty)
 export function tileLevel(t: UpdateTile): number | undefined {
+	const explicit = num(t.difficulty);
+	if (explicit != null && explicit > 0) return Math.round(explicit * 10) / 10;
 	const rks = num(t.rks_new);
 	const acc = num(t.acc_new);
 	if (!rks || acc == null || acc < 70) return undefined;
@@ -700,17 +702,29 @@ export function b30Movement(snaps: unknown, info: SongLookup) {
 	const cur = list[list.length - 1]!;
 	const a = snapCharts(prev);
 	const b = snapCharts(cur);
-	const row = (c: { id: string; rank: string }): MoveRow => {
+	const row = (c: {
+		id: string;
+		rank: string;
+		name?: string;
+		difficulty?: number;
+		ill?: string;
+	}): MoveRow => {
 		const raw = info.raw(c.id);
-		const title = info.idgetsong(c.id) || raw?.song || c.id.replace(/\.0$/, "");
-		let ill = "";
-		try {
-			ill = info.getill(c.id, "low", c.rank);
-		} catch {}
+		const title =
+			c.name || info.idgetsong(c.id) || raw?.song || c.id.replace(/\.0$/, "");
+		let ill = c.ill || "";
+		if (!ill) {
+			try {
+				ill = info.getill(c.id, "low", c.rank);
+			} catch {}
+		}
 		return {
 			title: fitTitle(title, MOVE_TITLE_W, { max: 15, min: 12, wrap: 13 }),
 			ill,
-			chip: difficultyChip(c.rank, num(raw?.chart?.[c.rank]?.difficulty)),
+			chip: difficultyChip(
+				c.rank,
+				c.difficulty ?? num(raw?.chart?.[c.rank]?.difficulty),
+			),
 		};
 	};
 	const entered = [...b].filter(([k]) => !a.has(k)).map(([, c]) => c);

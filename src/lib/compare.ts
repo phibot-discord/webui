@@ -34,6 +34,8 @@ export type CompareResult = {
 	wins: { a: number; b: number; ties: number };
 	onlyA: number;
 	onlyB: number;
+	onlyAList: CompareRecord[];
+	onlyBList: CompareRecord[];
 	best: { a: CompareRecord[]; b: CompareRecord[] };
 };
 
@@ -66,12 +68,12 @@ export function compareSides(a: CompareSide, b: CompareSide): CompareResult {
 	const mapB = new Map(b.records.map((r) => [keyOf(r), r] as const));
 	const both: HeadToHead[] = [];
 	const wins = { a: 0, b: 0, ties: 0 };
-	let onlyA = 0;
+	const onlyAList: CompareRecord[] = [];
 	for (const ra of a.records) {
 		if (!(ra[3] > 0)) continue;
 		const rb = mapB.get(keyOf(ra));
 		if (!rb || !(rb[3] > 0)) {
-			onlyA++;
+			onlyAList.push(ra);
 			continue;
 		}
 		const diff = Math.round((ra[2] - rb[2]) * 1e4) / 1e4;
@@ -96,9 +98,11 @@ export function compareSides(a: CompareSide, b: CompareSide): CompareResult {
 		});
 	}
 	const inBoth = new Set(both.map((h) => `${h.id}\u0000${h.rank}`));
-	const onlyB = b.records.filter(
-		(r) => r[3] > 0 && !inBoth.has(keyOf(r)),
-	).length;
+	const onlyBList = b.records.filter((r) => r[3] > 0 && !inBoth.has(keyOf(r)));
+	const byOnly = (x: CompareRecord, y: CompareRecord) =>
+		y[5] - x[5] || y[6] - x[6] || (keyOf(x) < keyOf(y) ? -1 : 1);
+	onlyAList.sort(byOnly);
+	onlyBList.sort(byOnly);
 	both.sort(
 		(x, y) =>
 			Math.abs(y.diff) - Math.abs(x.diff) ||
@@ -113,8 +117,10 @@ export function compareSides(a: CompareSide, b: CompareSide): CompareResult {
 		})),
 		both,
 		wins,
-		onlyA,
-		onlyB,
+		onlyA: onlyAList.length,
+		onlyB: onlyBList.length,
+		onlyAList,
+		onlyBList,
 		best: { a: bestOf(a.records), b: bestOf(b.records) },
 	};
 }

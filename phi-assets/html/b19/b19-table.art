@@ -32,7 +32,7 @@
 
 		<div class="tbl-id{{if !bt.stats.length}} no-stats{{/if}}">
 			<div class="tbl-avatar">
-				{{if bt.avatar}}<img src="{{_res_path}}html/avatar/{{bt.avatar}}.png" alt="">{{/if}}
+				{{if bt.avatarSrc}}<img src="{{bt.avatarSrc}}" alt="">{{else if bt.avatar}}<img src="{{_res_path}}html/avatar/{{bt.avatar}}.png" alt="">{{/if}}
 			</div>
 			<div class="tbl-who">
 				<div class="tbl-name{{if bt.nameClip}} is-clip{{/if}}" style="font-size:{{bt.namePx}}px;">

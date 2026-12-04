@@ -562,7 +562,7 @@ function EarDaily({
 		const text = resultText(
 			`${t.earShareLabel} ${day}`,
 			state,
-			`${window.location.origin}/guess?${EAR_PARAM}=${EAR_DAILY}`,
+			`${window.location.origin}/guess?${EAR_PARAM}=${live ? EAR_DAILY : puzzle}`,
 		);
 		try {
 			await navigator.clipboard.writeText(text);

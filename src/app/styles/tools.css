@@ -1556,6 +1556,13 @@ td > .pg-badge:first-child {
 	margin: 0;
 }
 
+.cb-count-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
 .cb-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -1851,4 +1858,83 @@ td > .pg-badge:first-child {
 
 .guess-steps li[data-state="skip"] {
 	color: var(--muted);
+}
+
+.guess-archive {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
+.guess-archive-date {
+	width: auto;
+	min-height: 2rem;
+	padding: 0.2rem var(--space-2);
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.cmp-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	margin-top: var(--space-3);
+}
+
+.cmp-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-5);
+	margin-top: var(--space-3);
+}
+
+.cmp-only-wrap {
+	display: grid;
+	gap: var(--space-2);
+	margin: var(--space-3) 0;
+}
+
+.cmp-only-details {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-2) var(--space-3);
+	background: var(--surface);
+}
+
+.cmp-only-details summary {
+	cursor: pointer;
+	font-weight: 600;
+	font-size: var(--text-sm);
+}
+
+.cmp-only-details[open] summary {
+	margin-bottom: var(--space-3);
+}
+
+.cmp-dare-note {
+	display: block;
+	margin-top: 2px;
+}
+
+.cmp-best-song {
+	color: inherit;
+	text-decoration: none;
+}
+
+.cmp-best-song:hover {
+	text-decoration: underline;
+}
+
+.tier-tray-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.tier-played-check {
+	font-size: var(--text-sm);
 }

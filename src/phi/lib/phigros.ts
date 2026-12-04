@@ -538,7 +538,7 @@ class SaveManager {
 		this.baseUrl = r.baseUrl;
 		this.headers = r.headers;
 		this.userInfo = `${this.baseUrl}/users/me`;
-		this.save = `${this.baseUrl}/gamesaves/`;
+		this.save = `${this.baseUrl}/gamesaves`;
 	}
 
 	getPlayerInfo(session: string) {
@@ -685,4 +685,16 @@ export class PhigrosUser {
 		this.gameRecord = gameRecord;
 		return false;
 	}
+}
+
+export async function readSaveRecordsFromZip(
+	bytes: ArrayBuffer | Uint8Array,
+): Promise<GameRecord["Record"]> {
+	const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+	if (buf.byteLength > SAVE_MAX_BYTES) throw new Error("存档文件过大");
+	const zip = await JSZip.loadAsync(buf);
+	const file = zip.file("gameRecord");
+	if (!file) throw new Error("存档缺少 gameRecord");
+	const entry = await readZipEntryCapped(file, "gameRecord");
+	return readRecords({ ver: entry[0], body: entry.subarray(1) });
 }

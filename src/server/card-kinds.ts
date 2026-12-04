@@ -22,8 +22,18 @@ export const TOOL_PAGES = [
 	{ id: "targets", href: "/targets" },
 	{ id: "tags", href: "/tags" },
 ] as const;
-const PUBLIC_KINDS = ["b30", "hisb30", "info"] as const;
+const PUBLIC_KINDS = ["b30", "hisb30", "info", "x30", "fc30", "ct30"] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
+
+export const B30_FILTERS = ["all", "ap", "99", "98"] as const;
+export type B30Filter = (typeof B30_FILTERS)[number];
+
+export function parseB30Filter(raw: string | null | undefined): B30Filter {
+	const v = String(raw || "").toLowerCase();
+	return (B30_FILTERS as readonly string[]).includes(v)
+		? (v as B30Filter)
+		: "all";
+}
 
 export function isCardKind(v: string): v is CardKind {
 	return (CARD_KINDS as readonly string[]).includes(v);

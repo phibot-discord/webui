@@ -556,8 +556,188 @@ function levelRows(
 	}));
 }
 
+const PHIRA_COPY: Record<PhiLocale, Partial<Copy>> = {
+	en: {
+		eyebrow: "PHIRA CHART",
+		standingMeta: "From Phira's top 15 leaderboard",
+		allRecords: "TOP 15 RANK",
+		allSub: "Among Phira's top 15 records on this chart",
+		allSubN: "On Phira's top {n} leaderboard",
+		recordsSub: "Top leaderboard records on Phira",
+		empty: "Phira has no leaderboard records on this chart yet.",
+		failed: "Phira leaderboard is unavailable right now.",
+		foot: "Leaderboard statistics come from Phira's public top-15 chart leaderboard. Your best score is fetched directly from Phira.",
+		source: "Data: Phira · {d}",
+	},
+	zh: {
+		eyebrow: "PHIRA 谱面详情",
+		standingMeta: "来自 Phira 前 15 排行榜",
+		allRecords: "前 15 排名",
+		allSub: "在 Phira 该谱面的前 15 排行中",
+		allSubN: "在 Phira 前 {n} 排行榜中",
+		recordsSub: "Phira 该谱面的前排记录",
+		empty: "Phira 上还没有这张谱面的排行记录。",
+		failed: "Phira 排行榜暂时不可用。",
+		foot: "排行统计基于 Phira 公开的前 15 谱面榜单，个人最佳成绩直接来自 Phira。",
+		source: "数据：Phira · {d}",
+	},
+	ja: {
+		eyebrow: "PHIRA 譜面",
+		standingMeta: "Phira トップ 15 ランキングより",
+		allRecords: "トップ 15 順位",
+		allSub: "この譜面の Phira トップ 15 記録の中で",
+		allSubN: "Phira トップ {n} ランキング内",
+		recordsSub: "Phira 上位ランキングの記録",
+		empty: "Phira にはこの譜面のランキング記録がまだありません。",
+		failed: "Phira ランキングは現在利用できません。",
+		foot: "ランキング統計は Phira の公開トップ 15 譜面ランキングに基づきます。自己ベストは Phira から直接取得しています。",
+		source: "データ: Phira · {d}",
+	},
+};
+
+const PHIRA_TILE_COPY = {
+	en: {
+		judgments: "JUDGMENTS",
+		rating: "CHART RATING",
+		rated: "{n} ratings",
+		chartNum: "Chart #{id}",
+		combo: "Max combo {c} · {s}x",
+		outsideTop: "Outside top {n}",
+		outsideSub: "Top {n} cutoff: {score}",
+		ranked: "Ranked",
+		stable: "Stable",
+		unstable: "Unstable",
+	},
+	zh: {
+		judgments: "判定详情",
+		rating: "谱面评分",
+		rated: "{n} 次评分",
+		chartNum: "谱面 #{id}",
+		combo: "最大连击 {c} · {s}x",
+		outsideTop: "前 {n} 之外",
+		outsideSub: "前 {n} 门槛：{score}",
+		ranked: "Ranked",
+		stable: "Stable",
+		unstable: "Unstable",
+	},
+	ja: {
+		judgments: "判定内訳",
+		rating: "譜面評価",
+		rated: "{n} 件の評価",
+		chartNum: "譜面 #{id}",
+		combo: "最大コンボ {c} · {s}x",
+		outsideTop: "トップ {n} 圏外",
+		outsideSub: "トップ {n} ボーダー: {score}",
+		ranked: "Ranked",
+		stable: "Stable",
+		unstable: "Unstable",
+	},
+} satisfies Record<PhiLocale, Record<string, string>>;
+
+function phiraStatusLabel(
+	phira: NonNullable<SongCardData["phira"]>,
+	pt: (typeof PHIRA_TILE_COPY)[PhiLocale],
+) {
+	if (phira.ranked) return pt.ranked;
+	if (phira.stable) return pt.stable;
+	return pt.unstable;
+}
+
+function phiraTiles(card: SongCardData, vt: Copy, locale: PhiLocale): Tile[] {
+	const phira = card.phira!;
+	const pt = PHIRA_TILE_COPY[locale] ?? PHIRA_TILE_COPY.en;
+	const hasRecord = Boolean(card.record);
+	const status = phiraStatusLabel(phira, pt);
+
+	let left: Tile;
+	if (card.overall) {
+		left = standingTile(
+			vt.allRecords,
+			{ plain: vt.allSub, counted: vt.allSubN },
+			card.overall,
+			card.state.rank,
+			hasRecord,
+			vt,
+		);
+	} else if (hasRecord && phira.top15Count > 0) {
+		left = {
+			label: vt.allRecords,
+			ok: true,
+			pos: `#${phira.top15Count + 1}+`,
+			posPx: 38,
+			of: "",
+			pct: fill(pt.outsideTop, { n: phira.top15Count }),
+			sub:
+				phira.top15MinScore != null
+					? fill(pt.outsideSub, {
+							n: phira.top15Count,
+							score: fmtScore(phira.top15MinScore),
+						})
+					: vt.allSub,
+			note: "",
+			ap: false,
+		};
+	} else {
+		left = standingTile(
+			vt.allRecords,
+			{ plain: vt.allSub, counted: vt.allSubN },
+			null,
+			card.state.rank,
+			hasRecord,
+			vt,
+		);
+	}
+
+	const judges = phira.judges;
+	const ratingText =
+		phira.rating != null && phira.rating > 0
+			? `★ ${(phira.rating * 5).toFixed(2)} / 5`
+			: "";
+	let right: Tile;
+	if (judges) {
+		const total = judges.perfect + judges.good + judges.bad + judges.miss;
+		const pos = fmtCount(judges.perfect);
+		const of = total > 0 ? `/ ${fmtCount(total)}` : "";
+		const room = TILE_TEXT_W - textEm(of) * 18 - 10;
+		right = {
+			label: pt.judgments,
+			ok: true,
+			pos,
+			posPx: Math.max(26, fitFontPx(pos, room, 44)),
+			of,
+			pct: `P ${judges.perfect} · G ${judges.good} · B ${judges.bad} · M ${judges.miss}`,
+			sub: fill(pt.combo, {
+				c: fmtCount(judges.maxCombo),
+				s: judges.speed.toFixed(2).replace(/\.00$/, ".0"),
+			}),
+			note: [status, ratingText].filter(Boolean).join(" · "),
+			ap: judges.good === 0 && judges.bad === 0 && judges.miss === 0,
+		};
+	} else {
+		const hasRating = phira.rating != null && phira.rating > 0;
+		right = {
+			label: pt.rating,
+			ok: hasRating,
+			pos: hasRating ? `★ ${(phira.rating! * 5).toFixed(2)}` : status,
+			posPx: hasRating ? 40 : 32,
+			of: hasRating ? "/ 5" : "",
+			pct: hasRating ? status : "",
+			sub:
+				phira.ratingCount != null && phira.ratingCount > 0
+					? fill(pt.rated, { n: fmtCount(phira.ratingCount) })
+					: fill(pt.chartNum, { id: phira.chartId }),
+			note: hasRating ? fill(pt.chartNum, { id: phira.chartId }) : "",
+			ap: false,
+		};
+	}
+	return [left, right];
+}
+
 export function songView(card: SongCardData, locale: PhiLocale) {
-	const vt = COPY[locale] ?? COPY.en;
+	const base = COPY[locale] ?? COPY.en;
+	const vt: Copy = card.phira
+		? { ...base, ...(PHIRA_COPY[locale] ?? PHIRA_COPY.en) }
+		: base;
 	const rec = card.record;
 	const hasRecord = Boolean(rec);
 	const counts =
@@ -605,6 +785,7 @@ export function songView(card: SongCardData, locale: PhiLocale) {
 			name: ellipsize(card.player.name || "Player", 220, 16),
 			rks: card.player.rks > 0 ? card.player.rks.toFixed(4) : "",
 			avatar: card.player.avatar,
+			avatarSrc: card.player.avatarSrc || "",
 		},
 		record: rec
 			? {
@@ -615,27 +796,29 @@ export function songView(card: SongCardData, locale: PhiLocale) {
 					badge: rec.score >= 1_000_000 ? "AP" : rec.fc ? "FC" : "",
 				}
 			: null,
-		tiles: [
-			standingTile(
-				vt.allRecords,
-				{ plain: vt.allSub, counted: vt.allSubN },
-				card.overall,
-				card.state.rank,
-				hasRecord,
-				vt,
-			),
-			standingTile(
-				fill(vt.band, {
-					a: card.rksBand.minRks.toFixed(2),
-					b: card.rksBand.maxRks.toFixed(2),
-				}),
-				{ plain: vt.bandSub, counted: vt.bandSubN },
-				card.band,
-				card.state.band,
-				hasRecord,
-				vt,
-			),
-		],
+		tiles: card.phira
+			? phiraTiles(card, vt, locale)
+			: [
+					standingTile(
+						vt.allRecords,
+						{ plain: vt.allSub, counted: vt.allSubN },
+						card.overall,
+						card.state.rank,
+						hasRecord,
+						vt,
+					),
+					standingTile(
+						fill(vt.band, {
+							a: card.rksBand.minRks.toFixed(2),
+							b: card.rksBand.maxRks.toFixed(2),
+						}),
+						{ plain: vt.bandSub, counted: vt.bandSubN },
+						card.band,
+						card.state.band,
+						hasRecord,
+						vt,
+					),
+				],
 		dist: distView(
 			card.board,
 			card.state.board,

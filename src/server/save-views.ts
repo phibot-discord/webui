@@ -28,6 +28,11 @@ import { getInfo } from "@/phi/lib/get-info";
 import { isLevelKind } from "@/phi/lib/manual-score";
 import type { Save } from "@/phi/lib/save";
 import { openHistory, type SaveHistory } from "@/phi/lib/save-history";
+import {
+	type SimBaseRecord,
+	type SimEdit,
+	simulate,
+} from "@/phi/lib/simulation";
 import { profileRecordsOf } from "@/phi/lib/tag-profile";
 import {
 	roundUp,
@@ -202,6 +207,12 @@ export type PracticeView = {
 	rows: PracticeRow[];
 	songs: SongNames;
 	max: number;
+	projected: {
+		before: number;
+		after: number;
+		delta: number;
+		counted: number;
+	} | null;
 };
 
 export function practiceView(
@@ -209,8 +220,9 @@ export function practiceView(
 	items: readonly PracticeItem[],
 	list: readonly ChartSummary[],
 ): PracticeView {
+	const allRecords = save.getRecord();
 	const records = new Map(
-		save.getRecord().map((r) => [practiceKey(r.id, r.rank), r] as const),
+		allRecords.map((r) => [practiceKey(r.id, r.rank), r] as const),
 	);
 	const byId = new Map(list.map((s) => [s.id, s] as const));
 	const rows: PracticeRow[] = items.map((item) => {
@@ -225,6 +237,49 @@ export function practiceView(
 		};
 	});
 	rows.sort((a, b) => Number(a.done) - Number(b.done) || b.at - a.at);
+	let projected: PracticeView["projected"] = null;
+	const openEdits: SimEdit[] = [];
+	const diffs = new Map<string, number>();
+	for (const row of rows) {
+		if (row.done || row.c == null || !(row.c > 0)) continue;
+		if (row.goal === "ap") {
+			openEdits.push({
+				id: row.id,
+				rank: row.rank,
+				acc: "100",
+				score: "1000000",
+			});
+			diffs.set(`${row.id}\0${row.rank}`, row.c);
+		} else if (row.goal === "acc" && row.value != null) {
+			openEdits.push({
+				id: row.id,
+				rank: row.rank,
+				acc: row.value.toFixed(2),
+			});
+			diffs.set(`${row.id}\0${row.rank}`, row.c);
+		}
+	}
+	if (openEdits.length) {
+		const baseRecords: SimBaseRecord[] = [];
+		for (const r of allRecords) {
+			if (
+				!isLevelKind(r.rank) ||
+				!Number.isFinite(r.acc) ||
+				!(r.difficulty > 0)
+			)
+				continue;
+			baseRecords.push([r.id, r.rank, r.acc, r.difficulty, r.score]);
+		}
+		const sim = simulate(baseRecords, openEdits, (id, rank) =>
+			diffs.get(`${id}\0${rank}`),
+		);
+		projected = {
+			before: sim.before,
+			after: sim.after,
+			delta: sim.delta,
+			counted: openEdits.length,
+		};
+	}
 	return {
 		rows,
 		songs: namesFor(
@@ -232,6 +287,7 @@ export function practiceView(
 			rows.map((r) => r.id),
 		),
 		max: PRACTICE_MAX,
+		projected,
 	};
 }
 

@@ -14,7 +14,7 @@ export const variant: CardVariant = {
 			introMaxLines: 4,
 			introMax: 22,
 			introMin: 16,
-			rks: { w: 496, h: 170 },
+			rks: { w: data.phira === true ? 1064 : 496, h: 170 },
 			data: { w: 496, h: 170 },
 			acc: { w: 1064, h: 170 },
 		}),

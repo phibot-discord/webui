@@ -628,7 +628,9 @@ async function bindMigratedFor(
 		to = await readDone(host, userId);
 		if (!to) return { error: "migrate_bind_expired", status: 410 };
 		await ensureSongInfo();
-		save = await switchBind(host, userId, to.token, to.global);
+		save = await switchBind(host, userId, to.token, to.global, {
+			carryHistory: true,
+		});
 	} catch (err) {
 		return failBind(err);
 	}

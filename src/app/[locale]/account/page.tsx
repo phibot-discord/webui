@@ -10,6 +10,7 @@ import { isTapUserId } from "@/server/auth-tickets";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { pageMetadata } from "@/server/og-meta";
+import { loadPhiraSummary } from "@/server/phira-bound";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,10 @@ export default async function AccountPage({
 		const viaTap = isTapUserId(userId);
 		const tapLinked = !viaTap && (await tapSignInOpens(userId));
 		const host = await getDataHost();
-		const token = await host.lib.getToken(host.rt, userId);
+		const [token, phira] = await Promise.all([
+			host.lib.getToken(host.rt, userId),
+			loadPhiraSummary(userId).catch(() => null),
+		]);
 		return (
 			<main id="content" className="page page-bind">
 				<AccountView
@@ -47,6 +51,7 @@ export default async function AccountPage({
 					deviceSetup={cloudSyncReady() && !viaTap}
 					linkError={LINK_ERRORS.find((code) => code === params.link)}
 					linkedOk={params.linked === "discord" && !viaTap}
+					phira={phira}
 				/>
 			</main>
 		);

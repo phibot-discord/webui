@@ -36,7 +36,7 @@ export function getB30AnalysisRecords(b30: {
 	].filter((record): record is B30Record => {
 		if (record == null || !record.id) return false;
 		return (
-			["EZ", "HD", "IN", "AT", "LEGACY"].includes(record.rank ?? "") &&
+			["EZ", "HD", "IN", "AT", "SP", "LEGACY"].includes(record.rank ?? "") &&
 			Number.isFinite(record.rks)
 		);
 	});
@@ -138,6 +138,7 @@ export function buildRksHistogram(
 }
 
 export type ChartTagTreeNode = {
+	id?: number;
 	name: string;
 	description?: string;
 	voteCount?: number;

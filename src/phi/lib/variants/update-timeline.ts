@@ -410,13 +410,19 @@ function entryOf(
 		scoreOld == null ? delta(undefined, 0) : delta(scoreNew - scoreOld, 0);
 	const aOld = accOld == null ? "" : accOld.toFixed(4);
 	const aDelta = accDelta(accOld == null ? undefined : accNew - accOld);
-	const cText = constText(lookup(id, rank, song));
+	const explicitDiff = num(t.difficulty);
+	const cText = constText(
+		explicitDiff != null && explicitDiff > 0
+			? explicitDiff
+			: lookup(id, rank, song),
+	);
 	// With a known constant rks_old 0 is real (below 70%), so the change still counts
 	const rDelta =
 		rksNew > 0 && !isNew && rksOld != null
 			? delta(rksNew - rksOld, 4)
 			: delta(undefined, 4);
 	const grade = str(t.Rating);
+	const explicitId = str(t.chartId);
 	return {
 		ill,
 		titleLines: fit.lines,
@@ -428,7 +434,10 @@ function entryOf(
 		grade: GRADES.has(grade) ? grade : "",
 		ap: grade === "phi",
 		isNew,
-		inB30: b30.has(`${id}|${rank}`),
+		inB30:
+			t.inB30 === true ||
+			b30.has(`${id}|${rank}`) ||
+			(Boolean(explicitId) && b30.has(`${explicitId}|${rank}`)),
 		scoreLead: s.lead,
 		scoreMain: s.main,
 		scoreOld: sOld,

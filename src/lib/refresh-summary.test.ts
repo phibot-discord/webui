@@ -103,3 +103,23 @@ test("RKS before and after are passed through", () => {
 	assert.ok(missing?.kind === "changed");
 	assert.deepEqual(missing.rks, [null, 15.2]);
 });
+
+test("newly reached practice goals are counted once and already-reached goals are ignored", () => {
+	const before = side("r1", [
+		rec("A.0", 980000, 98.0, false),
+		rec("B.0", 990000, 99.0, false),
+		rec("C.0", 1000000, 100.0, true),
+	]);
+	const after = side("r2", [
+		rec("A.0", 992000, 99.2, true),
+		rec("B.0", 995000, 99.4, false),
+		rec("C.0", 1000000, 100.0, true),
+	]);
+	const out = refreshSummary(before, after, [
+		{ id: "A.0", rank: "IN", goal: "fc", at: 1 },
+		{ id: "B.0", rank: "IN", goal: "acc", value: 99.5, at: 2 },
+		{ id: "C.0", rank: "IN", goal: "ap", at: 3 },
+	]);
+	assert.ok(out?.kind === "changed");
+	assert.equal(out.practiceReached, 1);
+});

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { BindPanel } from "@/components/BindPanel";
+import { GameSwitch } from "@/components/GameSwitch";
 import { getMessages, localeHref, signInHref } from "@/i18n/server";
 import { cloudSyncReady } from "@/phi/lib/cloud-sync";
 import { isTapUserId } from "@/server/auth-tickets";
@@ -38,6 +39,7 @@ export default async function MePage({
 		}
 		return (
 			<main id="content" className="page page-bind">
+				<GameSwitch active="phigros" className="game-switch-bind" />
 				<BindPanel saveRelay={cloudSyncReady() && !isTapUserId(userId)} />
 			</main>
 		);

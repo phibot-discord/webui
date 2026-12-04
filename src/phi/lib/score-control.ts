@@ -296,3 +296,75 @@ export function planScore(
 	if (plans.length) return { plans };
 	return { plans: [], nearest: nearest(total, target, mode) };
 }
+
+export type AccuracyBudgetRow = {
+	badMiss: number;
+	maxGood: number;
+	perfect: number;
+	acc: number;
+	challengeScore: number;
+};
+
+export type AccuracyBudgetResult = {
+	total: number;
+	targetAcc: number;
+	maxGoodsFc: number;
+	maxBadMiss: number;
+	rows: AccuracyBudgetRow[];
+	truncated: boolean;
+};
+
+const BUDGET_ROWS_MAX = 50;
+const GOOD_LOSS = 1 - GOOD_WEIGHT;
+
+/** Computes the (bad/miss, max good) frontier that still reaches `targetAcc`% on a chart with `total` notes */
+export function planAccuracy(
+	total: number,
+	targetAcc: number,
+): AccuracyBudgetResult | undefined {
+	if (
+		!validNotes(total) ||
+		!Number.isFinite(targetAcc) ||
+		targetAcc < 0 ||
+		targetAcc > 100
+	) {
+		return undefined;
+	}
+	const maxLoss = total * (1 - targetAcc / 100);
+	const maxBadMiss = Math.min(total, Math.max(0, Math.floor(maxLoss + 1e-9)));
+	const rowLimit = Math.min(maxBadMiss, BUDGET_ROWS_MAX - 1);
+	const rows: AccuracyBudgetRow[] = [];
+	for (let badMiss = 0; badMiss <= rowLimit; badMiss++) {
+		let maxGood = Math.min(
+			total - badMiss,
+			Math.max(0, Math.floor((maxLoss - badMiss) / GOOD_LOSS + 1e-9)),
+		);
+		while (
+			maxGood > 0 &&
+			accuracyOf(total - badMiss - maxGood, maxGood, total) + 1e-9 < targetAcc
+		) {
+			maxGood--;
+		}
+		const perfect = total - badMiss - maxGood;
+		const acc = accuracyOf(perfect, maxGood, total);
+		if (acc + 1e-9 < targetAcc) break;
+		rows.push({
+			badMiss,
+			maxGood,
+			perfect,
+			acc,
+			challengeScore: Math.round(
+				exactScore(perfect, maxGood, total - badMiss, total, "challenge"),
+			),
+		});
+	}
+	const fcRow = rows[0];
+	return {
+		total,
+		targetAcc,
+		maxGoodsFc: fcRow ? fcRow.maxGood : 0,
+		maxBadMiss,
+		rows,
+		truncated: maxBadMiss >= BUDGET_ROWS_MAX,
+	};
+}

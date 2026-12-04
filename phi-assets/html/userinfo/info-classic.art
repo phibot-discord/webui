@@ -15,7 +15,7 @@
 			<div class="ic-id">
 				<div class="ib-kicker"><div class="ib-kicker-bar"></div><p>{{iv.copy.kicker}}</p></div>
 				<div class="ic-name-row">
-					<img class="ic-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">
+					{{if iv.avatarSrc}}<img class="ic-avatar" src="{{iv.avatarSrc}}">{{else}}<img class="ic-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">{{/if}}
 					<p class="ic-name" style="font-size:{{iv.namePx}}px;">{{@iv.nameHtml}}</p>
 				</div>
 				<div class="ic-metrics">
@@ -105,7 +105,7 @@
 
 		<section class="ic-block">
 			<div class="ib-section"><div class="ib-section-mark"></div><p>{{iv.copy.charts}}</p></div>
-			<div class="ic-trends">
+			<div class="ic-trends{{if iv.singleTrend}} is-single{{/if}}">
 				{{each iv.trends tr}}
 				<div class="ib-panel ic-trend">
 					<div class="ic-trend-head">

@@ -41,6 +41,37 @@ function checkValue(a: unknown, b: unknown): boolean {
 	return true;
 }
 
+function mergeDated<T>(
+	a: readonly Dated<T>[],
+	b: readonly Dated<T>[],
+): Dated<T>[] {
+	const all: Dated<T>[] = [
+		...a.map((item) => ({ date: new Date(item.date), value: item.value })),
+		...b.map((item) => ({ date: new Date(item.date), value: item.value })),
+	].filter((item) => Number.isFinite(item.date.getTime()));
+	all.sort((x, y) => x.date.getTime() - y.date.getTime());
+	const out: Dated<T>[] = [];
+	for (const item of all) {
+		const prev = out[out.length - 1];
+		if (
+			prev &&
+			prev.date.getTime() === item.date.getTime() &&
+			checkValue(prev.value, item.value)
+		)
+			continue;
+		if (
+			out.length >= 2 &&
+			checkValue(prev!.value, item.value) &&
+			checkValue(out[out.length - 2]!.value, item.value)
+		) {
+			prev!.date = item.date;
+			continue;
+		}
+		out.push(item);
+	}
+	return out;
+}
+
 /**
  * Compresses consecutive equal-value runs (keeping run start and end) without
  * collapsing V/A peaks like [A, B, A], and maps into percentage [x1, y1, x2, y2] segments.
@@ -262,6 +293,57 @@ export class SaveHistory {
 		}
 		if (!this.challengeModeRank.length)
 			this.challengeModeRank.push({ date: iso, value: clg });
+	}
+
+	merge(other: SaveHistory): this {
+		for (const [id, byLevel] of Object.entries(other.scoreHistory || {})) {
+			if (!byLevel) continue;
+			this.scoreHistory[id] ||= {};
+			for (const level of ALL_LEVEL) {
+				const incoming = byLevel[level];
+				if (!incoming?.length) continue;
+				const combined: ScoreDetail[] = [
+					...(this.scoreHistory[id]![level] ?? []),
+					...incoming.map(
+						(item): ScoreDetail => [
+							item[0],
+							item[1],
+							new Date(item[2]),
+							Boolean(item[3]),
+						],
+					),
+				];
+				combined.sort(
+					(a, b) =>
+						new Date(a[2]).getTime() - new Date(b[2]).getTime() ||
+						Number(a[1]) - Number(b[1]) ||
+						Number(a[0]) - Number(b[0]),
+				);
+				const deduped: ScoreDetail[] = [];
+				for (const item of combined) {
+					const cur = openHistory(item);
+					const prev = deduped.length
+						? openHistory(deduped[deduped.length - 1]!)
+						: undefined;
+					if (
+						prev &&
+						prev.score === cur.score &&
+						prev.acc === cur.acc &&
+						prev.fc === cur.fc
+					)
+						continue;
+					deduped.push(item);
+				}
+				this.scoreHistory[id]![level] = deduped;
+			}
+		}
+		this.rks = mergeDated(this.rks, other.rks);
+		this.data = mergeDated(this.data, other.data);
+		this.challengeModeRank = mergeDated(
+			this.challengeModeRank,
+			other.challengeModeRank,
+		);
+		return this;
 	}
 
 	getDataLine() {

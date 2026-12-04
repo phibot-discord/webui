@@ -58,7 +58,10 @@ export function SongTags({
 						{list.tags.map((tag) => (
 							<tr key={tag.id}>
 								<th scope="row">
-									<Link href={`/charts?tag=${tag.id}`} prefetch={false}>
+									<Link
+										href={`/charts?tag=${tag.id}${level === "EZ" || level === "HD" ? `&lv=${level}` : ""}`}
+										prefetch={false}
+									>
 										{tag.name}
 									</Link>
 								</th>

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fCompute } from "./fcompute";
-import { buildUpdateCard, updateCardImages } from "./history";
+import {
+	buildUpdateCard,
+	carrySaveHistory,
+	loadSaveHistory,
+	updateCardImages,
+} from "./history";
 import type { UserNotes } from "./notes";
 import type { PhiRuntime } from "./runtime";
 import type { Save } from "./save";
@@ -246,4 +251,49 @@ test("the summary layout also prefetches the jackets of charts that entered or l
 		[],
 		"one snapshot: no movement to show",
 	);
+});
+
+test("carrySaveHistory copies and merges history across session tokens", async () => {
+	const store = new Map<string, string>();
+	const db = {
+		get: async (k: string) => store.get(k),
+		set: async (k: string, v: string) => {
+			store.set(k, v);
+		},
+	} as unknown as Parameters<typeof carrySaveHistory>[0];
+	store.set(
+		"phi:history:oldTok",
+		JSON.stringify({
+			version: 3,
+			scoreHistory: {
+				"s.0": {
+					IN: [["98.0000", 980_000, new Date(T0).toISOString(), false]],
+				},
+			},
+			rks: [{ date: new Date(T0).toISOString(), value: 15.0 }],
+			data: [],
+			challengeModeRank: [{ date: new Date(T0).toISOString(), value: 300 }],
+		}),
+	);
+	store.set(
+		"phi:history:newTok",
+		JSON.stringify({
+			version: 3,
+			scoreHistory: {
+				"s.0": {
+					IN: [["99.5000", 995_000, new Date(T0 + DAY).toISOString(), true]],
+				},
+			},
+			rks: [{ date: new Date(T0 + DAY).toISOString(), value: 15.2 }],
+			data: [],
+			challengeModeRank: [],
+		}),
+	);
+	assert.equal(await carrySaveHistory(db, "oldTok", "newTok"), true);
+	const merged = await loadSaveHistory(mockRt(), db, "newTok");
+	assert.equal(merged.rks.length, 2);
+	assert.equal(merged.scoreHistory["s.0"]?.IN?.length, 2);
+	assert.equal(merged.challengeModeRank.length, 1);
+	assert.equal(await carrySaveHistory(db, "missingTok", "newTok"), false);
+	assert.equal(await carrySaveHistory(db, "newTok", "newTok"), false);
 });

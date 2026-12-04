@@ -25,7 +25,9 @@ function readRoom(raw: unknown): MpRoom | null {
 	const id = text(r?.roomid);
 	if (!r || !id) return null;
 	const host = text(obj(r.host)?.id);
-	const chart = obj(r.chart)?.name;
+	const chartObj = obj(r.chart);
+	const chart = chartObj?.name;
+	const chartId = text(chartObj?.id);
 	const players = Array.isArray(r.players)
 		? r.players.flatMap((p) => {
 				const name = text(obj(p)?.name);
@@ -43,6 +45,7 @@ function readRoom(raw: unknown): MpRoom | null {
 		locked: r.lock === true,
 		cycle: r.cycle === true,
 		chart: typeof chart === "string" ? chart : null,
+		chartId,
 		players,
 	};
 }

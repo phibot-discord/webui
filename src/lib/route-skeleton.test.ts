@@ -12,6 +12,18 @@ test("routeSkeletonSpec maps card, desk, and page routes to matching skeletons",
 		kind: "b30",
 		styleParam: "portrait",
 	});
+	assert.deepEqual(routeSkeletonSpec("/me/phira"), {
+		type: "page",
+		className: "page-bind",
+		lines: 4,
+		copy: "default",
+	});
+	assert.deepEqual(routeSkeletonSpec("/me/phira/b30", "?style=table"), {
+		type: "desk",
+		kind: "b30",
+		styleParam: "table",
+		cardsOnly: true,
+	});
 	assert.deepEqual(routeSkeletonSpec("/p/alice/info", "?style=table"), {
 		type: "desk",
 		kind: "info",

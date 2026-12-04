@@ -33,6 +33,7 @@ import Link from "@/components/LocaleLink";
 import { SegRadio } from "@/components/SegRadio";
 import type { Messages } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
+import type { BackupDiff } from "@/lib/backup-diff";
 import { persistCardReload } from "@/lib/save-refresh";
 import { fill } from "@/phi/lib/card-i18n";
 
@@ -48,7 +49,19 @@ type Device = {
 	qr: string;
 };
 
-type SaveSummary = { rks: number | null; challengeModeRank: number | null };
+type SaveSummary = {
+	rks: number | null;
+	challengeModeRank: number | null;
+	gameVersion?: number | null;
+	cleared?: number | null;
+	fullCombo?: number | null;
+	phi?: number | null;
+};
+
+type DiffState =
+	| { status: "loading" }
+	| { status: "failed" }
+	| { status: "ok"; diff: BackupDiff };
 
 type SaveFile = {
 	id: string;
@@ -274,6 +287,7 @@ function Confirm({
 	onYes,
 	onNo,
 	className,
+	children,
 }: {
 	text: string;
 	yes: string;
@@ -285,6 +299,7 @@ function Confirm({
 	onYes: () => void;
 	onNo: () => void;
 	className?: string;
+	children?: ReactNode;
 }) {
 	const textId = useId();
 	const no = useRef<HTMLButtonElement>(null);
@@ -296,6 +311,7 @@ function Confirm({
 			className={`tn-callout${danger ? "" : " is-safe"}${className ? ` ${className}` : ""}`}
 		>
 			<p id={textId}>{text}</p>
+			{children}
 			<div className="tn-btns">
 				<button
 					className={`btn btn-sm ${danger ? "btn-danger" : "btn-primary"}`}
@@ -365,6 +381,7 @@ export function TunnelsPanel({
 		action: "restore" | "delete";
 	}>();
 	const [backupNote, setBackupNote] = useState<Note>();
+	const [diffCache, setDiffCache] = useState<Record<string, DiffState>>({});
 	const [revokeAsk, setRevokeAsk] = useState(false);
 	const [revokeNote, setRevokeNote] = useState<Note>();
 	const renameInput = useRef<HTMLInputElement>(null);
@@ -425,6 +442,50 @@ export function TunnelsPanel({
 		const timer = setInterval(tick, 30_000);
 		return () => clearInterval(timer);
 	}, [listing]);
+
+	const currentBackupId = backups?.current?.id ?? "";
+	const restoreDiffId =
+		askBackup?.action === "restore" ? askBackup.id : undefined;
+	const restoreDiffKey = restoreDiffId
+		? `${currentBackupId}:${restoreDiffId}`
+		: undefined;
+	const cachedRestoreDiff = restoreDiffKey
+		? diffCache[restoreDiffKey]
+		: undefined;
+
+	useEffect(() => {
+		if (!restoreDiffId || !restoreDiffKey || cachedRestoreDiff) return;
+		let active = true;
+		setDiffCache((prev) => ({
+			...prev,
+			[restoreDiffKey]: { status: "loading" },
+		}));
+		fetch(
+			`/api/save-relay/backups/diff?id=${encodeURIComponent(restoreDiffId)}`,
+		)
+			.then(async (res) => {
+				if (!res.ok) throw new Error(String(res.status));
+				const data = (await res.json()) as { diff?: BackupDiff };
+				if (!data.diff) throw new Error("missing");
+				if (active) {
+					setDiffCache((prev) => ({
+						...prev,
+						[restoreDiffKey]: { status: "ok", diff: data.diff! },
+					}));
+				}
+			})
+			.catch(() => {
+				if (active) {
+					setDiffCache((prev) => ({
+						...prev,
+						[restoreDiffKey]: { status: "failed" },
+					}));
+				}
+			});
+		return () => {
+			active = false;
+		};
+	}, [restoreDiffId, restoreDiffKey, cachedRestoreDiff]);
 
 	const renamingId = renaming?.id;
 	useEffect(() => {
@@ -921,6 +982,20 @@ export function TunnelsPanel({
 							<strong>{fill(t.rks, { rks: f.summary.rks.toFixed(4) })}</strong>
 						) : null}
 						{rank ? <span>{fill(t.challenge, { rank })}</span> : null}
+						{f.summary?.cleared != null &&
+						f.summary.fullCombo != null &&
+						f.summary.phi != null ? (
+							<span>
+								{fill(t.tallies, {
+									cleared: f.summary.cleared,
+									fc: f.summary.fullCombo,
+									phi: f.summary.phi,
+								})}
+							</span>
+						) : null}
+						{f.summary?.gameVersion ? (
+							<span>{fill(t.gameVer, { ver: f.summary.gameVersion })}</span>
+						) : null}
 						{f.size ? (
 							<span>
 								{fill(t.size, { size: Math.max(1, Math.round(f.size / 1024)) })}
@@ -1009,7 +1084,75 @@ export function TunnelsPanel({
 							void backupCall(`${asking}:${b.id}`, { action: asking, id: b.id })
 						}
 						onNo={() => setAskBackup(undefined)}
-					/>
+					>
+						{asking === "restore" ? (
+							<div className="tn-diff" aria-live="polite">
+								{!cachedRestoreDiff ||
+								cachedRestoreDiff.status === "loading" ? (
+									<p className="tn-diff-meta">{t.diffLoading}</p>
+								) : cachedRestoreDiff.status === "failed" ? (
+									<p className="tn-diff-meta">{t.diffFailed}</p>
+								) : cachedRestoreDiff.diff.same ? (
+									<p className="tn-diff-meta">{t.diffSame}</p>
+								) : (
+									<>
+										<p className="tn-diff-meta">
+											{fill(t.diffSummary, {
+												better:
+													cachedRestoreDiff.diff.gains +
+													cachedRestoreDiff.diff.added,
+												worse:
+													cachedRestoreDiff.diff.losses +
+													cachedRestoreDiff.diff.removed,
+											})}
+										</p>
+										<ul className="tn-diff-list">
+											{cachedRestoreDiff.diff.changes.map((c) => (
+												<li
+													key={`${c.id}:${c.rank}`}
+													className={`tn-diff-row is-${c.kind}`}
+												>
+													<span className="tn-diff-song">
+														{c.song}{" "}
+														<span className={`lvl-tag lvl-${c.rank}`}>
+															{c.rank}
+														</span>
+													</span>
+													<span className="tn-diff-acc">
+														{c.currentAcc != null
+															? `${c.currentAcc.toFixed(2)}%`
+															: "—"}
+														{" → "}
+														{c.backupAcc != null
+															? `${c.backupAcc.toFixed(2)}%`
+															: "—"}
+													</span>
+													<span className="tn-diff-kind">
+														{c.kind === "gain"
+															? t.diffGain
+															: c.kind === "loss"
+																? t.diffLoss
+																: c.kind === "added"
+																	? t.diffAdded
+																	: t.diffRemoved}
+													</span>
+												</li>
+											))}
+										</ul>
+										{cachedRestoreDiff.diff.totalChanges >
+										cachedRestoreDiff.diff.changes.length ? (
+											<p className="tn-diff-meta">
+												{fill(t.diffMore, {
+													shown: cachedRestoreDiff.diff.changes.length,
+													total: cachedRestoreDiff.diff.totalChanges,
+												})}
+											</p>
+										) : null}
+									</>
+								)}
+							</div>
+						) : null}
+					</Confirm>
 				) : null}
 			</li>
 		);

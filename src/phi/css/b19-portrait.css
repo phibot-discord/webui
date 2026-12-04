@@ -17,6 +17,7 @@
 	--b19p-at: #2c2f38;
 	--b19p-at-spine: #b8bfca;
 	--b19p-legacy: #7247c8;
+	--b19p-sp: #7c4dff;
 }
 
 html,
@@ -379,6 +380,10 @@ body {
 
 .b19p-diff-legacy {
 	background: var(--b19p-legacy);
+}
+
+.b19p-diff-sp {
+	background: var(--b19p-sp);
 }
 
 .b19p-list {

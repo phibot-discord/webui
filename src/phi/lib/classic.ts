@@ -159,7 +159,7 @@ function fitRanks(ranks: Row[]): Row[] {
 	return ranks.map((r, i) => ({ ...r, fit: fits[i] }));
 }
 
-const STD_RANKS = new Set(["AT", "IN", "HD", "EZ"]);
+const STD_RANKS = new Set(["AT", "IN", "HD", "EZ", "SP"]);
 
 function songRows(list: unknown, fitTitle: ReturnType<typeof titleFitter>) {
 	return rows(list).map((song) => {
@@ -213,7 +213,7 @@ function histogramView(raw: unknown, yTitle: string) {
 		})),
 		slots: rows(h.slots).map((slot) => {
 			const label = artImports.$escape(slot?.label);
-			const stacked = /^(P|B)(\d+)$/i.exec(label.trim());
+			const stacked = /^(P|B|R)(\d+)$/i.exec(label.trim());
 			return {
 				bar: slot?.kind === "phi" ? "phi-bar" : "best-bar",
 				height: Math.max(3, plotPx(slot?.height)),

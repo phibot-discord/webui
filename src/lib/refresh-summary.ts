@@ -1,3 +1,9 @@
+import {
+	type PracticeItem,
+	practiceKey,
+	practiceReached,
+} from "./practice-list";
+
 export type RefreshRecord = {
 	id: string;
 	rank: string;
@@ -20,6 +26,7 @@ export type RefreshSummary =
 			charts: number;
 			fc: number;
 			ap: number;
+			practiceReached?: number;
 	  };
 
 const AP_SCORE = 1_000_000;
@@ -27,6 +34,7 @@ const AP_SCORE = 1_000_000;
 export function refreshSummary(
 	before: RefreshSide | null | undefined,
 	after: RefreshSide,
+	practice?: readonly PracticeItem[],
 ): RefreshSummary | null {
 	if (!before) return null;
 	if (before.rev && before.rev === after.rev) return { kind: "same" };
@@ -43,5 +51,25 @@ export function refreshSummary(
 		if (now.fc && !was?.fc) fc++;
 		if (now.score >= AP_SCORE && !(was && was.score >= AP_SCORE)) ap++;
 	}
-	return { kind: "changed", rks: [before.rks, after.rks], charts, fc, ap };
+	let reached = 0;
+	if (practice?.length) {
+		const cur = new Map(after.records.map((r) => [`${r.id}:${r.rank}`, r]));
+		for (const item of practice) {
+			const key = practiceKey(item.id, item.rank);
+			if (
+				!practiceReached(item, old.get(key)) &&
+				practiceReached(item, cur.get(key))
+			) {
+				reached++;
+			}
+		}
+	}
+	return {
+		kind: "changed",
+		rks: [before.rks, after.rks],
+		charts,
+		fc,
+		ap,
+		...(reached > 0 ? { practiceReached: reached } : {}),
+	};
 }

@@ -11,24 +11,40 @@ import { apiErrorText } from "@/lib/api-error";
 import type { RefreshSummary } from "@/lib/refresh-summary";
 import {
 	cooldownMsFromServer,
+	getPhiraRefreshUntil,
 	getRefreshUntil,
 	persistCardReload,
 	persistCooldown,
+	persistPhiraCooldown,
 } from "@/lib/save-refresh";
 import { readJsonWithTapWait, tapWaitFailed } from "@/lib/tap-wait";
 import { fill } from "@/phi/lib/card-i18n";
 import { cooldownClock, REFRESH_COOLDOWN_MS } from "@/server/cooldown";
 
-export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
+export function RefreshButton({
+	cooldownMs,
+	scope = "phigros",
+}: {
+	cooldownMs: number;
+	scope?: "phigros" | "phira";
+}) {
 	const { m } = useI18n();
+	const phira = scope === "phira";
 	const router = useRouter();
 	const [pending, setPending] = useState(false);
 	const [waitingTap, setWaitingTap] = useState(false);
 	const [note, setNote] = useState<string | null>(null);
 	const [linked, setLinked] = useState(false);
+	const [practiceHit, setPracticeHit] = useState(false);
 	const { remaining, cooling, message, showError, clearError } =
-		useActionCooldown(cooldownMs, getRefreshUntil);
+		useActionCooldown(
+			cooldownMs,
+			phira ? getPhiraRefreshUntil : getRefreshUntil,
+		);
 
+	const idleLabel = phira ? m.phiraAccount.refresh : m.refresh.save;
+	const pendingLabel = phira ? m.phiraAccount.refreshing : m.refresh.pending;
+	const failedLabel = phira ? m.phiraAccount.refreshFailed : m.refresh.failed;
 	const wait = m.refresh.wait.replaceAll("{time}", cooldownClock(remaining));
 	const waitWide = m.refresh.wait.replaceAll(
 		"{time}",
@@ -37,10 +53,10 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 	const live = pending
 		? waitingTap
 			? m.refresh.waitingTap
-			: m.refresh.pending
+			: pendingLabel
 		: cooling
 			? wait
-			: m.refresh.save;
+			: idleLabel;
 
 	async function onRefresh() {
 		if (pending || cooling) return;
@@ -49,30 +65,43 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 		setPending(true);
 		setWaitingTap(false);
 		try {
-			const res = await fetch("/api/refresh", { method: "POST" });
-			const { httpStatus, data } = await readJsonWithTapWait(res, () =>
-				setWaitingTap(true),
-			);
+			const res = await fetch(phira ? "/api/phira/refresh" : "/api/refresh", {
+				method: "POST",
+			});
+			const { httpStatus, data } = phira
+				? {
+						httpStatus: res.status,
+						data: (await res.json().catch(() => ({}))) as Record<
+							string,
+							unknown
+						>,
+					}
+				: await readJsonWithTapWait(res, () => setWaitingTap(true));
 			if (tapWaitFailed(res, data)) {
 				if (httpStatus === 429 || data.code === "refresh_cooldown") {
-					persistCooldown(cooldownMsFromServer(data, res.headers));
+					const ms = cooldownMsFromServer(data, res.headers);
+					if (phira) persistPhiraCooldown(ms);
+					else persistCooldown(ms);
 				}
 				showError(
 					apiErrorText(
 						{ status: httpStatus },
 						data,
-						m.errors.tapapi_unavailable,
-						m.refresh.failed,
+						phira ? m.errors.phira_unavailable : m.errors.tapapi_unavailable,
+						failedLabel,
 					),
 				);
 				return;
 			}
 			persistCardReload();
-			persistCooldown(cooldownMsFromServer(data, res.headers));
+			const ms = cooldownMsFromServer(data, res.headers);
+			if (phira) persistPhiraCooldown(ms);
+			else persistCooldown(ms);
 			const summary = (data as { summary?: RefreshSummary | null }).summary;
 			if (summary?.kind === "same") {
 				setNote(m.refresh.same);
 				setLinked(false);
+				setPracticeHit(false);
 			} else if (summary?.kind === "changed") {
 				const parts: string[] = [];
 				const [from, to] = summary.rks;
@@ -89,12 +118,18 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 				}
 				if (summary.fc) parts.push(fill(m.refresh.sumFc, { n: summary.fc }));
 				if (summary.ap) parts.push(fill(m.refresh.sumAp, { n: summary.ap }));
+				if (!phira && summary.practiceReached) {
+					parts.push(
+						fill(m.refresh.sumPractice, { n: summary.practiceReached }),
+					);
+				}
 				setNote(parts.length ? parts.join(" · ") : m.refresh.sumNone);
-				setLinked(summary.charts > 0);
+				setLinked(!phira && summary.charts > 0);
+				setPracticeHit(!phira && Boolean(summary.practiceReached));
 			}
 			window.setTimeout(() => router.refresh(), 0);
 		} catch {
-			showError(m.refresh.failed);
+			showError(failedLabel);
 		} finally {
 			setPending(false);
 			setWaitingTap(false);
@@ -109,9 +144,9 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 				aria-disabled={pending || cooling || undefined}
 				aria-busy={pending || undefined}
 				labels={[
-					m.refresh.save,
-					m.refresh.pending,
-					m.refresh.waitingTap,
+					idleLabel,
+					pendingLabel,
+					...(phira ? [] : [m.refresh.waitingTap]),
 					waitWide,
 				]}
 				onClick={() => void onRefresh()}
@@ -126,6 +161,14 @@ export function RefreshButton({ cooldownMs }: { cooldownMs: number }) {
 							{" "}
 							<Link href="/trend" prefetch={false}>
 								{m.refresh.seeChanges}
+							</Link>
+						</>
+					) : null}
+					{practiceHit ? (
+						<>
+							{" · "}
+							<Link href="/targets#practice" prefetch={false}>
+								{m.refresh.seePractice}
 							</Link>
 						</>
 					) : null}

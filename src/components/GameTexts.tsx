@@ -15,10 +15,25 @@ import { DocHead } from "./DocHead";
 import { FilesSwap } from "./FilesFrame";
 import { FilesLink } from "./FilesLink";
 import { LangSwitch } from "./LangSwitch";
+import Link from "./LocaleLink";
 import { RichText } from "./RichText";
-import { AvatarMark, AvatarUnlocks } from "./Unlocks";
+import {
+	AvatarMark,
+	AvatarUnlocks,
+	GalleryMark,
+	GalleryUnlocks,
+} from "./Unlocks";
 
 export type TextsSectionNav = { id: TextSection; name: string; count: number };
+
+export type GalleryItem = {
+	id: string;
+	title: string;
+	key: string;
+	src: string;
+	path: string;
+	sharedTitle?: boolean;
+};
 
 export type TextsBody =
 	| {
@@ -28,7 +43,12 @@ export type TextsBody =
 			lines: readonly string[];
 	  }
 	| { kind: "groups"; groups: ViewTextGroup[] }
-	| { kind: "avatars"; avatars: { name: string; src: string }[] };
+	| { kind: "avatars"; avatars: { name: string; src: string }[] }
+	| {
+			kind: "gallery";
+			galleryKind: "illustrations" | "singles";
+			items: GalleryItem[];
+	  };
 
 export function TextGroups({
 	groups,
@@ -125,7 +145,7 @@ export function GameTexts({
 			<DocHead crumbs={crumbs} crumbLabel={crumbLabel} title={heading.name}>
 				{heading.lede}
 			</DocHead>
-			{body?.kind === "avatars" ? null : (
+			{body?.kind === "avatars" || body?.kind === "gallery" ? null : (
 				<LangSwitch
 					lang={lang}
 					siteLang={siteLang}
@@ -173,6 +193,42 @@ export function GameTexts({
 					</>
 				) : body.kind === "groups" ? (
 					<TextGroups groups={body.groups} t={t} />
+				) : body.kind === "gallery" ? (
+					<>
+						<GalleryUnlocks
+							kind={body.galleryKind}
+							names={body.items.map((item) => item.key)}
+							hasSharedTitle={body.items.some((item) => item.sharedTitle)}
+							t={unlocks}
+						/>
+						<ul className="texts-jackets">
+							{body.items.map((item) => (
+								<li key={item.id}>
+									<Link href={item.path} prefetch={false}>
+										<figure>
+											{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
+											<img
+												src={item.src}
+												alt=""
+												width={192}
+												height={102}
+												loading="lazy"
+												decoding="async"
+											/>
+											<figcaption>
+												{item.title}
+												<GalleryMark
+													kind={body.galleryKind}
+													name={item.key}
+													t={unlocks}
+												/>
+											</figcaption>
+										</figure>
+									</Link>
+								</li>
+							))}
+						</ul>
+					</>
 				) : (
 					<>
 						<AvatarUnlocks

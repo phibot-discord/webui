@@ -12,7 +12,7 @@ import {
 	parseCardStyle,
 } from "@/phi/lib/card-styles";
 import { b19Card, infoCard } from "@/phi/lib/cards";
-import { knownBackground } from "@/phi/lib/catalog";
+import { cardBackgroundKey } from "@/phi/lib/catalog";
 import { saveSourceOf } from "@/phi/lib/cloud-sync";
 import type { CardMissing, CardPhase } from "@/phi/lib/external";
 import { fCompute } from "@/phi/lib/fcompute";
@@ -55,9 +55,11 @@ import {
 	RENDER_VERSION,
 } from "./card-image-cache";
 import {
+	type B30Filter,
 	type CardKind,
 	cardCacheKind,
 	clampCount,
+	parseB30Filter,
 	parseSongLevel,
 	type SongLevel,
 } from "./card-kinds";
@@ -115,6 +117,7 @@ type CardRenderOpts = {
 	linkCacheControl?: string;
 	epoch?: string;
 	style?: string;
+	b30Filter?: B30Filter;
 	chart?: string;
 	level?: string;
 	fresh?: boolean;
@@ -144,6 +147,7 @@ type CardPrep = {
 	statsOn: boolean;
 	sdExcludeP3: boolean;
 	style: CardStyle;
+	b30Filter: B30Filter;
 	song?: { chart: string; level: SongLevel };
 	notes: Awaited<ReturnType<typeof getNotes>>;
 	etag: string;
@@ -179,7 +183,7 @@ async function prepareCardCache(
 		opts.fallbackLocale,
 	);
 	const nnum = clampCount(opts.count != null ? String(opts.count) : "33");
-	notes.cardBackground = knownBackground(notes.cardBackground) || undefined;
+	notes.cardBackground = cardBackgroundKey(notes.cardBackground);
 	const tagOn = opts.showTagAnalysis ?? notes.showTagAnalysis !== false;
 	const statsOn = opts.showRecordStats ?? notes.showRecordStats !== false;
 	// Only the B30 list has P slots, so the other cards keep one key whatever this is set to
@@ -189,6 +193,8 @@ async function prepareCardCache(
 		kind,
 		opts.style ?? (isStyledKind(kind) ? notes.cardStyle?.[kind] : undefined),
 	);
+	const b30Filter: B30Filter =
+		kind === "b30" ? parseB30Filter(opts.b30Filter) : "all";
 	const song =
 		kind === "song"
 			? {
@@ -198,6 +204,11 @@ async function prepareCardCache(
 			: undefined;
 	if (song && !song.chart) return { error: "unknown_card", status: 404 };
 	const cacheKind = cardCacheKind(kind);
+	const extra = song
+		? `song:${song.chart}:${song.level}:${fCompute.formatDate(new Date(), "YYYY-MM-DD")}`
+		: b30Filter !== "all"
+			? `filter:${b30Filter}`
+			: undefined;
 	const cacheInput = cardCacheInput({
 		kind: cacheKind,
 		userId,
@@ -210,9 +221,7 @@ async function prepareCardCache(
 		statsOn,
 		sdExcludeP3,
 		style,
-		extra: song
-			? `song:${song.chart}:${song.level}:${fCompute.formatDate(new Date(), "YYYY-MM-DD")}`
-			: undefined,
+		extra,
 		levels: loadedLevelsRevision(),
 		source: saveSourceOf(token) === "phibot" ? "phibot" : undefined,
 	});
@@ -233,6 +242,7 @@ async function prepareCardCache(
 		statsOn,
 		sdExcludeP3,
 		style,
+		b30Filter,
 		song,
 		notes,
 		etag,
@@ -661,9 +671,18 @@ async function buildCardData(
 	const catalog = host.catalog;
 	const themeKey = notes.theme || "default";
 	if (kind === "b30" || kind === "x30" || kind === "fc30" || kind === "ct30") {
+		const mode =
+			kind === "b30" && prep.b30Filter === "ap" ? ("p30" as const) : kind;
+		const accMin =
+			kind === "b30" && prep.b30Filter === "99"
+				? 99
+				: kind === "b30" && prep.b30Filter === "98"
+					? 98
+					: undefined;
 		const data = await b19Card(host.rt, save, host.db, userId, catalog, {
 			nnum,
-			mode: kind,
+			mode,
+			accMin,
 			locale,
 			showTagAnalysis: prep.tagOn,
 			stddevExcludeP3: prep.sdExcludeP3,

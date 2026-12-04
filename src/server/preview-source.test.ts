@@ -28,7 +28,7 @@ test("a chart of the current game gets its chart, music and jacket addresses", (
 		previewItem(LIST, PER_LEVEL, links(), "Glaciaxion.SunsetRay.0", "IN"),
 		{
 			title: "Glaciaxion",
-			path: "/songs/Glaciaxion-SunsetRay",
+			path: "/songs/Glaciaxion-SunsetRay?lv=IN",
 			level: "IN",
 			constant: 12.5,
 			source: {

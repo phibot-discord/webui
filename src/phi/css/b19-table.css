@@ -97,6 +97,7 @@ body {
 	display: flex;
 	align-items: flex-end;
 	justify-content: space-between;
+	min-height: 60px;
 	margin-bottom: 16px;
 }
 
@@ -417,6 +418,10 @@ body {
 
 .lv-legacy {
 	background: #7d4fc9;
+}
+
+.lv-sp {
+	background: #7c4dff;
 }
 
 .lv-unknown {

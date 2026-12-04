@@ -414,6 +414,7 @@ export async function switchBind(
 	userId: string,
 	token: string,
 	global: boolean,
+	opts?: { carryHistory?: boolean },
 ) {
 	const existing = await getToken(host.rt, userId);
 	if (existing === token)
@@ -425,6 +426,15 @@ export async function switchBind(
 		global,
 		replace: true,
 	});
+	if (opts?.carryHistory && existing) {
+		await import("@/phi/lib/history")
+			.then((m) => m.carrySaveHistory(host.db, existing, token))
+			.catch((err: unknown) =>
+				logger.warn(
+					`history carry failed: ${err instanceof Error ? err.message : err}`,
+				),
+			);
+	}
 	await leaveManual(userId, bindStarted);
 	return save;
 }
@@ -439,7 +449,7 @@ export async function bindCloudSync(
 			return { status: "unchanged" };
 		try {
 			await ensureSongInfo();
-			await switchBind(host, userId, token, false);
+			await switchBind(host, userId, token, false, { carryHistory: true });
 			await noteTokenUser(userId, token);
 			await host.db.del(SAVE_LEFT(userId));
 			return { status: "bound" };

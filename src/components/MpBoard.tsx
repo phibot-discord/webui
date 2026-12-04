@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
 	ArrowsClockwise,
 	CheckCircle,
@@ -11,18 +11,46 @@ import {
 	XCircle,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
+import { SteadyButton } from "@/components/Tool";
 import { localeTag } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
 import type { MpData, MpRoom } from "@/lib/phira-mp";
 import { PHIRA_MP_SERVER } from "@/lib/site";
+import { fill } from "@/phi/lib/card-i18n";
 
 function Room({ room }: { room: MpRoom }) {
 	const { m } = useI18n();
 	const t = m.mp;
+	const [copied, setCopied] = useState(false);
+	const timer = useRef<number | undefined>(undefined);
+
+	useEffect(() => () => window.clearTimeout(timer.current), []);
+
+	async function copyRoom() {
+		window.clearTimeout(timer.current);
+		try {
+			await navigator.clipboard.writeText(room.id);
+			setCopied(true);
+			timer.current = window.setTimeout(() => setCopied(false), 2000);
+		} catch {
+			setCopied(false);
+		}
+	}
+
 	return (
 		<li className="mp-room">
 			<div className="mp-room-head">
-				<h3>{room.id}</h3>
+				<div className="mp-room-id">
+					<h3>{room.id}</h3>
+					<SteadyButton
+						type="button"
+						className="btn-ghost btn-sm"
+						labels={[t.copyRoom, t.copiedRoom]}
+						onClick={() => void copyRoom()}
+					>
+						{copied ? t.copiedRoom : t.copyRoom}
+					</SteadyButton>
+				</div>
 				<span className="mp-state" data-state={room.state}>
 					{t.states[room.state]}
 				</span>
@@ -45,7 +73,18 @@ function Room({ room }: { room: MpRoom }) {
 			) : null}
 			<p className="mp-chart">
 				<span>{t.chart}</span>
-				{room.chart ?? <em>{t.noChart}</em>}
+				{room.chart ? (
+					<span className="mp-chart-name">
+						{room.chart}
+						{room.chartId ? (
+							<code className="mp-chart-id">
+								{fill(t.chartId, { id: room.chartId })}
+							</code>
+						) : null}
+					</span>
+				) : (
+					<em>{t.noChart}</em>
+				)}
 			</p>
 			<div className="mp-members">
 				<h4>{t.members.replace("{n}", String(room.players.length))}</h4>
@@ -75,6 +114,12 @@ export function MpBoard({ data }: { data: MpData }) {
 	const { locale, m } = useI18n();
 	const t = m.mp;
 	const router = useRouter();
+	const ids = useId();
+	const addressRef = useRef<HTMLElement>(null);
+	const copyTimer = useRef<number | undefined>(undefined);
+	const [copiedAddr, setCopiedAddr] = useState(false);
+	const [query, setQuery] = useState("");
+	const [openOnly, setOpenOnly] = useState(false);
 	const tag = localeTag(locale);
 	const count = new Intl.NumberFormat(tag);
 	const time = new Intl.DateTimeFormat(tag, {
@@ -84,6 +129,20 @@ export function MpBoard({ data }: { data: MpData }) {
 		hourCycle: "h23",
 		timeZone: "UTC",
 	});
+
+	useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+	async function copyAddress() {
+		window.clearTimeout(copyTimer.current);
+		try {
+			await navigator.clipboard.writeText(PHIRA_MP_SERVER);
+			setCopiedAddr(true);
+			copyTimer.current = window.setTimeout(() => setCopiedAddr(false), 2000);
+		} catch {
+			const node = addressRef.current;
+			if (node) window.getSelection()?.selectAllChildren(node);
+		}
+	}
 
 	useEffect(() => {
 		const id = window.setInterval(() => {
@@ -100,6 +159,20 @@ export function MpBoard({ data }: { data: MpData }) {
 	}, [router]);
 
 	const rooms = data.rooms;
+	const filteredRooms = useMemo(() => {
+		if (!rooms) return null;
+		const needle = query.trim().toLowerCase();
+		return rooms.filter((r) => {
+			if (openOnly && (r.locked || r.state === "playing")) return false;
+			if (!needle) return true;
+			return (
+				r.id.toLowerCase().includes(needle) ||
+				(r.chart?.toLowerCase().includes(needle) ?? false) ||
+				(r.chartId?.toLowerCase().includes(needle) ?? false) ||
+				r.players.some((p) => p.name.toLowerCase().includes(needle))
+			);
+		});
+	}, [rooms, query, openOnly]);
 	const playing = rooms?.filter((r) => r.state === "playing").length;
 	const Icon = data.up === null ? Question : data.up ? CheckCircle : XCircle;
 
@@ -108,9 +181,18 @@ export function MpBoard({ data }: { data: MpData }) {
 			<header className="status-head">
 				<h1>{t.title}</h1>
 				<p className="lede">{t.lede}</p>
-				<p className="mp-address">
-					{t.address} <code>{PHIRA_MP_SERVER}</code>
-				</p>
+				<div className="mp-address">
+					<span>{t.address}</span>
+					<code ref={addressRef}>{PHIRA_MP_SERVER}</code>
+					<SteadyButton
+						type="button"
+						className="btn-ghost btn-sm"
+						labels={[m.phira.mpCopy, m.phira.mpCopied]}
+						onClick={() => void copyAddress()}
+					>
+						{copiedAddr ? m.phira.mpCopied : m.phira.mpCopy}
+					</SteadyButton>
+				</div>
 			</header>
 			<div
 				className={
@@ -144,16 +226,39 @@ export function MpBoard({ data }: { data: MpData }) {
 			</dl>
 			<section className="mp-list" aria-labelledby="mp-rooms">
 				<h2 id="mp-rooms">{t.roomList}</h2>
+				{rooms?.length ? (
+					<div className="mp-filters">
+						<input
+							id={`${ids}-q`}
+							type="search"
+							className="input mp-search"
+							aria-label={t.searchLabel}
+							placeholder={t.searchPlaceholder}
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+						/>
+						<label className="opt-check">
+							<input
+								type="checkbox"
+								checked={openOnly}
+								onChange={(e) => setOpenOnly(e.target.checked)}
+							/>
+							{t.openOnly}
+						</label>
+					</div>
+				) : null}
 				{rooms == null ? (
 					<p className="status-empty">{t.roomsFailed}</p>
-				) : rooms.length ? (
+				) : !rooms.length ? (
+					<p className="status-empty">{t.noRooms}</p>
+				) : filteredRooms?.length ? (
 					<ul className="mp-rooms">
-						{rooms.map((room) => (
+						{filteredRooms.map((room) => (
 							<Room key={room.id} room={room} />
 						))}
 					</ul>
 				) : (
-					<p className="status-empty">{t.noRooms}</p>
+					<p className="status-empty">{t.noMatch}</p>
 				)}
 			</section>
 			<p className="status-note">

@@ -21,6 +21,7 @@ import {
 	Trash,
 	X,
 } from "@/components/icons";
+import Link from "@/components/LocaleLink";
 import { Announce } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -28,7 +29,10 @@ import {
 	type ChartSummary,
 	findChart,
 } from "@/lib/chart-catalog";
+import { PRACTICE_MAX } from "@/lib/practice-list";
 import { parseSimBase, readSim, startFrom, writeSim } from "@/lib/sim-storage";
+import { songPath } from "@/lib/song-path";
+import { fill } from "@/phi/lib/card-i18n";
 import type { LevelKind } from "@/phi/lib/const";
 import {
 	chartRks,
@@ -108,10 +112,14 @@ export function SongSimulation({
 	userId,
 	playerId,
 	initial,
+	practiceGoals = [],
+	autoLoadPractice = false,
 }: {
 	userId: string;
 	playerId: string;
 	initial: SimBase;
+	practiceGoals?: readonly SimEdit[];
+	autoLoadPractice?: boolean;
 }) {
 	const { m } = useI18n();
 	const t = m.simulate;
@@ -137,7 +145,13 @@ export function SongSimulation({
 	const [confirmSync, setConfirmSync] = useState<boolean | "back">(false);
 	const [restShown, setRestShown] = useState(0);
 	const [error, setError] = useState<string>();
+	const [practiceNote, setPracticeNote] = useState<{
+		text: string;
+		linked?: boolean;
+	} | null>(null);
+	const [savingPractice, setSavingPractice] = useState(false);
 	const [said, setSaid] = useState("");
+	const autoLoaded = useRef(false);
 	const editsRef = useRef(edits);
 	editsRef.current = edits;
 	const baseRef = useRef(base);
@@ -146,10 +160,20 @@ export function SongSimulation({
 	useEffect(() => {
 		const start = startFrom(readSim(userId), initial);
 		setBase(start.base);
-		setEdits(start.edits);
+		if (
+			autoLoadPractice &&
+			!autoLoaded.current &&
+			practiceGoals.length > 0 &&
+			start.edits.length === 0
+		) {
+			autoLoaded.current = true;
+			setEdits([...practiceGoals].slice(0, SIM_MAX_EDITS));
+		} else {
+			setEdits(start.edits);
+		}
 		setLatestRev(initial.rev);
 		setReady(true);
-	}, [userId, initial]);
+	}, [userId, initial, autoLoadPractice, practiceGoals]);
 
 	useEffect(() => {
 		if (!ready) return;
@@ -477,6 +501,72 @@ export function SongSimulation({
 		}
 	}
 
+	function loadPractice() {
+		setPracticeNote(null);
+		if (!practiceGoals.length) {
+			setPracticeNote({ text: t.importPracticeEmpty });
+			return;
+		}
+		setEdits((prev) => {
+			const merged = new Map(
+				prev.map((ed) => [manualRecordKey(ed.id, ed.rank), ed] as const),
+			);
+			for (const goal of practiceGoals) {
+				if (merged.size >= SIM_MAX_EDITS) break;
+				merged.set(manualRecordKey(goal.id, goal.rank), goal);
+			}
+			return [...merged.values()];
+		});
+		const msg = fill(t.importPracticeDone, { n: practiceGoals.length });
+		setPracticeNote({ text: msg });
+		setSaid(msg);
+	}
+
+	const betterCharts = result.charts.filter((c) => c.status === "better");
+
+	async function saveToPractice() {
+		if (savingPractice || !betterCharts.length) return;
+		setSavingPractice(true);
+		setPracticeNote(null);
+		const items = betterCharts.slice(0, PRACTICE_MAX).map((c) => {
+			const acc = c.simAcc ?? 100;
+			const ap = acc >= 100 || Number(c.edit.score) >= 1_000_000;
+			const target = Math.min(100, Math.ceil(acc * 100) / 100);
+			return {
+				id: c.edit.id,
+				rank: c.edit.rank,
+				goal: ap ? "ap" : "acc",
+				value: ap ? undefined : target,
+				from: c.realAcc,
+			};
+		});
+		try {
+			const res = await fetch("/api/practice-list", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ op: "addMany", items }),
+			});
+			if (res.status === 409) {
+				setPracticeNote({
+					text: fill(t.savePracticeFull, { max: PRACTICE_MAX }),
+				});
+				return;
+			}
+			if (!res.ok) throw new Error(String(res.status));
+			const body = (await res.json()) as { added?: number; full?: boolean };
+			const added = body.added ?? items.length;
+			const msg = body.full
+				? fill(t.savePracticePartial, { n: added, max: PRACTICE_MAX })
+				: fill(t.savePracticeDone, { n: added });
+			setPracticeNote({ text: msg, linked: true });
+			setSaid(msg);
+		} catch {
+			setPracticeNote({ text: t.savePracticeFailed });
+		} finally {
+			setSavingPractice(false);
+		}
+	}
+
 	return (
 		<>
 			<h2 className="desk-section-title">{t.title}</h2>
@@ -501,6 +591,15 @@ export function SongSimulation({
 							<ArrowsClockwise size={16} aria-hidden />
 							{syncing ? t.syncing : t.sync}
 						</button>
+						{practiceGoals.length ? (
+							<button
+								type="button"
+								className="btn btn-sm btn-ghost"
+								onClick={loadPractice}
+							>
+								{t.importPractice}
+							</button>
+						) : null}
 						<p className="field-hint sim-hint">{t.syncHint}</p>
 					</div>
 					{confirmSync === true ? (
@@ -651,7 +750,13 @@ export function SongSimulation({
 													<span>{row.difficulty.toFixed(1)}</span>
 												) : null}
 											</span>
-											<span className="manual-song-title">{row.song}</span>
+											<Link
+												className="manual-song-title"
+												href={`${songPath(row.id)}?lv=${row.rank}`}
+												prefetch={false}
+											>
+												{row.song}
+											</Link>
 											<span id={chartId} hidden>
 												{title}
 											</span>
@@ -799,7 +904,31 @@ export function SongSimulation({
 						</button>
 					) : null}
 
+					{practiceNote ? (
+						<p className="callout" role="status">
+							{practiceNote.text}
+							{practiceNote.linked ? (
+								<>
+									{" "}
+									<Link href="/targets#practice" prefetch={false}>
+										{t.viewPractice}
+									</Link>
+								</>
+							) : null}
+						</p>
+					) : null}
+
 					<div className="manual-actions">
+						{betterCharts.length ? (
+							<button
+								type="button"
+								className="btn btn-primary"
+								disabled={savingPractice}
+								onClick={() => void saveToPractice()}
+							>
+								{t.savePractice}
+							</button>
+						) : null}
 						{confirmReset === true ? (
 							<fieldset
 								className="manual-confirm"

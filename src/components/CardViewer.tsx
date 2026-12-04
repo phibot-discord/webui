@@ -17,6 +17,7 @@ import type { CardStats } from "@/lib/card-stats";
 import {
 	cardFetchUrl,
 	getBustEpoch,
+	getPhiraBustEpoch,
 	getReloadToken,
 	subscribeSaveRefresh,
 } from "@/lib/save-refresh";
@@ -106,9 +107,11 @@ export function CardViewer({
 	const client = useHydrated();
 	const fetchSrc = cardFetchUrl(src, {
 		locale,
-		epoch: src.startsWith("/api/card/")
-			? getBustEpoch() || undefined
-			: undefined,
+		epoch: src.startsWith("/api/phira/card/")
+			? getPhiraBustEpoch() || undefined
+			: src.startsWith("/api/card/")
+				? getBustEpoch() || undefined
+				: undefined,
 	});
 	const [attempt, setAttempt] = useState(0);
 	const [shown, setShown] = useState<Shown>();

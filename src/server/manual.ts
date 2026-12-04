@@ -2,6 +2,7 @@ import { kvKey, LEVEL_NUM } from "@/phi/lib/const";
 import { getInfo } from "@/phi/lib/get-info";
 import { evictOldest } from "@/phi/lib/lru";
 import {
+	cleanSelfIntro,
 	effectiveScore,
 	isLevelKind,
 	MANUAL_MAX_RECORDS,
@@ -12,6 +13,7 @@ import {
 	rankingScoreOf,
 	roundAcc,
 	validAcc,
+	validChallengeRank,
 	validScore,
 } from "@/phi/lib/manual-score";
 import type { PhiRuntime } from "@/phi/lib/runtime";
@@ -29,6 +31,9 @@ const HISB30 = (userId: string) => kvKey("hisb30", userId);
 export type ManualInput = {
 	playerId?: unknown;
 	records?: unknown;
+	challengeModeRank?: unknown;
+	avatar?: unknown;
+	selfIntro?: unknown;
 };
 
 export type ManualErr = {
@@ -81,6 +86,12 @@ export async function loadManual(
 		const parsed = JSON.parse(raw) as Partial<ManualSaveData>;
 		if (parsed?.v !== 1 || !Array.isArray(parsed.records)) return;
 		if (!hit && gen === manualGen) rememberManual(userId, raw);
+		const challengeModeRank = validChallengeRank(parsed.challengeModeRank)
+			? parsed.challengeModeRank
+			: 0;
+		const avatar =
+			typeof parsed.avatar === "string" ? parsed.avatar.trim() : "";
+		const selfIntro = cleanSelfIntro(parsed.selfIntro);
 		return {
 			v: 1,
 			playerId: String(parsed.playerId || "").slice(0, MANUAL_NAME_MAX),
@@ -93,6 +104,9 @@ export async function loadManual(
 			),
 			updatedAt: String(parsed.updatedAt || new Date().toISOString()),
 			rks: Number(parsed.rks) || 0,
+			...(challengeModeRank > 0 ? { challengeModeRank } : {}),
+			...(avatar ? { avatar } : {}),
+			...(selfIntro ? { selfIntro } : {}),
 		};
 	} catch {
 		return;
@@ -115,7 +129,15 @@ function displayName(raw: unknown, fallback: string) {
 export function normalizeManualInput(
 	input: ManualInput,
 	fallbackName: string,
-): { playerId: string; records: ManualRecord[] } | ManualErr {
+):
+	| {
+			playerId: string;
+			records: ManualRecord[];
+			challengeModeRank?: number;
+			avatar?: string;
+			selfIntro?: string;
+	  }
+	| ManualErr {
 	if (!Array.isArray(input.records))
 		return { error: "bad_request", status: 400 };
 	if (input.records.length > MANUAL_MAX_RECORDS)
@@ -154,7 +176,38 @@ export function normalizeManualInput(
 		if (r.fc === true || acc >= 100) rec.fc = true;
 		records.push(rec);
 	}
-	return { playerId: displayName(input.playerId, fallbackName), records };
+	let challengeModeRank = 0;
+	if (input.challengeModeRank != null && input.challengeModeRank !== "") {
+		if (!validChallengeRank(input.challengeModeRank)) {
+			return {
+				error: "bad_request",
+				status: 400,
+				detail: "challengeModeRank",
+			};
+		}
+		challengeModeRank = input.challengeModeRank;
+	}
+	let avatar = "";
+	if (input.avatar != null && input.avatar !== "") {
+		if (typeof input.avatar !== "string") {
+			return { error: "bad_request", status: 400, detail: "avatar" };
+		}
+		const trimmed = input.avatar.trim();
+		if (trimmed && trimmed !== "Introduction") {
+			if (getInfo.avatarid.length && !getInfo.avatarid.includes(trimmed)) {
+				return { error: "bad_request", status: 400, detail: "avatar" };
+			}
+			avatar = trimmed;
+		}
+	}
+	const selfIntro = cleanSelfIntro(input.selfIntro);
+	return {
+		playerId: displayName(input.playerId, fallbackName),
+		records,
+		...(challengeModeRank > 0 ? { challengeModeRank } : {}),
+		...(avatar ? { avatar } : {}),
+		...(selfIntro ? { selfIntro } : {}),
+	};
 }
 
 export function manualSavePayload(
@@ -182,10 +235,12 @@ export function manualSavePayload(
 			modifiedAt: { iso: new Date(stamp) },
 			summary: {
 				rankingScore: Number(data.rks) || 0,
-				challengeModeRank: 0,
+				challengeModeRank: validChallengeRank(data.challengeModeRank)
+					? data.challengeModeRank
+					: 0,
 				updatedAt: new Date(stamp).toISOString(),
 				saveVersion: 0,
-				avatar: "Introduction",
+				avatar: data.avatar || "Introduction",
 			},
 			gameFile: { url: `manual://${userId}/${stamp}` },
 		},
@@ -194,8 +249,8 @@ export function manualSavePayload(
 			name: data.playerId,
 			version: 1,
 			showPlayerId: true,
-			selfIntro: "",
-			avatar: "Introduction",
+			selfIntro: data.selfIntro ?? "",
+			avatar: data.avatar || "Introduction",
 			background: "",
 		},
 		gameRecord,
@@ -234,6 +289,11 @@ export async function saveManual(
 			records: normalized.records,
 			updatedAt: new Date().toISOString(),
 			rks: 0,
+			...(normalized.challengeModeRank
+				? { challengeModeRank: normalized.challengeModeRank }
+				: {}),
+			...(normalized.avatar ? { avatar: normalized.avatar } : {}),
+			...(normalized.selfIntro ? { selfIntro: normalized.selfIntro } : {}),
 		};
 		const save = manualSave(host.rt, data, userId);
 		data.rks = save.saveInfo.summary.rankingScore;

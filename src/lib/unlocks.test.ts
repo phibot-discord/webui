@@ -210,6 +210,8 @@ test("the reply caps every known item, tallies each chapter and the whole Collec
 			gone: [3, 1],
 		},
 		avatars: ["Glaciaxion", "Cipher1"],
+		singles: ["Der Schneid", "Cipher1"],
+		illustrations: ["Der Schneid", "Retribution ~ Cycle of Redemption ~"],
 		chapters: {
 			c1: { items: 2, unlocked: 2, full: 1, unread: 1 },
 			c2: { items: 1, unlocked: 0, full: 0, unread: 0 },

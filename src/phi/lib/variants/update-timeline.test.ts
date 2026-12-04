@@ -360,7 +360,8 @@ test("difficulty classes cover LEGACY and unknown ranks; unknown grades are drop
 						width: 0,
 						song: [
 							tile("L", { rank: "LEGACY", Rating: "phi" }),
-							tile("Q", { rank: "SP", Rating: "??" }),
+							tile("P", { rank: "SP", Rating: "V" }),
+							tile("Q", { rank: "XX", Rating: "??" }),
 							tile("Z", { Rating: "NEW", score_new: 0 }),
 						],
 					},
@@ -370,9 +371,11 @@ test("difficulty classes cover LEGACY and unknown ranks; unknown grades are drop
 		"en",
 		noConst,
 	);
-	const [legacy, odd, unplayed] = view.days[0]!.entries;
+	const [legacy, sp, odd, unplayed] = view.days[0]!.entries;
 	assert.equal(legacy?.rankCls, "tl-r-legacy");
 	assert.equal(legacy?.grade, "phi");
+	assert.equal(sp?.rankCls, "tl-r-sp");
+	assert.equal(sp?.grade, "V");
 	assert.equal(odd?.rankCls, "tl-r-unknown");
 	assert.equal(odd?.grade, "");
 	assert.equal(unplayed?.grade, "", "score 0 rates NEW: no grade icon");

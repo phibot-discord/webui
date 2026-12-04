@@ -209,7 +209,10 @@ export function TargetsList({
 								return (
 									<tr key={`${r.id}:${r.rank}`}>
 										<th scope="row" className="data-song">
-											<Link href={songPath(r.id)} prefetch={false}>
+											<Link
+												href={`${songPath(r.id)}?lv=${r.rank}`}
+												prefetch={false}
+											>
 												{song}
 											</Link>
 										</th>
@@ -227,7 +230,16 @@ export function TargetsList({
 											)}
 										</td>
 										<td className="num tgt-need">
-											{r.viaAp ? t.apOnly : pct(roundUp(r.need, 2))}
+											{r.viaAp ? (
+												t.apOnly
+											) : (
+												<Link
+													href={`/score?chart=${encodeURIComponent(`${r.id}:${r.rank}`)}&acc=${roundUp(r.need, 2).toFixed(2)}`}
+													prefetch={false}
+												>
+													{pct(roundUp(r.need, 2))}
+												</Link>
+											)}
 										</td>
 										<td className="num">
 											{r.acc != null

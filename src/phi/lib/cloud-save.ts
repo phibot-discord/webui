@@ -151,7 +151,7 @@ async function readRows(
 	const data = await lcCall<{ results?: CloudRow[] }>(
 		global,
 		session,
-		`/gamesaves/?skip=0&limit=100&where=${where}&include=gameFile`,
+		`/gamesaves?skip=0&limit=100&where=${where}&include=gameFile`,
 	);
 	return (data.results ?? []).filter(
 		(row): row is CloudRow =>

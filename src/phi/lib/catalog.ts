@@ -49,6 +49,14 @@ export function knownBackground(id: string | undefined): string {
 	return "";
 }
 
+/** Keeps a saved background ID intact on cold starts before `getInfo` loads so cache keys stay identical */
+export function cardBackgroundKey(id: string | undefined): string | undefined {
+	const raw = id?.trim() ?? "";
+	if (!raw) return undefined;
+	if (getInfo.illlist.length > 0) return knownBackground(raw) || undefined;
+	return raw;
+}
+
 export type BackgroundOption = { id: string; song: string };
 
 let optionsMemo:

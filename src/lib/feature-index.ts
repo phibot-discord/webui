@@ -12,6 +12,7 @@ type NavId = NavGroup["items"][number]["id"];
 
 export type FeatureId =
 	| "bind"
+	| "phiraBind"
 	| "manual"
 	| "migrate"
 	| "saveGuide"
@@ -118,6 +119,12 @@ const DEFS: Record<FeatureId, Def> = {
 		gate: "player",
 		name: (m) => m.bind.title,
 		where: on("cards"),
+	},
+	phiraBind: {
+		href: "/me/phira",
+		gate: "player",
+		name: (m) => m.phiraAccount.bindNav,
+		where: on("phiraCards"),
 	},
 	manual: {
 		href: "/me/manual",
@@ -314,13 +321,11 @@ const DEFS: Record<FeatureId, Def> = {
 	},
 	tagFormula: {
 		href: "/tags#formula",
-		gate: "player",
 		name: (m) => m.tags.howTitle,
 		where: on("tags"),
 	},
 	tagExample: {
 		href: "/tags#example",
-		gate: "player",
 		name: (m) => m.tags.exampleTitle,
 		where: on("tags"),
 	},
@@ -404,8 +409,9 @@ const DEFS: Record<FeatureId, Def> = {
 
 const PLAYER_PAGES: ReadonlySet<string> = new Set([
 	...CARD_KINDS,
+	"phiraCards",
 	...CARD_PAGES.map((p) => p.id),
-	...TOOL_PAGES.map((p) => p.id),
+	...TOOL_PAGES.map((p) => p.id).filter((id) => id !== "tags"),
 	"review",
 ]);
 

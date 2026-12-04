@@ -43,7 +43,7 @@ export async function tagClipViews(
 			: links(illKey(stem, "low"));
 		out[tag] = {
 			title: song.song,
-			path: songPath(song.id),
+			path: `${songPath(song.id)}?lv=${clip.level}&loop=${clip.start}-${clip.start + TAG_CLIPS.length}#song-preview`,
 			level: clip.level,
 			constant: cell[0],
 			source: { chart, pack: false, music, ...(cover ? { cover } : {}) },

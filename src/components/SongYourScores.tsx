@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PracticePin } from "@/components/PracticePin";
 import { localeTag } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
 import { DARE_DAYS } from "@/lib/dare";
@@ -132,15 +133,18 @@ function RankCell({ id, row }: { id: string; row: YourScore }) {
 export function SongYourScores({
 	id,
 	rows,
+	practiceRanks = [],
 }: {
 	id: string;
 	rows: YourScore[];
+	practiceRanks?: readonly string[];
 }) {
 	const { m } = useI18n();
 	const t = m.songPage;
 	const d = m.dare;
 	const [busy, setBusy] = useState<string | null>(null);
 	const [note, setNote] = useState<{ rank: string; text: string } | null>(null);
+	const onList = new Set(practiceRanks);
 
 	async function dare(rank: string) {
 		setBusy(rank);
@@ -184,6 +188,7 @@ export function SongYourScores({
 						</th>
 						<th scope="col">{t.history}</th>
 						<th scope="col">{d.col}</th>
+						<th scope="col">{m.practice.list}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -229,6 +234,21 @@ export function SongYourScores({
 										{note.text}
 									</span>
 								) : null}
+							</td>
+							<td>
+								{row.score >= 1_000_000 ? (
+									<span className="muted">—</span>
+								) : (
+									<PracticePin
+										id={id}
+										rank={row.rank}
+										song={id.replace(/\.0$/, "")}
+										goal={row.fc ? "ap" : "fc"}
+										from={row.acc}
+										kept={onList.has(row.rank)}
+										refresh={false}
+									/>
+								)}
 							</td>
 						</tr>
 					))}

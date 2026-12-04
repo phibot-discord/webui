@@ -13,10 +13,12 @@ export function CardNav({
 	current,
 	base = "/me",
 	publicOnly = false,
+	cardsOnly = false,
 }: {
 	current?: string;
 	base?: string;
 	publicOnly?: boolean;
+	cardsOnly?: boolean;
 }) {
 	const { m } = useI18n();
 	const list = useRef<HTMLUListElement>(null);
@@ -27,14 +29,16 @@ export function CardNav({
 	}));
 	const visible = publicOnly
 		? items.filter((i) => isPublicKind(i.kind))
-		: [
-				...items,
-				...CARD_PAGES.map((page) => ({
-					kind: page.id as string,
-					href: page.href as string,
-					label: m.nav[page.id],
-				})),
-			];
+		: cardsOnly
+			? items
+			: [
+					...items,
+					...CARD_PAGES.map((page) => ({
+						kind: page.id as string,
+						href: page.href as string,
+						label: m.nav[page.id],
+					})),
+				];
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs again when the current tab changes, read from the DOM
 	useLayoutEffect(() => {

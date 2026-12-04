@@ -3,7 +3,7 @@ const GUESS_TZ = "Asia/Shanghai";
 
 const DAILY = /^d-(\d{4})-(\d{2})-(\d{2})$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const FIRST_GUESS_DAY = "2026-10-31";
+export const FIRST_GUESS_DAY = "2026-10-31";
 const PRACTICE = /^p-[A-Za-z0-9_-]{12,24}$/;
 
 export type PuzzleKind = "daily" | "practice";
@@ -28,6 +28,20 @@ export function isGuessDay(day: string, today: string = dayKey()): boolean {
 	if (!DAY.test(day) || day < FIRST_GUESS_DAY || day > today) return false;
 	const at = new Date(`${day}T00:00:00Z`);
 	return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day;
+}
+
+export function shiftGuessDay(
+	day: string,
+	delta: number,
+	today: string = dayKey(),
+): string | undefined {
+	if (!DAY.test(day)) return undefined;
+	const at = new Date(`${day}T00:00:00Z`);
+	if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== day)
+		return undefined;
+	at.setUTCDate(at.getUTCDate() + delta);
+	const next = at.toISOString().slice(0, 10);
+	return isGuessDay(next, today) ? next : undefined;
 }
 
 export function dailyId(day: string = dayKey()): string {

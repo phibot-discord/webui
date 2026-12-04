@@ -170,7 +170,7 @@ beforeEach(async () => {
 				return json({ code: 211, error: "Could not find user." }, 400);
 			if (path === "/users/me")
 				return json({ objectId: account.userId, nickname: account.nickname });
-			if (path.startsWith("/gamesaves/?") && method === "GET")
+			if (path.startsWith("/gamesaves?") && method === "GET")
 				return json({ results: account.rows });
 			if (path === "/fileTokens") {
 				const id = `pbFile${++seq}`;
@@ -275,7 +275,7 @@ test("an official CN save is copied to PhiBot Save, into the account of this Dis
 		"the official save is only read",
 	);
 	assert.ok(
-		calls.some((c) => /\/gamesaves\/\?q64=[A-Za-z0-9_-]+$/.test(c.url)),
+		calls.some((c) => /\/gamesaves\?q64=[A-Za-z0-9_-]+$/.test(c.url)),
 		"PhiBot Save is asked with its query packed",
 	);
 });

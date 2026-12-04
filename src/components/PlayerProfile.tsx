@@ -10,6 +10,7 @@ import type {
 	PlayerProfileView,
 	ProfileB30Row,
 	ProfileChartRow,
+	ProfileHistogram,
 	ProfileTagUse,
 	TagProfileView,
 } from "@/server/profile-view";
@@ -210,6 +211,169 @@ function TagDetails({
 	);
 }
 
+function B30Histogram({
+	histogram,
+	best,
+	label,
+}: {
+	histogram: ProfileHistogram;
+	best: readonly ProfileB30Row[];
+	label: string;
+}) {
+	const [active, setActive] = useState<number | null>(null);
+	if (!histogram.slots.length) return null;
+	const W = 560;
+	const H = 136;
+	const PAD_L = 42;
+	const PAD_R = 12;
+	const PAD_T = 12;
+	const PAD_B = 22;
+	const plotW = W - PAD_L - PAD_R;
+	const plotH = H - PAD_T - PAD_B;
+	const n = histogram.slots.length;
+	const step = plotW / n;
+	const barW = Math.max(4, step - 3);
+	const avgY = PAD_T + plotH * (1 - histogram.averagePosition / 100);
+	const picked = active != null ? best[active] : undefined;
+	return (
+		<div className="pp-hist">
+			<svg
+				className="pp-hist-svg"
+				viewBox={`0 0 ${W} ${H}`}
+				role="img"
+				aria-label={label}
+			>
+				{histogram.ticks.map((tick) => {
+					const y = PAD_T + plotH * (1 - tick.position / 100);
+					return (
+						<g key={tick.label}>
+							<line
+								className="pp-hist-grid"
+								x1={PAD_L}
+								x2={W - PAD_R}
+								y1={y}
+								y2={y}
+							/>
+							<text
+								className="pp-hist-tick"
+								x={PAD_L - 6}
+								y={y + 3}
+								textAnchor="end"
+							>
+								{tick.label}
+							</text>
+						</g>
+					);
+				})}
+				<line
+					className="pp-hist-avg"
+					x1={PAD_L}
+					x2={W - PAD_R}
+					y1={avgY}
+					y2={avgY}
+				/>
+				{histogram.slots.map((slot, i) => {
+					const h = Math.max(2, (slot.height / 100) * plotH);
+					const x = PAD_L + i * step + (step - barW) / 2;
+					const y = PAD_T + plotH - h;
+					const row = best[i];
+					return (
+						<rect
+							key={slot.label}
+							className={`pp-hist-bar is-${slot.kind}${active === i ? " is-active" : ""}`}
+							x={x}
+							y={y}
+							width={barW}
+							height={h}
+							rx={2}
+							onPointerEnter={() => setActive(i)}
+							onPointerLeave={() => setActive(null)}
+						>
+							<title>
+								{`${slot.label}${row ? ` · ${row.song} (${row.rank})` : ""}: ${slot.rks.toFixed(4)}`}
+							</title>
+						</rect>
+					);
+				})}
+				<text className="pp-hist-axis" x={PAD_L} y={H - 5}>
+					{histogram.slots[0]?.label}
+				</text>
+				<text className="pp-hist-axis" x={W - PAD_R} y={H - 5} textAnchor="end">
+					{histogram.slots.at(-1)?.label}
+				</text>
+			</svg>
+			<p className="pp-hist-readout field-hint">
+				{picked
+					? `${picked.slot} · ${picked.song} (${picked.rank}) · ${picked.rks.toFixed(4)}`
+					: "\u00A0"}
+			</p>
+		</div>
+	);
+}
+
+function CategoryRadar({
+	radar,
+	label,
+}: {
+	radar: TagProfileView["radar"];
+	label: string;
+}) {
+	if (!radar || radar.categories.length < 3) return null;
+	return (
+		<div className="pp-radar">
+			<svg
+				className="pp-radar-svg"
+				viewBox="-32 -12 284 224"
+				role="img"
+				aria-label={label}
+			>
+				{radar.grids.map((pts) => (
+					<polygon key={pts} className="pp-radar-grid" points={pts} />
+				))}
+				{radar.axes.map((ax) => (
+					<line
+						key={`${ax.x},${ax.y}`}
+						className="pp-radar-axis"
+						x1={110}
+						y1={100}
+						x2={ax.x}
+						y2={ax.y}
+					/>
+				))}
+				<polygon className="pp-radar-shape" points={radar.points} />
+				{radar.categories.map((cat) => (
+					<g key={cat.name}>
+						<circle
+							className="pp-radar-dot"
+							cx={cat.pointX}
+							cy={cat.pointY}
+							r={3.5}
+						>
+							<title>{`${cat.name}: ${cat.shown}`}</title>
+						</circle>
+						<text
+							className="pp-radar-label"
+							x={cat.labelX}
+							y={cat.labelY}
+							textAnchor={cat.anchor}
+						>
+							{cat.name}
+						</text>
+						<text
+							className="pp-radar-val"
+							x={cat.labelX}
+							y={cat.labelY + 12}
+							textAnchor={cat.anchor}
+						>
+							{cat.shown}
+						</text>
+					</g>
+				))}
+			</svg>
+		</div>
+	);
+}
+
 function TagList({
 	profile,
 	t,
@@ -289,6 +453,20 @@ function TagList({
 								{fill(t.few, { n: profile.minTagCharts })}
 							</p>
 						) : null}
+						{"id" in row && row.id != null ? (
+							<p className="field-hint pp-drill">
+								<Link
+									href={
+										profile.range
+											? `/charts?tag=${row.id}&cmin=${profile.range.min.toFixed(1)}&cmax=${profile.range.max.toFixed(1)}&status=notAp`
+											: `/charts?tag=${row.id}&status=notAp`
+									}
+									prefetch={false}
+								>
+									{t.drillTag}
+								</Link>
+							</p>
+						) : null}
 						<ChartsTable
 							uses={row.uses}
 							charts={profile.charts}
@@ -353,6 +531,9 @@ function TagSection({ view, t }: { view: PlayerProfileView; t: Copy }) {
 					{p.categories.some((c) => c.hasVotes) ? (
 						<>
 							<h4>{t.categoriesTitle}</h4>
+							{!p.insufficient && p.basis !== "aps" ? (
+								<CategoryRadar radar={p.radar} label={t.radarLabel} />
+							) : null}
 							<TagList profile={p} t={t} kind="categories" />
 						</>
 					) : null}
@@ -417,6 +598,11 @@ export function PlayerProfile({ view }: { view: PlayerProfileView }) {
 						<dd>± {view.stddev.toFixed(4)}</dd>
 					</div>
 				</dl>
+				<B30Histogram
+					histogram={view.histogram}
+					best={view.best}
+					label={t.histLabel}
+				/>
 			</section>
 			<TagSection view={view} t={t} />
 		</div>

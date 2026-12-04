@@ -17,6 +17,19 @@ export function isB30AvgKind(v: unknown): v is B30AvgKind {
 	return (B30_AVG_KINDS as readonly unknown[]).includes(v);
 }
 
+export const B30_AVG_COLORS = ["blue", "red", "gold", "green"] as const;
+export type B30AvgColor = (typeof B30_AVG_COLORS)[number];
+
+export function isB30AvgColor(v: unknown): v is B30AvgColor {
+	return (B30_AVG_COLORS as readonly unknown[]).includes(v);
+}
+
+export function b30AvgColorOf(
+	notes: Pick<UserNotes, "b30AvgColor">,
+): B30AvgColor {
+	return isB30AvgColor(notes.b30AvgColor) ? notes.b30AvgColor : "blue";
+}
+
 /** "band": players near the user's RKS (±0.05) */
 const RANK_SCOPES = ["all", "band", "both"] as const;
 export type RankScope = (typeof RANK_SCOPES)[number];

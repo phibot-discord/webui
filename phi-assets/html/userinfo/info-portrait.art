@@ -16,7 +16,7 @@
 			<div class="ip-banner-fade"></div>
 		</div>
 		<header class="ip-id">
-			<img class="ip-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">
+			{{if iv.avatarSrc}}<img class="ip-avatar" src="{{iv.avatarSrc}}">{{else}}<img class="ip-avatar" src="{{_res_path}}html/avatar/{{iv.avatar}}.png">{{/if}}
 			<div class="ip-id-t">
 				<div class="ib-kicker ip-kicker"><div class="ib-kicker-bar"></div><p>{{iv.copy.kicker}}</p></div>
 				<p class="ip-name" style="font-size:{{iv.namePx}}px;">{{@iv.nameHtml}}</p>

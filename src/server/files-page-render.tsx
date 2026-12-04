@@ -14,6 +14,7 @@ import { FilesFrame } from "@/components/FilesFrame";
 import { FilesSkeletonBody } from "@/components/FilesSkeleton";
 import { FilesViews } from "@/components/FilesViews";
 import {
+	type GalleryItem,
 	GameTexts,
 	type TextsBody,
 	type TextsSectionNav,
@@ -25,6 +26,7 @@ import { UnlocksProvider } from "@/components/Unlocks";
 import { type Locale, localeTag } from "@/i18n/config";
 import type { Messages } from "@/i18n/messages";
 import { getMessages } from "@/i18n/server";
+import { bareId, inGameSongs } from "@/lib/chart-catalog";
 import { parseCollectionLang } from "@/lib/collection";
 import {
 	navView,
@@ -33,6 +35,7 @@ import {
 	parseView,
 	viewHref,
 } from "@/lib/files-view";
+import { songPath } from "@/lib/song-path";
 import {
 	avatarKey,
 	CREDITS_GROUP,
@@ -45,6 +48,7 @@ import {
 import { TERM_KINDS } from "@/lib/timeline";
 import { getInfo } from "@/phi/lib/get-info";
 import { objectUrls, publicObjectUrls } from "@/server/asset-links";
+import { chartCatalog } from "@/server/charts";
 import {
 	buildCollection,
 	buildCollectionSearch,
@@ -55,6 +59,7 @@ import {
 	sideTabsInUse,
 } from "@/server/files-page";
 import { afterFlush } from "@/server/flush";
+import { illKey } from "@/server/ill";
 import { pageMetadata } from "@/server/og-meta";
 import { r2Config } from "@/server/r2";
 import { ensureSongInfo } from "@/server/song-info";
@@ -254,10 +259,11 @@ async function FilesBody({
 
 	if (view === "texts") {
 		const current = parseTextSection(parseParam(params.section));
-		const [tips, story, link] = await Promise.all([
+		const [tips, story, link, catalog] = await Promise.all([
 			loadTips(),
 			loadStoryGroups(),
 			links(),
+			chartCatalog().catch(() => undefined),
 			ensureSongInfo(),
 		]);
 		const avatarNames = [...new Set(getInfo.avatarid)];
@@ -268,9 +274,37 @@ async function FilesBody({
 			textLang,
 			link,
 		);
+		const liveSongs = catalog ? inGameSongs(catalog.list) : [];
+		const titleCount = new Map<string, number>();
+		for (const s of liveSongs) {
+			const k = s.song.trim();
+			titleCount.set(k, (titleCount.get(k) ?? 0) + 1);
+		}
+		const toGallery = (songs: typeof liveSongs): GalleryItem[] =>
+			songs.flatMap((s) => {
+				const src = link(illKey(bareId(s.id), "low"));
+				if (!src) return [];
+				const key = s.song.trim();
+				return [
+					{
+						id: s.id,
+						title: s.song,
+						key,
+						src,
+						path: songPath(s.id),
+						...(titleCount.get(key)! > 1 ? { sharedTitle: true } : {}),
+					},
+				];
+			});
+		const SINGLE_CHAPTER = /(?:^Single\b|单曲\s*精选集)/i;
+		const singleSongs = liveSongs.filter((s) =>
+			SINGLE_CHAPTER.test(getInfo.raw(s.id)?.chapter ?? ""),
+		);
 		const counts: Record<TextSection, number> = {
 			tips: shown?.tips.length ?? 0,
 			avatars: avatarNames.length,
+			illustrations: liveSongs.length,
+			singles: singleSongs.length,
 			credits: credits.reduce((n, group) => n + group.lines.length, 0),
 		};
 		const sections = TEXT_SECTIONS.flatMap((id): TextsSectionNav[] =>
@@ -293,6 +327,16 @@ async function FilesBody({
 				return src ? [{ name, src }] : [];
 			});
 			body = avatars.length ? { kind: "avatars", avatars } : undefined;
+		} else if (current === "illustrations") {
+			const items = toGallery(liveSongs);
+			body = items.length
+				? { kind: "gallery", galleryKind: "illustrations", items }
+				: undefined;
+		} else if (current === "singles") {
+			const items = toGallery(singleSongs);
+			body = items.length
+				? { kind: "gallery", galleryKind: "singles", items }
+				: undefined;
 		} else {
 			body = credits.length ? { kind: "groups", groups: credits } : undefined;
 		}

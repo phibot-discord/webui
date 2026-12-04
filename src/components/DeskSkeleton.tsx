@@ -15,10 +15,12 @@ export function DeskSkeletonView({
 	kind,
 	styleParam,
 	publicOnly = false,
+	cardsOnly = false,
 }: {
 	kind: string;
 	styleParam?: string | null;
 	publicOnly?: boolean;
+	cardsOnly?: boolean;
 }) {
 	const { m } = useI18n();
 	const tool = TOOL_PAGES.some((p) => p.id === kind);
@@ -26,7 +28,9 @@ export function DeskSkeletonView({
 	const [w, h] = defaultCardSize(kind, parseCardStyle(kind, styleParam));
 	const tabs = publicOnly
 		? CARD_KINDS.filter((key) => isPublicKind(key))
-		: [...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)];
+		: cardsOnly
+			? [...CARD_KINDS]
+			: [...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)];
 	return (
 		<main id="content" className="page desk desk-skeleton" aria-busy="true">
 			<p className="sr-only" role="status">
@@ -81,9 +85,11 @@ export function DeskSkeletonView({
 export function DeskSkeleton({
 	current,
 	publicOnly = false,
+	cardsOnly = false,
 }: {
 	current?: string;
 	publicOnly?: boolean;
+	cardsOnly?: boolean;
 }) {
 	const params = useParams<{ kind?: string }>();
 	const query = useSearchParams();
@@ -93,6 +99,7 @@ export function DeskSkeleton({
 			kind={kind}
 			styleParam={query?.get("style")}
 			publicOnly={publicOnly}
+			cardsOnly={cardsOnly}
 		/>
 	);
 }

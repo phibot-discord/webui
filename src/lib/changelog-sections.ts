@@ -6,6 +6,128 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 		date: "2026-12-04",
 		sections: [
 			{
+				heading: {
+					en: "Phira cards",
+					zh: "Phira 成绩图",
+					ja: "Phira カード",
+				},
+				items: [
+					{
+						en: "Bind your Phira account by user ID, profile URL or username — no password needed — and switch between Phigros and Phira right from the card desk or Account.",
+						zh: "现可通过用户 ID、主页链接或用户名绑定 Phira 账号（无需密码），并可在成绩图页面顶部或「账号」中随时在 Phigros 与 Phira 之间切换。",
+						ja: "ユーザー ID・プロフィール URL・ユーザー名から Phira アカウントを連携できるようになりました（パスワード不要）。カード画面の上部や「アカウント」から、Phigros と Phira をいつでも切り替えられます。",
+						href: "/me/phira",
+					},
+					{
+						en: "Draw the full set of cards for Phira — Best 30 (Best 20 + Recent 10), Updates, Player info, x30, FC30, CT30 and Song score — with Phira avatars, chart illustrations, SP difficulty badges, accuracy filters, top-15 chart standings and every layout style.",
+						zh: "支持为 Phira 玩家生成全套成绩图——B30（Best 20 + Recent 10）、最近更新、玩家资料、性30、FC30、越30 与单曲成绩——完整展示 Phira 头像、曲绘、SP 难度标、准确率筛选、单曲前 15 排名与全部版式。",
+						ja: "Phira でも B30（Best 20＋Recent 10）、更新履歴、プレイヤー情報、x30、FC30、CT30、単曲スコアの全カードを生成できます。Phira のアバター・曲イラスト・SP 難易度バッジ・精度フィルター・上位 15 位の順位・各種レイアウトに対応しています。",
+						href: "/me/phira/b30",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Cards and sharing",
+					zh: "成绩图与分享",
+					ja: "カードと共有",
+				},
+				items: [
+					{
+						en: "Filter Best 30 cards by All, AP only, 99%+ or 98%+, share X30, FC30 and CT30 cards on your public link, and toggle B30 analysis, peer comparison colour and phib19.top lookups right from Card options.",
+						zh: "B30 成绩图现可按「全部 / 仅 AP / 99%+ / 98%+」筛选；公开分享链接新增 X30、FC30 与 CT30；并在「图片选项」中补全了 B30 分析、同分段对比色与 phib19.top 排名查询开关。",
+						ja: "B30 カードを「すべて／AP のみ／99% 以上／98% 以上」で絞り込めるようになり、公開共有リンクでも X30・FC30・CT30 を共有できます。カード設定から B30 分析、同帯比較カラー、phib19.top 照会のオン／オフも切り替えられます。",
+						href: "/me/b30",
+					},
+					{
+						en: "Manual scores now lets you set an optional Challenge Mode badge, avatar and self-intro for your cards, plus filter your entered charts by title or difficulty.",
+						zh: "「手动录入成绩」现支持可选的课题模式段位、头像与个人简介，并可在列表内按曲名或难度快速筛选已填谱面。",
+						ja: "「手動スコア」でカード用のチャレンジ段位・アバター・自己紹介を任意設定できるようになり、入力済みの譜面を曲名や難易度で絞り込めるようになりました。",
+						href: "/me/manual",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Practice and targets",
+					zh: "推分与练习",
+					ja: "練習と目標",
+				},
+				items: [
+					{
+						en: "Pin charts to your Practice list directly from Near misses, Below your usual form, Target suggestions and any song page. Your Practice list now shows projected RKS, links two-way with the RKS Simulator, and announces reached goals when you refresh your save.",
+						zh: "现可从「差一点」「低于平时水平」「推荐目标」和任意曲目页一键加入「练习列表」；练习列表会显示达成后的预计 RKS、支持与「RKS 模拟器」双向导入保存，刷新存档时还会提醒新达成的练习目标。",
+						ja: "「あと少し」「普段の調子を下回っている譜面」「おすすめ目標」や各曲ページから「練習リスト」へ直接追加できるようになりました。練習リストには達成時の予想 RKS を表示し、RKS シミュレーターと双方向に連携でき、セーブデータ更新時には達成した目標をお知らせします。",
+						href: "/targets",
+					},
+					{
+						en: "Score control now has an Accuracy budget mode: enter a target accuracy to see the maximum Goods for an FC, maximum breaks and Perfect/Good/Bad-Miss trade-offs, with direct links from Targets and Challenge picks.",
+						zh: "「分数计算器」新增「准确率容错」模式：输入目标准确率即可查看 FC 最大 Good 数、最大断连数以及各断连下的 Perfect/Good 分配，并可从「推分目标」和「课题推荐」一键带入。",
+						ja: "「スコア調整」に「精度の許容数」モードを追加しました。目標精度を入力すると、FC 時の最大 Good 数、最大ミス数、Perfect／Good／Bad・Miss の内訳がわかり、「目標」や「チャレンジおすすめ」から直接開けます。",
+						href: "/score",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Profile, tags and tiers",
+					zh: "画像、标签与梯度表",
+					ja: "プロフィール・タグ・ティア表",
+				},
+				items: [
+					{
+						en: "Chart tags is now open without signing in and links every tag straight to matching charts. Player profiles add a B30 RKS distribution chart, a category radar and tag drill links; clicking a bar on a chart's density strip jumps the preview player to that moment.",
+						zh: "「谱面标签」现已无需登录即可访问，每个标签都可直接跳到对应的「谱面一览」筛选；玩家画像新增 B30 RKS 分布图、分类雷达图与弱项标签练习链接；点击谱面版本页密度条上的柱子可直接跳转预览播放器到对应时间。",
+						ja: "「譜面タグ」がサインインなしで閲覧できるようになり、各タグから該当譜面の一覧へ直接進めます。プロフィールには B30 RKS 分布グラフ、カテゴリレーダー、弱点タグの練習リンクを追加し、譜面バージョンの密度バーをクリックするとプレビュー再生がその時点へジャンプします。",
+						href: "/profile",
+					},
+					{
+						en: "Open your What suits you rows directly in Tier lists, see your accuracy right on each tile, and filter the unsorted tray to played charts only.",
+						zh: "「个人差表」现可一键带入「梯度表」继续编辑；梯度表中的每张谱面卡片会直接显示你的准确率，并新增「仅显示已玩」筛选。",
+						ja: "「得意・苦手の表」をそのまま「ティア表」で開いて編集できるようになりました。ティア表の各タイルには自分の精度が表示され、未配置トレイをプレイ済み譜面だけに絞り込めます。",
+						href: "/tiers",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Compare, browse and games",
+					zh: "对比、浏览与小游戏",
+					ja: "比較・検索・ミニゲーム",
+				},
+				items: [
+					{
+						en: "Compare players now includes difficulty filters, sorting (biggest gap, closest, constant), expandable lists of charts only one player has played, Best 30 chart links, one-click Dare links and a downloadable comparison card image.",
+						zh: "「玩家对比」新增难度筛选、按差距/最接近/定数排序、可展开的独有谱面列表、Best 30 曲目直达链接、一键复制挑战链接以及对比图下载。",
+						ja: "「プレイヤー比較」に難易度フィルター、並び替え（差が大きい順・僅差順・定数順）、片方のみプレイ済みの譜面リスト、Best 30 からの曲リンク、ワンクリックの挑戦リンク、比較画像のダウンロードを追加しました。",
+						href: "/compare",
+					},
+					{
+						en: "Guess the song adds a date navigator (previous/next day and date picker) for playing past illustration and by-ear dailies.",
+						zh: "「猜曲绘」与「听歌识曲」的每日题新增往日导航（前一天 / 后一天与日期选择），可随时补玩过去的每日一题。",
+						ja: "「曲あてクイズ」のイラスト・耳で当てるデイリーに日付ナビゲーター（前日・翌日とカレンダー選択）を追加し、過去の問題をさかのぼって遊べるようになりました。",
+						href: "/guess",
+					},
+					{
+						en: "Chart browser can now sort by Tap, Drag, Hold or Flick share with full note-type tooltips; Files now shows your Single Collection and song illustration unlocks from cloud saves; and the Phira multiplayer page adds room search, an open-to-join filter, chart IDs and copy buttons.",
+						zh: "「谱面一览」现可按 Tap/Drag/Hold/Flick 占比排序并悬停查看完整音符构成；「资源」页新增云存档的单曲精选集与曲绘解锁状态；Phira 多人联机页新增房间搜索、仅看可加入房间、谱面 ID 显示与一键复制。",
+						ja: "「譜面ブラウザー」で Tap／Drag／Hold／Flick の割合による並び替えと全ノーツ内訳のツールチップに対応しました。「ファイル」ではクラウドセーブのシングルコレクション・曲イラストの解放状況を確認でき、Phira マルチプレイページにはルーム検索、参加可能フィルター、譜面 ID 表示、コピーボタンを追加しました。",
+						href: "/charts",
+					},
+				],
+			},
+			{
+				heading: { en: "PhiBot Save", zh: "PhiBot Save", ja: "PhiBot Save" },
+				items: [
+					{
+						en: "Save backups now display Clear, FC and φ counts along with game version, and show a chart-by-chart diff before restoring. Switching tokens through PhiBot Save or Move save now keeps your save history intact.",
+						zh: "存档备份现会显示通关、FC、φ 数量与游戏版本，恢复前还可查看逐谱面变化对比；通过 PhiBot Save 或「迁移存档」切换令牌时会自动保留你的历史存档记录。",
+						ja: "セーブデータのバックアップにクリア・FC・φ 数とゲームバージョンが表示され、復元前に譜面ごとの差分を確認できるようになりました。PhiBot Save や「セーブデータを移行」でトークンを切り替えてもセーブ履歴が引き継がれます。",
+						href: "/account/tunnels",
+					},
+				],
+			},
+			{
 				heading: { en: "Speed", zh: "速度", ja: "速度" },
 				items: [
 					{
@@ -68,6 +190,11 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 			{
 				heading: { en: "Fixes", zh: "修复", ja: "修正" },
 				items: [
+					{
+						en: "Copying a past daily result in Guess the song now links to that day's puzzle instead of today's, and chart links across the site open directly on the selected difficulty.",
+						zh: "修复了在「猜曲绘」和「听歌识曲」中复制往日每日题结果时链接指向今日题目的问题，并让站内各处的谱面链接直接定位到对应难度。",
+						ja: "「曲あてクイズ」で過去のデイリー結果をコピーしたときに本日の問題へリンクしていた不具合を修正し、サイト内の譜面リンクが選んだ難易度で直接開くようにしました。",
+					},
 					{
 						en: "Error pages now link to the right contact section and follow your light or dark setting on older browsers too. Also fixed a bug where reading top scores could alter cached save entries in place, along with edge cases in locale links and chunked sign-in cookies.",
 						zh: "错误页面现在指向正确的联系方式链接，并在较旧的浏览器上也能正常跟随浅色或深色外观；同时修复了读取最高成绩时可能就地修改缓存存档条目的问题，以及语言路径和分片登录 Cookie 的边界情况。",

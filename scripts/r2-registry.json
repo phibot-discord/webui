@@ -195,6 +195,11 @@
 			"contents": "retired card cache, now in phi-web-cache; a lifecycle rule deletes what is left after 7 days"
 		},
 		{
+			"prefix": "phira-cache/",
+			"writer": "webui",
+			"contents": "permanent cache of fetched Phira chart metadata (chart/<id>.json) and Phira chart illustrations/avatars (img/<sha256>)"
+		},
+		{
 			"prefix": "guide/",
 			"writer": "by-hand",
 			"contents": "muted, blurred setup videos (H.264 MP4) and their posters for the PhiBot Save guide page; each name carries the first 10 hex of the file's SHA-256, so a file never changes in place and a new recording gets a new name (src/lib/save-guide-videos.ts)"

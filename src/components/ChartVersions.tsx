@@ -113,6 +113,7 @@ function Strip({
 	diff,
 	at,
 	onAt,
+	onPick,
 }: {
 	values: number[];
 	seconds: number;
@@ -121,16 +122,23 @@ function Strip({
 	diff?: boolean;
 	at?: number;
 	onAt: (second: number | undefined) => void;
+	onPick?: (second: number) => void;
 }) {
 	const w = Math.max(1, seconds) * BAR_W;
 	const mid = diff ? STRIP_H / 2 : STRIP_H;
 	const scale = (diff ? STRIP_H / 2 - 2 : STRIP_H - 2) / Math.max(1, max);
-	const move = (e: PointerEvent<SVGSVGElement>) => {
+	const secondAt = (e: PointerEvent<SVGSVGElement>) => {
 		const box = e.currentTarget.getBoundingClientRect();
 		const x = ((e.clientX - box.left) / box.width) * seconds;
-		onAt(Math.min(seconds - 1, Math.max(0, Math.floor(x))));
+		return Math.min(seconds - 1, Math.max(0, Math.floor(x)));
 	};
+	const move = (e: PointerEvent<SVGSVGElement>) => onAt(secondAt(e));
 	const key = (e: KeyboardEvent<SVGSVGElement>) => {
+		if ((e.key === "Enter" || e.key === " ") && at != null && onPick) {
+			e.preventDefault();
+			onPick(at);
+			return;
+		}
 		const next = stepKey(e.key, at ?? 0, seconds - 1);
 		if (next == null) return;
 		e.preventDefault();
@@ -147,6 +155,12 @@ function Strip({
 			tabIndex={0}
 			onPointerMove={move}
 			onPointerLeave={() => onAt(undefined)}
+			onClick={(e) => {
+				if (!onPick) return;
+				const box = e.currentTarget.getBoundingClientRect();
+				const x = ((e.clientX - box.left) / box.width) * seconds;
+				onPick(Math.min(seconds - 1, Math.max(0, Math.floor(x))));
+			}}
 			onFocus={() => onAt(at ?? 0)}
 			onKeyDown={key}
 		>
@@ -318,6 +332,16 @@ function Compare({
 					})}
 					at={at}
 					onAt={setAt}
+					onPick={(sec) => {
+						window.dispatchEvent(
+							new CustomEvent("phi:preview-seek", {
+								detail: { rank, version: from, at: sec },
+							}),
+						);
+						document
+							.getElementById("song-preview")
+							?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}}
 				/>
 				<p className="cv-strip-label">{toLabel}</p>
 				<Strip
@@ -330,6 +354,16 @@ function Compare({
 					})}
 					at={at}
 					onAt={setAt}
+					onPick={(sec) => {
+						window.dispatchEvent(
+							new CustomEvent("phi:preview-seek", {
+								detail: { rank, version: to, at: sec },
+							}),
+						);
+						document
+							.getElementById("song-preview")
+							?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}}
 				/>
 				<p className="cv-strip-label">{t.diffTitle}</p>
 				<Strip
@@ -340,6 +374,16 @@ function Compare({
 					label={fill(t.diffLabel, { from: fromLabel, to: toLabel })}
 					at={at}
 					onAt={setAt}
+					onPick={(sec) => {
+						window.dispatchEvent(
+							new CustomEvent("phi:preview-seek", {
+								detail: { rank, version: to, at: sec },
+							}),
+						);
+						document
+							.getElementById("song-preview")
+							?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}}
 				/>
 				<ul className="cv-legend">
 					<li data-sign="up">{t.more}</li>

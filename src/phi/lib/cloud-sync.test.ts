@@ -64,7 +64,7 @@ test("a cloud-sync session is read from the configured server in either region",
 		assert.equal(calls[0]?.url, "https://sync.example/1.1/users/me");
 		assert.match(
 			calls[1]?.url ?? "",
-			/^https:\/\/sync\.example\/1\.1\/gamesaves\/\?/,
+			/^https:\/\/sync\.example\/1\.1\/gamesaves\?/,
 		);
 		assert.deepEqual(
 			calls.map((c) => c.session),
@@ -95,21 +95,21 @@ test("a LeanCloud query for the cloud-sync server is packed into one parameter a
 	process.env.PHI_CLOUD_SYNC_URL = "https://sync.example/";
 	try {
 		const query = `skip=0&limit=100&where=${encodeURIComponent('{"user":{"__type":"Pointer","className":"_User","objectId":"0123456789abcdef01234567"}}')}&include=gameFile`;
-		const packed = cloudSyncUrl(`https://sync.example/1.1/gamesaves/?${query}`);
+		const packed = cloudSyncUrl(`https://sync.example/1.1/gamesaves?${query}`);
 		const [path, q64] = packed.split("?q64=");
-		assert.equal(path, "https://sync.example/1.1/gamesaves/");
+		assert.equal(path, "https://sync.example/1.1/gamesaves");
 		assert.match(q64 ?? "", /^[A-Za-z0-9_-]+$/);
 		assert.equal(Buffer.from(q64 ?? "", "base64url").toString(), query);
 		for (const other of [
 			"https://sync.example/1.1/users/me",
-			`https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves/?${query}`,
+			`https://rak3ffdi.cloud.tds1.tapapis.cn/1.1/gamesaves?${query}`,
 			`https://sync.example/relay/devices?discordId=1`,
 		])
 			assert.equal(cloudSyncUrl(other), other);
 		delete process.env.PHI_CLOUD_SYNC_URL;
 		assert.equal(
-			cloudSyncUrl(`https://sync.example/1.1/gamesaves/?${query}`),
-			`https://sync.example/1.1/gamesaves/?${query}`,
+			cloudSyncUrl(`https://sync.example/1.1/gamesaves?${query}`),
+			`https://sync.example/1.1/gamesaves?${query}`,
 		);
 	} finally {
 		if (before === undefined) delete process.env.PHI_CLOUD_SYNC_URL;

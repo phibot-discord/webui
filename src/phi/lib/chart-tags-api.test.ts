@@ -98,9 +98,12 @@ test("the /tags glossary comes from the kyou snapshot, with descriptions", async
 	});
 	assert.deepEqual(await loadChartTagTree({ load: async () => votes }), [
 		{
+			id: 152,
 			name: "读谱",
 			description: "读谱相关难点",
-			children: [{ name: "差速", description: "同一时刻…", children: [] }],
+			children: [
+				{ id: 156, name: "差速", description: "同一时刻…", children: [] },
+			],
 		},
 	]);
 	assert.deepEqual(await loadChartTagTree({ load: async () => undefined }), []);

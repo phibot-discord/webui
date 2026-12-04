@@ -152,6 +152,13 @@ export type ClientMessages = ToolsMessages & {
 		noPlayers: string;
 		statusLink: string;
 		open: string;
+		copyRoom: string;
+		copiedRoom: string;
+		searchLabel: string;
+		searchPlaceholder: string;
+		openOnly: string;
+		noMatch: string;
+		chartId: string;
 	};
 	notice: {
 		title: string;
@@ -171,6 +178,7 @@ export type ClientMessages = ToolsMessages & {
 		tags: string;
 		songs: string;
 		phira: string;
+		phiraCards: string;
 		files: string;
 		score: string;
 		simulate: string;
@@ -216,6 +224,19 @@ export type ClientMessages = ToolsMessages & {
 		mode: string;
 		modeNormal: string;
 		modeChallenge: string;
+		goalKind: string;
+		goalScore: string;
+		goalAcc: string;
+		accTarget: string;
+		accRange: string;
+		budgetTitle: string;
+		budgetFcGoods: string;
+		budgetMaxBreaks: string;
+		budgetChallenge: string;
+		budgetTable: string;
+		budgetMaxGood: string;
+		budgetMinPerfect: string;
+		budgetTruncated: string;
 		challengeHint: string;
 		plan: string;
 		allSplits: string;
@@ -279,6 +300,57 @@ export type ClientMessages = ToolsMessages & {
 		mpCopy: string;
 		mpCopied: string;
 		mpCopyFailed: string;
+		cardsTitle: string;
+		cardsBody: string;
+		cardsOpen: string;
+	};
+	phiraAccount: {
+		switchLabel: string;
+		phigros: string;
+		phira: string;
+		bindNav: string;
+		bindTitle: string;
+		bindLede: string;
+		inputLabel: string;
+		inputPlaceholder: string;
+		search: string;
+		searching: string;
+		noUsers: string;
+		searchFailed: string;
+		bindThis: string;
+		binding: string;
+		bindFailed: string;
+		rks: string;
+		userId: string;
+		profileLink: string;
+		openProfile: string;
+		unbind: string;
+		unbindConfirm: string;
+		unbindQuestion: string;
+		unbindHold: string;
+		unbindYes: string;
+		unbindDone: string;
+		unbinding: string;
+		unbindFailed: string;
+		refresh: string;
+		refreshing: string;
+		refreshFailed: string;
+		accountTitle: string;
+		accountBound: string;
+		accountUnbound: string;
+		accountOpen: string;
+		accountBind: string;
+		songSearchLabel: string;
+		songSearchPlaceholder: string;
+		songPlayed: string;
+		songSearchResults: string;
+		songNoResults: string;
+		songSearchFailed: string;
+		songEmptyTitle: string;
+		songEmpty: string;
+		songChartLink: string;
+		poolBest: string;
+		poolRecent: string;
 	};
 	simulate: {
 		listLabel: string;
@@ -297,6 +369,15 @@ export type ClientMessages = ToolsMessages & {
 		syncFailed: string;
 		reset: string;
 		resetConfirm: string;
+		importPractice: string;
+		importPracticeDone: string;
+		importPracticeEmpty: string;
+		savePractice: string;
+		savePracticeDone: string;
+		savePracticePartial: string;
+		savePracticeFull: string;
+		savePracticeFailed: string;
+		viewPractice: string;
 		resetDone: string;
 		addChart: string;
 		searchPlaceholder: string;
@@ -356,6 +437,10 @@ export type ClientMessages = ToolsMessages & {
 		edit: string;
 		clear: string;
 		clearConfirm: string;
+		clearQuestion: string;
+		clearHold: string;
+		clearYes: string;
+		clearDone: string;
 		clearing: string;
 		clearFailed: string;
 		deskNote: string;
@@ -374,6 +459,18 @@ export type ClientMessages = ToolsMessages & {
 		order: string;
 		orderDesc: string;
 		orderAsc: string;
+		filterPlaceholder: string;
+		filterLevel: string;
+		filterAll: string;
+		filterEmpty: string;
+		profileTitle: string;
+		challengeColor: string;
+		challengeNone: string;
+		challengeSum: string;
+		avatar: string;
+		avatarDefault: string;
+		selfIntro: string;
+		selfIntroPlaceholder: string;
 		importButton: string;
 		importHint: string;
 		importFrom: string;
@@ -546,8 +643,11 @@ export type ClientMessages = ToolsMessages & {
 		relayStart: string;
 		unbind: string;
 		unbindConfirm: string;
+		unbindQuestion: string;
+		unbindHold: string;
 		unbindYes: string;
 		unbindNo: string;
+		unbindDone: string;
 		unbinding: string;
 		unbindFailed: string;
 	};
@@ -672,7 +772,18 @@ export type ClientMessages = ToolsMessages & {
 		replacedAt: string;
 		rks: string;
 		challenge: string;
+		tallies: string;
+		gameVer: string;
 		size: string;
+		diffLoading: string;
+		diffFailed: string;
+		diffSame: string;
+		diffSummary: string;
+		diffMore: string;
+		diffGain: string;
+		diffLoss: string;
+		diffAdded: string;
+		diffRemoved: string;
 		noBackups: string;
 		noSave: string;
 		downloadSave: string;
@@ -879,6 +990,14 @@ export type ClientMessages = ToolsMessages & {
 		peerWaitLegend: string;
 		peerWait: string;
 		peerWaitHint: string;
+		peerColor: string;
+		peerColorNames: Record<"blue" | "red" | "gold" | "green", string>;
+		apiUsageLegend: string;
+		apiUsage: string;
+		apiUsageHint: string;
+		b30Filter: string;
+		b30FilterNames: Record<"all" | "ap" | "99" | "98", string>;
+		b30Analysis: string;
 		download: string;
 		share: string;
 		shareFailed: string;
@@ -977,6 +1096,8 @@ export type ClientMessages = ToolsMessages & {
 		sumCharts: string;
 		sumFc: string;
 		sumAp: string;
+		sumPractice: string;
+		seePractice: string;
 		sumNone: string;
 		seeChanges: string;
 	};
@@ -1038,6 +1159,10 @@ export type ClientMessages = ToolsMessages & {
 		bad_request: string;
 		too_many: string;
 		unknown_chart: string;
+		invalid_id: string;
+		user_not_found: string;
+		phira_rate_limited: string;
+		phira_unavailable: string;
 	};
 };
 
@@ -1333,6 +1458,13 @@ export const en: ClientMessages = {
 		noPlayers: "Nobody here yet",
 		statusLink: "Uptime history is on the Status page.",
 		open: "See rooms and players",
+		copyRoom: "Copy ID",
+		copiedRoom: "Copied",
+		searchLabel: "Filter rooms",
+		searchPlaceholder: "Room ID, chart or player",
+		openOnly: "Open to join only",
+		noMatch: "No rooms match those filters.",
+		chartId: "ID #{id}",
 	},
 	notice: {
 		title: "What's new",
@@ -1352,6 +1484,7 @@ export const en: ClientMessages = {
 		tags: "Tags",
 		songs: "Songs",
 		phira: "Phira",
+		phiraCards: "Phira cards",
 		files: "Files",
 		score: "Score control",
 		simulate: "Simulation",
@@ -1397,6 +1530,19 @@ export const en: ClientMessages = {
 		mode: "Mode",
 		modeNormal: "Normal",
 		modeChallenge: "Challenge",
+		goalKind: "Solve for",
+		goalScore: "Exact score",
+		goalAcc: "Accuracy budget",
+		accTarget: "Target accuracy (%)",
+		accRange: "Enter an accuracy from 0 to 100.",
+		budgetTitle: "Allowed misses & Goods",
+		budgetFcGoods: "Max Goods (FC)",
+		budgetMaxBreaks: "Max Bad / Miss",
+		budgetChallenge: "Challenge score (FC)",
+		budgetTable: "Trade-off table",
+		budgetMaxGood: "Max Good",
+		budgetMinPerfect: "Min Perfect",
+		budgetTruncated: "Showing the first {n} Bad / Miss counts.",
 		challengeHint:
 			"Challenge mode scores judgements only, so combo does not matter.",
 		plan: "Closest split",
@@ -1469,6 +1615,62 @@ export const en: ClientMessages = {
 		mpCopy: "Copy",
 		mpCopied: "Copied",
 		mpCopyFailed: "Couldn't copy. Select the address and copy it.",
+		cardsTitle: "Phira score cards",
+		cardsBody:
+			"Bind your public Phira account by user ID or username to render B30, History, Info, x30, FC30, CT30, and Song cards.",
+		cardsOpen: "Open Phira cards",
+	},
+	phiraAccount: {
+		switchLabel: "Game",
+		phigros: "Phigros",
+		phira: "Phira",
+		bindNav: "Phira account",
+		bindTitle: "Bind a Phira account",
+		bindLede:
+			"Enter your Phira user ID, profile link, or username. PhiBot reads only public Phira profile and score data — no password needed.",
+		inputLabel: "Phira ID, profile URL, or username",
+		inputPlaceholder: "e.g. 44, phira.moe/user/44, or username",
+		search: "Search",
+		searching: "Searching…",
+		noUsers: "No Phira player matched that query.",
+		searchFailed: "Could not search Phira right now. Try again shortly.",
+		bindThis: "Bind account",
+		binding: "Binding…",
+		bindFailed: "Could not bind this Phira account.",
+		rks: "RKS {rks}",
+		userId: "#{id}",
+		profileLink: "Phira #{id}",
+		openProfile: "Open on Phira",
+		unbind: "Unbind Phira",
+		unbindConfirm:
+			"Unbind your Phira account? Your Phigros save stays untouched.",
+		unbindQuestion: "Unbind Phira?",
+		unbindHold: "Hold to unbind",
+		unbindYes: "Unbind",
+		unbindDone: "Unbound",
+		unbinding: "Unbinding…",
+		unbindFailed: "Could not unbind your Phira account.",
+		refresh: "Refresh Phira",
+		refreshing: "Refreshing…",
+		refreshFailed: "Could not refresh your Phira scores.",
+		accountTitle: "Phira",
+		accountBound: "Bound to {name} (#{id}) · RKS {rks}.",
+		accountUnbound:
+			"Bind a public Phira account to render B30, History, Info, x30, FC30, CT30, and Song cards.",
+		accountOpen: "Open Phira cards",
+		accountBind: "Bind Phira account",
+		songSearchLabel: "Phira chart",
+		songSearchPlaceholder: "Chart title, #ID, or phira.moe/chart/…",
+		songPlayed: "Your played charts",
+		songSearchResults: "Search results",
+		songNoResults: "No Phira charts matched that query.",
+		songSearchFailed: "Could not search Phira charts right now.",
+		songEmptyTitle: "Pick a Phira chart",
+		songEmpty:
+			"Choose one of your played charts above or search any Phira chart by name or ID.",
+		songChartLink: "Chart #{id}",
+		poolBest: "Best 20",
+		poolRecent: "Recent 10",
 	},
 	simulate: {
 		listLabel: "Charts to edit",
@@ -1490,6 +1692,16 @@ export const en: ClientMessages = {
 		syncFailed: "Could not load the latest save. Try again.",
 		reset: "Reset simulation",
 		resetConfirm: "Remove every simulated accuracy?",
+		importPractice: "Load practice list",
+		importPracticeDone: "Loaded {n} charts from your practice list.",
+		importPracticeEmpty: "No open accuracy or AP goals on your practice list.",
+		savePractice: "Save improvements to Practice list",
+		savePracticeDone: "Saved {n} charts to your practice list.",
+		savePracticePartial: "Saved {n} charts; the practice list is full ({max}).",
+		savePracticeFull:
+			"Your practice list is full ({max}). Remove a chart first.",
+		savePracticeFailed: "Could not save to the practice list. Try again.",
+		viewPractice: "Open practice list",
 		resetDone: "Simulation reset.",
 		addChart: "Add a chart that is not listed below",
 		searchPlaceholder: "Search a song to simulate",
@@ -1553,6 +1765,10 @@ export const en: ClientMessages = {
 		edit: "Edit scores",
 		clear: "Delete manual scores",
 		clearConfirm: "Delete every manually entered score for this login?",
+		clearQuestion: "Delete scores?",
+		clearHold: "Hold to delete",
+		clearYes: "Delete",
+		clearDone: "Deleted",
 		clearing: "Deleting…",
 		clearFailed: "Could not delete.",
 		deskNote:
@@ -1575,6 +1791,18 @@ export const en: ClientMessages = {
 		order: "Order",
 		orderDesc: "Constant, high to low",
 		orderAsc: "Constant, low to high",
+		filterPlaceholder: "Filter your charts",
+		filterLevel: "Level",
+		filterAll: "All",
+		filterEmpty: "No charts in your list match that filter.",
+		profileTitle: "Card profile (optional)",
+		challengeColor: "Challenge color",
+		challengeNone: "None",
+		challengeSum: "Challenge rank (3–54)",
+		avatar: "Avatar",
+		avatarDefault: "Default (Introduction)",
+		selfIntro: "Self-intro",
+		selfIntroPlaceholder: "Shown on your info card",
 		importButton: "Import a records file",
 		importHint:
 			"The CSV or JSON file from PhiBot's records download. A score replaces yours only when its accuracy is higher, and nothing is removed.",
@@ -1869,8 +2097,11 @@ export const en: ClientMessages = {
 		relayStart: "Set up PhiBot Save",
 		unbind: "Unbind",
 		unbindConfirm: "Remove the Phigros bind from this login?",
+		unbindQuestion: "Unbind?",
+		unbindHold: "Hold to unbind",
 		unbindYes: "Unbind",
 		unbindNo: "Keep",
+		unbindDone: "Unbound",
 		unbinding: "Unbinding…",
 		unbindFailed: "Could not unbind.",
 	},
@@ -2015,7 +2246,20 @@ export const en: ClientMessages = {
 		replacedAt: "replaced {date}",
 		rks: "RKS {rks}",
 		challenge: "Challenge {rank}",
+		tallies: "Clear {cleared} · FC {fc} · φ {phi}",
+		gameVer: "v{ver}",
 		size: "{size} KB",
+		diffLoading: "Comparing with the current cloud save…",
+		diffFailed:
+			"Could not inspect this backup right now. You can still restore it.",
+		diffSame: "Every chart matches the current cloud save.",
+		diffSummary:
+			"Compared with current: {better} higher/restored · {worse} lower/removed",
+		diffMore: "Showing {shown} of {total} changed charts.",
+		diffGain: "Higher in backup",
+		diffLoss: "Lower in backup",
+		diffAdded: "Only in backup",
+		diffRemoved: "Not in backup",
 		noBackups: "No backups yet. The next sync from the game makes one.",
 		noSave:
 			"PhiBot Save has no save from this Discord account yet. Log in from the game and sync first.",
@@ -2335,6 +2579,25 @@ export const en: ClientMessages = {
 		peerWait: "Wait for every badge",
 		peerWaitHint:
 			"When phib19.top is slow, wait up to about a minute instead of drawing the card after 2.5 s with some badges missing.",
+		peerColor: "Badge color",
+		peerColorNames: {
+			blue: "Blue",
+			red: "Red",
+			gold: "Gold",
+			green: "Green",
+		},
+		apiUsageLegend: "phib19.top lookups",
+		apiUsage: "Look up leaderboard data on phib19.top",
+		apiUsageHint:
+			"Used for peer comparison badges on B30 cards and leaderboard stats on Song cards. Turn off to stop sending chart requests to phib19.top.",
+		b30Filter: "Score filter",
+		b30FilterNames: {
+			all: "All scores",
+			ap: "AP only",
+			"99": "99%+",
+			"98": "98%+",
+		},
+		b30Analysis: "B30 analysis",
 		download: "Download",
 		share: "Share image",
 		shareFailed: "Couldn't share the image.",
@@ -2453,6 +2716,8 @@ export const en: ClientMessages = {
 		sumCharts: "New bests: {n}",
 		sumFc: "New full combos: {n}",
 		sumAp: "New APs: {n}",
+		sumPractice: "Practice goals reached: {n}",
+		seePractice: "Practice list",
 		sumNone: "A new save, but no new scores in it.",
 		seeChanges: "See what changed",
 	},
@@ -2521,5 +2786,11 @@ export const en: ClientMessages = {
 		bad_request: "The request was not valid.",
 		too_many: "Too many scores. Remove some and save again.",
 		unknown_chart: "A chart is not in the song list.",
+		invalid_id: "Enter a valid Phira user ID.",
+		user_not_found: "No Phira account exists with that ID.",
+		phira_rate_limited:
+			"Phira's API is rate limiting requests right now. Wait a moment and try again.",
+		phira_unavailable:
+			"Phira's API could not be reached right now. Try again shortly.",
 	},
 };

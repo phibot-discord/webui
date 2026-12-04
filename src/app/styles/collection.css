@@ -877,6 +877,41 @@
 	overflow-wrap: anywhere;
 }
 
+.texts-jackets {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+	gap: var(--space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.texts-jackets a {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+}
+
+.texts-jackets figure {
+	display: grid;
+	gap: var(--space-2);
+	margin: 0;
+}
+
+.texts-jackets img {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 32 / 17;
+	border-radius: var(--radius-md);
+	object-fit: cover;
+	background: var(--surface);
+}
+
+.texts-jackets figcaption {
+	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
+}
+
 .coll-search {
 	display: flex;
 	gap: var(--space-2);
@@ -980,6 +1015,7 @@
 
 .doc:has(.unlock-only input:checked)
 	.coll-item:has(> .unlock-mark[data-state="all"]),
-.doc:has(.unlock-only input:checked) .texts-avatars > li:has(.avatar-own) {
+.doc:has(.unlock-only input:checked) .texts-avatars > li:has(.avatar-own),
+.doc:has(.unlock-only input:checked) .texts-jackets > li:has(.avatar-own) {
 	display: none;
 }

@@ -5,7 +5,10 @@ import { LinkDiscordButton } from "@/components/LinkDiscordButton";
 import Link from "@/components/LocaleLink";
 import { SignInStatus } from "@/components/landing/SignIn";
 import { SessionTokenRow } from "@/components/SessionTokenRow";
+import { UnbindButton } from "@/components/UnbindButton";
 import { useI18n } from "@/i18n/provider";
+import type { PhiraBindSummary } from "@/lib/phira-account";
+import { fill } from "@/phi/lib/card-i18n";
 import type { SaveSource } from "@/phi/lib/cloud-sync";
 
 export type AccountLinkError = "discord_taken" | "link_expired" | "link_failed";
@@ -18,6 +21,7 @@ export function AccountView({
 	deviceSetup,
 	linkError,
 	linkedOk,
+	phira,
 }: {
 	viaTap: boolean;
 	tapLinked: boolean;
@@ -26,6 +30,7 @@ export function AccountView({
 	deviceSetup: boolean;
 	linkError?: AccountLinkError;
 	linkedOk: boolean;
+	phira?: PhiraBindSummary | null;
 }) {
 	const { m } = useI18n();
 	const t = m.account;
@@ -101,6 +106,45 @@ export function AccountView({
 					) : null}
 				</li>
 				<SessionTokenRow hasToken={hasToken} />
+				<li className="account-method">
+					<div className="account-method-head">
+						<h2 id="phira">{m.phiraAccount.accountTitle}</h2>
+						<span className={`account-state${phira ? " is-on" : ""}`}>
+							{phira ? t.linked : t.notLinked}
+						</span>
+					</div>
+					<p>
+						{phira
+							? fill(m.phiraAccount.accountBound, {
+									name: phira.name,
+									id: phira.id,
+									rks: phira.rks.toFixed(4),
+								})
+							: m.phiraAccount.accountUnbound}
+					</p>
+					<div className="account-method-actions">
+						{phira ? (
+							<>
+								<Link
+									className="btn btn-ghost btn-sm"
+									href="/me/phira/b30"
+									prefetch={false}
+								>
+									{m.phiraAccount.accountOpen}
+								</Link>
+								<UnbindButton scope="phira" small />
+							</>
+						) : (
+							<Link
+								className="btn btn-ghost btn-sm"
+								href="/me/phira"
+								prefetch={false}
+							>
+								{m.phiraAccount.accountBind}
+							</Link>
+						)}
+					</div>
+				</li>
 				<li className="account-method">
 					<div className="account-method-head">
 						<h2>{t.migrateTitle}</h2>

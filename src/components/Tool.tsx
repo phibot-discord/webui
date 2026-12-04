@@ -23,7 +23,7 @@ export function useToolDismiss(
 			if (!root.current?.contains(e.target as Node)) onClose("outside");
 		};
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose("escape");
+			if (e.key === "Escape" && !e.defaultPrevented) onClose("escape");
 		};
 		const onFocusOut = (e: FocusEvent) => {
 			const next = e.relatedTarget as Node | null;

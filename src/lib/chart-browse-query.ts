@@ -1,5 +1,13 @@
 import { LEVEL, type LevelKind } from "@/phi/lib/const";
 
+export type NoteSortKey = "tap" | "drag" | "hold" | "flick";
+export const NOTE_SORT_KEYS: readonly NoteSortKey[] = [
+	"tap",
+	"drag",
+	"hold",
+	"flick",
+];
+
 export type SortKey =
 	| "c"
 	| "title"
@@ -7,7 +15,12 @@ export type SortKey =
 	| "nps"
 	| "bpm"
 	| "length"
-	| "acc";
+	| "acc"
+	| NoteSortKey;
+
+export function isNoteSortKey(key: SortKey): key is NoteSortKey {
+	return (NOTE_SORT_KEYS as readonly string[]).includes(key);
+}
 export type StatusFilter = "all" | "none" | "notFc" | "notAp" | "played";
 export type ChartSort = { key: SortKey; desc: boolean };
 
@@ -43,6 +56,7 @@ const SORT_KEYS: SortKey[] = [
 	"bpm",
 	"length",
 	"acc",
+	...NOTE_SORT_KEYS,
 ];
 const DEFAULT_LEVELS: LevelKind[] = ["IN", "AT"];
 export const Q_MAX = 100;

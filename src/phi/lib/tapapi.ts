@@ -105,16 +105,52 @@ export function tapProxyForwardHeaders(
 	return headers;
 }
 
-const defaultTapHttp: TapHttp = (url, init = {}) => {
+const PROXY_REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
+const PROXY_MAX_REDIRECTS = 2;
+
+export function resolveSameOriginRedirect(
+	target: string | URL,
+	location: string | null,
+): URL | undefined {
+	if (!location) return undefined;
+	try {
+		const base = typeof target === "string" ? new URL(target) : target;
+		const next = new URL(location, base);
+		return next.origin === base.origin ? next : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+const defaultTapHttp: TapHttp = async (url, init = {}) => {
 	const proxy = tapCnProxyUrl(url);
 	if (!proxy) {
 		return outgoingFetch(url, { ...init, dispatcher: agent } as OutgoingInit);
 	}
-	return outgoingFetch(proxy, {
-		...init,
-		headers: tapProxyForwardHeaders(url, init as RequestInit),
-		dispatcher: agent,
-	} as OutgoingInit);
+	const reqInit = init as RequestInit;
+	const method = (reqInit.method ?? "GET").toUpperCase();
+	const followSameOrigin =
+		reqInit.redirect !== "manual" && (method === "GET" || method === "HEAD");
+	let target: string | URL = url;
+	for (let hop = 0; ; hop++) {
+		const res = await outgoingFetch(proxy, {
+			...init,
+			redirect: "manual",
+			headers: tapProxyForwardHeaders(target, reqInit),
+			dispatcher: agent,
+		} as OutgoingInit);
+		if (
+			!followSameOrigin ||
+			hop >= PROXY_MAX_REDIRECTS ||
+			!PROXY_REDIRECT_STATUS.has(res.status)
+		) {
+			return res;
+		}
+		const next = resolveSameOriginRedirect(target, res.headers.get("location"));
+		if (!next) return res;
+		await res.body?.cancel().catch(() => undefined);
+		target = next;
+	}
 };
 
 let tapHttp: TapHttp = defaultTapHttp;

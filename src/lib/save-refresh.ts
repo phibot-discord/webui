@@ -3,6 +3,9 @@ import { clearCardBlobs } from "./card-fetch";
 const REFRESH_UNTIL_KEY = "phi.web.refreshUntil";
 const BYPASS_UNTIL_KEY = "phi.web.bypassUntil";
 const BUST_EPOCH_KEY = "phi.web.cardEpoch";
+const PHIRA_REFRESH_UNTIL_KEY = "phi.web.phiraRefreshUntil";
+const PHIRA_BYPASS_UNTIL_KEY = "phi.web.phiraBypassUntil";
+const PHIRA_BUST_EPOCH_KEY = "phi.web.phiraCardEpoch";
 const SAVE_REFRESHED_EVENT = "phi-save-refreshed";
 
 type Listener = () => void;
@@ -13,6 +16,9 @@ let reloadToken = "";
 let refreshUntil = 0;
 let bypassUntil = 0;
 let bustEpoch = "";
+let phiraRefreshUntil = 0;
+let phiraBypassUntil = 0;
+let phiraBustEpoch = "";
 
 function readUntil(key: string) {
 	const n = Number(sessionStorage.getItem(key) || 0);
@@ -26,6 +32,17 @@ function hydrateFromSession() {
 		refreshUntil = Math.max(refreshUntil, readUntil(REFRESH_UNTIL_KEY));
 		bypassUntil = Math.max(bypassUntil, readUntil(BYPASS_UNTIL_KEY));
 		if (!bustEpoch) bustEpoch = sessionStorage.getItem(BUST_EPOCH_KEY) || "";
+		phiraRefreshUntil = Math.max(
+			phiraRefreshUntil,
+			readUntil(PHIRA_REFRESH_UNTIL_KEY),
+		);
+		phiraBypassUntil = Math.max(
+			phiraBypassUntil,
+			readUntil(PHIRA_BYPASS_UNTIL_KEY),
+		);
+		if (!phiraBustEpoch) {
+			phiraBustEpoch = sessionStorage.getItem(PHIRA_BUST_EPOCH_KEY) || "";
+		}
 	} catch {
 		/* private mode */
 	}
@@ -130,6 +147,48 @@ export function persistBustEpoch(epoch: string) {
 export function getBustEpoch(): string {
 	hydrateFromSession();
 	return bustEpoch;
+}
+
+export function getPhiraRefreshUntil(): number {
+	hydrateFromSession();
+	return phiraRefreshUntil;
+}
+
+export function persistPhiraCooldown(remainMs: number) {
+	persistUntil(
+		PHIRA_REFRESH_UNTIL_KEY,
+		(n) => {
+			phiraRefreshUntil = n;
+		},
+		remainMs,
+	);
+}
+
+export function getPhiraBypassUntil(): number {
+	hydrateFromSession();
+	return phiraBypassUntil;
+}
+
+export function persistPhiraBypassCooldown(remainMs: number) {
+	persistUntil(
+		PHIRA_BYPASS_UNTIL_KEY,
+		(n) => {
+			phiraBypassUntil = n;
+		},
+		remainMs,
+	);
+}
+
+export function persistPhiraBustEpoch(epoch: string) {
+	hydrateFromSession();
+	if (!/^[\w.-]{1,96}$/.test(epoch)) return;
+	phiraBustEpoch = epoch;
+	writeSession(PHIRA_BUST_EPOCH_KEY, epoch);
+}
+
+export function getPhiraBustEpoch(): string {
+	hydrateFromSession();
+	return phiraBustEpoch;
 }
 
 function reloadCards(fresh: boolean) {

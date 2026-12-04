@@ -206,7 +206,7 @@ const BAN_MISS_TTL_MS = 60_000;
 const BAN_KEY = /:banSessionToken:/;
 const MISS_MAX = 2_000;
 const BIND_KEY =
-	/:userToken:|:save:|:notes:|:hisb30:|:history:|:manualSave:|:webShare|:guessRun:/;
+	/:userToken:|:save:|:notes:|:hisb30:|:history:|:manualSave:|:webShare|:guessRun:|:phiraBind:|:phiraSnapshot:|:phiraHistory:/;
 
 export type FreshPointer = { nonce: string; at: number };
 
@@ -246,6 +246,12 @@ export const FRESH_KINDS: ReadonlySet<string> = new Set([
 	"webCardBust",
 	"webCardEpoch",
 	"webSaveLeft",
+	"phiraBind",
+	"phiraSnapshot",
+	"phiraHistory",
+	"phiraRefresh",
+	"phiraCardBust",
+	"phiraCardEpoch",
 ]);
 export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"cardHeight",

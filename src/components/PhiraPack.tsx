@@ -7,6 +7,7 @@ import {
 	ArrowCounterClockwise,
 	CheckCircle,
 	FileArchive,
+	IdentificationCard,
 	UsersThree,
 	WarningCircle,
 } from "@/components/icons";
@@ -346,6 +347,22 @@ function PhiraPackInner({ initialId }: { initialId?: string }) {
 		<>
 			<h1>{t.title}</h1>
 			<p className="lede">{t.lede}</p>
+			<section className="phira-mp phira-cards-callout">
+				<IdentificationCard className="phira-mp-icon" size={22} aria-hidden />
+				<div className="phira-mp-text">
+					<h2>{t.cardsTitle}</h2>
+					<p>{t.cardsBody}</p>
+				</div>
+				<div className="phira-mp-address">
+					<Link
+						className="btn btn-primary btn-sm"
+						href="/me/phira/b30"
+						prefetch={false}
+					>
+						{t.cardsOpen}
+					</Link>
+				</div>
+			</section>
 			<PhiraMp onSay={setSaid} />
 			<section className="callout phira-pack">
 				<div className="field field-col phira-search" ref={searchBox}>

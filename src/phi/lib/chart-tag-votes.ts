@@ -58,13 +58,14 @@ export function parseTagVotes(raw: unknown): TagVotes {
 			if (known) known.parents.push(id);
 			else tags.set(tagId, { name: tagName, parents: [id] });
 			children.push({
+				id: tagId,
 				name: tagName,
 				description: text(child.description),
 				children: [],
 			});
 		}
 		categories.push({ id, name });
-		tree.push({ name, description: text(node.description), children });
+		tree.push({ id, name, description: text(node.description), children });
 	}
 	if (!categories.length || !tags.size)
 		throw new Error("chartTags.json: no tags");
