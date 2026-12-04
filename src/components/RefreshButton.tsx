@@ -11,9 +11,11 @@ import { apiErrorText } from "@/lib/api-error";
 import type { RefreshSummary } from "@/lib/refresh-summary";
 import {
 	cooldownMsFromServer,
+	getCommunityRefreshUntil,
 	getPhiraRefreshUntil,
 	getRefreshUntil,
 	persistCardReload,
+	persistCommunityCooldown,
 	persistCooldown,
 	persistPhiraCooldown,
 } from "@/lib/save-refresh";
@@ -26,10 +28,12 @@ export function RefreshButton({
 	scope = "phigros",
 }: {
 	cooldownMs: number;
-	scope?: "phigros" | "phira";
+	scope?: "phigros" | "phira" | "community";
 }) {
 	const { m } = useI18n();
 	const phira = scope === "phira";
+	const community = scope === "community";
+	const nonPhigros = phira || community;
 	const router = useRouter();
 	const [pending, setPending] = useState(false);
 	const [waitingTap, setWaitingTap] = useState(false);
@@ -39,12 +43,28 @@ export function RefreshButton({
 	const { remaining, cooling, message, showError, clearError } =
 		useActionCooldown(
 			cooldownMs,
-			phira ? getPhiraRefreshUntil : getRefreshUntil,
+			community
+				? getCommunityRefreshUntil
+				: phira
+					? getPhiraRefreshUntil
+					: getRefreshUntil,
 		);
 
-	const idleLabel = phira ? m.phiraAccount.refresh : m.refresh.save;
-	const pendingLabel = phira ? m.phiraAccount.refreshing : m.refresh.pending;
-	const failedLabel = phira ? m.phiraAccount.refreshFailed : m.refresh.failed;
+	const idleLabel = community
+		? m.phiraCommunity.refresh
+		: phira
+			? m.phiraAccount.refresh
+			: m.refresh.save;
+	const pendingLabel = community
+		? m.phiraCommunity.refreshing
+		: phira
+			? m.phiraAccount.refreshing
+			: m.refresh.pending;
+	const failedLabel = community
+		? m.phiraCommunity.refreshFailed
+		: phira
+			? m.phiraAccount.refreshFailed
+			: m.refresh.failed;
 	const wait = m.refresh.wait.replaceAll("{time}", cooldownClock(remaining));
 	const waitWide = m.refresh.wait.replaceAll(
 		"{time}",
@@ -65,10 +85,15 @@ export function RefreshButton({
 		setPending(true);
 		setWaitingTap(false);
 		try {
-			const res = await fetch(phira ? "/api/phira/refresh" : "/api/refresh", {
+			const endpoint = community
+				? "/api/phira-community/refresh"
+				: phira
+					? "/api/phira/refresh"
+					: "/api/refresh";
+			const res = await fetch(endpoint, {
 				method: "POST",
 			});
-			const { httpStatus, data } = phira
+			const { httpStatus, data } = nonPhigros
 				? {
 						httpStatus: res.status,
 						data: (await res.json().catch(() => ({}))) as Record<
@@ -80,14 +105,19 @@ export function RefreshButton({
 			if (tapWaitFailed(res, data)) {
 				if (httpStatus === 429 || data.code === "refresh_cooldown") {
 					const ms = cooldownMsFromServer(data, res.headers);
-					if (phira) persistPhiraCooldown(ms);
+					if (community) persistCommunityCooldown(ms);
+					else if (phira) persistPhiraCooldown(ms);
 					else persistCooldown(ms);
 				}
 				showError(
 					apiErrorText(
 						{ status: httpStatus },
 						data,
-						phira ? m.errors.phira_unavailable : m.errors.tapapi_unavailable,
+						community
+							? m.errors.suonasi_unavailable
+							: phira
+								? m.errors.phira_unavailable
+								: m.errors.tapapi_unavailable,
 						failedLabel,
 					),
 				);
@@ -95,7 +125,8 @@ export function RefreshButton({
 			}
 			persistCardReload();
 			const ms = cooldownMsFromServer(data, res.headers);
-			if (phira) persistPhiraCooldown(ms);
+			if (community) persistCommunityCooldown(ms);
+			else if (phira) persistPhiraCooldown(ms);
 			else persistCooldown(ms);
 			const summary = (data as { summary?: RefreshSummary | null }).summary;
 			if (summary?.kind === "same") {
@@ -118,14 +149,14 @@ export function RefreshButton({
 				}
 				if (summary.fc) parts.push(fill(m.refresh.sumFc, { n: summary.fc }));
 				if (summary.ap) parts.push(fill(m.refresh.sumAp, { n: summary.ap }));
-				if (!phira && summary.practiceReached) {
+				if (!nonPhigros && summary.practiceReached) {
 					parts.push(
 						fill(m.refresh.sumPractice, { n: summary.practiceReached }),
 					);
 				}
 				setNote(parts.length ? parts.join(" · ") : m.refresh.sumNone);
-				setLinked(!phira && summary.charts > 0);
-				setPracticeHit(!phira && Boolean(summary.practiceReached));
+				setLinked(!nonPhigros && summary.charts > 0);
+				setPracticeHit(!nonPhigros && Boolean(summary.practiceReached));
 			}
 			window.setTimeout(() => router.refresh(), 0);
 		} catch {
@@ -146,7 +177,7 @@ export function RefreshButton({
 				labels={[
 					idleLabel,
 					pendingLabel,
-					...(phira ? [] : [m.refresh.waitingTap]),
+					...(nonPhigros ? [] : [m.refresh.waitingTap]),
 					waitWide,
 				]}
 				onClick={() => void onRefresh()}

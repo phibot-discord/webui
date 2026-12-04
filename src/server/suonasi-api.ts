@@ -1,0 +1,911 @@
+import { phiraAccPercent, phiraRoundDifficulty } from "@/lib/phira-account";
+import {
+	type CommunitySuonasiManual,
+	parseSuonasiOnlineId,
+	type SuonasiCatalog,
+	type SuonasiChart,
+	suonasiOfflineCoverPath,
+} from "@/lib/phira-community";
+import { kvKey } from "@/phi/lib/const";
+import { getDataHost } from "./data-host";
+import type { KvStore } from "./kv";
+import { logger } from "./logger";
+import {
+	errChain,
+	outgoingAgent,
+	outgoingFetch,
+	socketTimeouts,
+} from "./outgoing";
+import {
+	detectImageExt,
+	mimeForImageExt,
+	type PhiraImageExt,
+} from "./phira-images";
+import {
+	type PhiraR2Store,
+	phiraImageR2Key,
+	readPhiraR2,
+	writePhiraR2,
+} from "./phira-r2-cache";
+import { poolAll } from "./pool";
+
+const DEFAULT_SUONASI_API = "https://suonasios-api.07210700.xyz";
+const FETCH_TIMEOUT_MS = 20_000;
+const API_MAX_ATTEMPTS = 2;
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const ACCESS_REFRESH_BUFFER_MS = 2 * 60 * 1000;
+const RENEWAL_REFRESH_BUFFER_MS = 5 * 60 * 1000;
+const CATALOG_MEM_TTL_MS = 5 * 60 * 1000;
+const CATALOG_KV_TTL_MS = 10 * 60 * 1000;
+const MAX_COVER_BYTES = 8 * 1024 * 1024;
+
+const suonasiAgent = outgoingAgent(
+	{
+		connections: 8,
+		pipelining: 1,
+		keepAliveTimeout: 10_000,
+		keepAliveMaxTimeout: 30_000,
+		headersTimeout: FETCH_TIMEOUT_MS,
+		bodyTimeout: FETCH_TIMEOUT_MS,
+		...socketTimeouts(FETCH_TIMEOUT_MS),
+	},
+	{ retry: false },
+);
+
+export type SuonasiApiErrorCode =
+	| "not_configured"
+	| "unauthorized"
+	| "not_found"
+	| "rate_limited"
+	| "conflict"
+	| "unavailable";
+
+export class SuonasiApiError extends Error {
+	code: SuonasiApiErrorCode;
+	status: number;
+	constructor(code: SuonasiApiErrorCode, status: number, message: string) {
+		super(message);
+		this.name = "SuonasiApiError";
+		this.code = code;
+		this.status = status;
+	}
+}
+
+export function suonasiApiBase(
+	env: Record<string, string | undefined> = process.env,
+): string {
+	return (env.SUONASI_API_URL?.trim() || DEFAULT_SUONASI_API).replace(
+		/\/+$/,
+		"",
+	);
+}
+
+export function suonasiCredentials(
+	env: Record<string, string | undefined> = process.env,
+): { botId: string; botSecret: string } | undefined {
+	const botId = env.SUONASI_BOT_ID?.trim() || "";
+	const botSecret = env.SUONASI_BOT_SECRET?.trim() || "";
+	if (!botId || !botSecret) return undefined;
+	return { botId, botSecret };
+}
+
+export function suonasiConfigured(
+	env: Record<string, string | undefined> = process.env,
+): boolean {
+	return Boolean(suonasiCredentials(env));
+}
+
+export function suonasiBotTokenKey(): string {
+	return kvKey("suonasiBotToken", "v1");
+}
+
+export function suonasiCatalogKey(): string {
+	return kvKey("suonasiCatalog", "v1");
+}
+
+type FetchLike = (
+	input: string | URL | Request,
+	init?: RequestInit,
+) => Promise<Response>;
+
+type StoredBotToken = {
+	botId: string;
+	accessToken: string;
+	expiresAtMs: number;
+	renewalToken: string;
+	renewalExpiresAtMs: number;
+};
+
+type RawBotGrant = {
+	access_token?: string;
+	client_id?: string;
+	expires_at?: string;
+	renewal_token?: string;
+	renewal_expires_at?: string;
+};
+
+type RawNativeChart = {
+	id?: string;
+	name?: string;
+	difficulty?: number | null;
+	badge?: string;
+	cover_url?: string | null;
+	updated_at?: string;
+};
+
+type RawChartPage = {
+	items?: RawNativeChart[];
+	next_cursor?: string | null;
+	revision?: number;
+	total?: number;
+	version?: string;
+};
+
+type RawScoreRecord = {
+	id?: number;
+	chart_id?: string;
+	source?: string;
+	source_record_id?: string;
+	score?: number;
+	accuracy?: number;
+	played_at?: string | null;
+	revoked_at?: string | null;
+};
+
+type RawScoreExport = {
+	user_id?: string;
+	player_revision?: number;
+	catalog_revision?: number;
+	catalog_version?: string;
+	records?: RawScoreRecord[];
+};
+
+export type SuonasiPlayerPhiraScore = {
+	chartId: string;
+	onlineChartId: number;
+	phiraRecordId: number;
+	score: number;
+	/** 0..100 percentage */
+	accuracy: number;
+	playedAt: string | null;
+};
+
+export type SuonasiPlayerScores = {
+	playerRevision: number;
+	catalogRevision: number;
+	phiraRecords: SuonasiPlayerPhiraScore[];
+	manualRecords: Record<string, CommunitySuonasiManual>;
+};
+
+let memToken: StoredBotToken | null = null;
+let tokenInflight: Promise<StoredBotToken> | null = null;
+
+let memCatalog: { catalog: SuonasiCatalog; expiresAt: number } | null = null;
+let catalogInflight: Promise<SuonasiCatalog> | null = null;
+
+const coverInflight = new Map<
+	string,
+	Promise<{ bytes: Buffer; ext: PhiraImageExt } | undefined>
+>();
+
+export function resetSuonasiCacheForTest() {
+	memToken = null;
+	tokenInflight = null;
+	memCatalog = null;
+	catalogInflight = null;
+	coverInflight.clear();
+}
+
+function isTokenFresh(
+	tok: StoredBotToken | null,
+	botId: string,
+	now = Date.now(),
+): boolean {
+	return Boolean(
+		tok &&
+			tok.botId === botId &&
+			tok.accessToken &&
+			tok.expiresAtMs - now > ACCESS_REFRESH_BUFFER_MS,
+	);
+}
+
+function isRenewalFresh(
+	tok: StoredBotToken | null,
+	botId: string,
+	now = Date.now(),
+): boolean {
+	return Boolean(
+		tok &&
+			tok.botId === botId &&
+			tok.renewalToken &&
+			tok.renewalExpiresAtMs - now > RENEWAL_REFRESH_BUFFER_MS,
+	);
+}
+
+function parseGrant(raw: RawBotGrant, botId: string): StoredBotToken {
+	const accessToken = String(raw.access_token ?? "");
+	const renewalToken = String(raw.renewal_token ?? "");
+	const expiresAtMs = Date.parse(String(raw.expires_at ?? ""));
+	const renewalExpiresAtMs = Date.parse(String(raw.renewal_expires_at ?? ""));
+	if (
+		!accessToken ||
+		!renewalToken ||
+		!Number.isFinite(expiresAtMs) ||
+		!Number.isFinite(renewalExpiresAtMs)
+	) {
+		throw new SuonasiApiError(
+			"unavailable",
+			502,
+			"Suonasi auth response missing required token fields",
+		);
+	}
+	return {
+		botId,
+		accessToken,
+		expiresAtMs,
+		renewalToken,
+		renewalExpiresAtMs,
+	};
+}
+
+async function rawFetch(
+	url: string,
+	init: {
+		method?: string;
+		headers?: Record<string, string>;
+		body?: string;
+	},
+	fetchFn?: FetchLike,
+): Promise<Response> {
+	const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+	if (fetchFn) {
+		return fetchFn(url, { ...init, signal });
+	}
+	return outgoingFetch(url, {
+		...init,
+		signal,
+		dispatcher: suonasiAgent,
+	});
+}
+
+async function resolveStore(
+	explicit: KvStore | undefined,
+	customFetch: boolean,
+): Promise<KvStore | undefined> {
+	if (explicit) return explicit;
+	if (customFetch) return undefined;
+	try {
+		return (await getDataHost()).store;
+	} catch {
+		return undefined;
+	}
+}
+
+async function readKvJson<T>(
+	store: KvStore | undefined,
+	key: string,
+): Promise<T | null> {
+	if (!store) return null;
+	try {
+		const raw = await store.get(key);
+		if (!raw) return null;
+		return JSON.parse(raw) as T;
+	} catch {
+		return null;
+	}
+}
+
+async function writeKvJson(
+	store: KvStore | undefined,
+	key: string,
+	value: unknown,
+	ttlMs: number,
+): Promise<void> {
+	if (!store) return;
+	try {
+		await store.set(key, JSON.stringify(value), {
+			ttlMs: Math.max(60_000, ttlMs),
+			background: true,
+		});
+	} catch {
+		/* best-effort cache */
+	}
+}
+
+async function postBotAuth(
+	path: string,
+	payload: Record<string, string>,
+	opts: { base: string; fetchFn?: FetchLike },
+): Promise<Response> {
+	const url = `${opts.base}${path}`;
+	try {
+		return await rawFetch(
+			url,
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Accept: "application/json",
+					"User-Agent": "PhiBot-WebUI",
+				},
+				body: JSON.stringify(payload),
+			},
+			opts.fetchFn,
+		);
+	} catch (err) {
+		throw new SuonasiApiError(
+			"unavailable",
+			502,
+			`Suonasi auth request failed (${path}): ${errChain(err)}`,
+		);
+	}
+}
+
+async function acquireToken(opts: {
+	creds: { botId: string; botSecret: string };
+	base: string;
+	forceReissue: boolean;
+	fetchFn?: FetchLike;
+	store?: KvStore;
+}): Promise<StoredBotToken> {
+	const { creds, base, forceReissue, fetchFn } = opts;
+	const store = await resolveStore(opts.store, Boolean(fetchFn));
+
+	if (!forceReissue) {
+		const cachedMem: StoredBotToken | null = memToken;
+		if (cachedMem && isTokenFresh(cachedMem, creds.botId)) return cachedMem;
+		const kvTok = await readKvJson<StoredBotToken>(store, suonasiBotTokenKey());
+		if (kvTok && isTokenFresh(kvTok, creds.botId)) {
+			memToken = kvTok;
+			return kvTok;
+		}
+		const candidate =
+			cachedMem && isRenewalFresh(cachedMem, creds.botId)
+				? cachedMem
+				: kvTok && isRenewalFresh(kvTok, creds.botId)
+					? kvTok
+					: null;
+		if (candidate) {
+			try {
+				const res = await postBotAuth(
+					"/api/bot/v1/auth/tokens/renew",
+					{ bot_id: creds.botId, renewal_token: candidate.renewalToken },
+					{ base, fetchFn },
+				);
+				if (res.ok) {
+					const next = parseGrant(
+						(await res.json()) as RawBotGrant,
+						creds.botId,
+					);
+					memToken = next;
+					await writeKvJson(
+						store,
+						suonasiBotTokenKey(),
+						next,
+						Math.max(60_000, next.renewalExpiresAtMs - Date.now()),
+					);
+					return next;
+				}
+				await res.body?.cancel().catch(() => {});
+			} catch (err) {
+				logger.warn(
+					`suonasi token renew failed, falling back to master secret: ${err instanceof Error ? err.message : err}`,
+				);
+			}
+		}
+	}
+
+	const res = await postBotAuth(
+		"/api/bot/v1/auth/tokens",
+		{ bot_id: creds.botId, bot_secret: creds.botSecret },
+		{ base, fetchFn },
+	);
+	if (res.status === 401 || res.status === 403) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError(
+			"unauthorized",
+			502,
+			`Suonasi bot credentials rejected (${res.status})`,
+		);
+	}
+	if (res.status === 429) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError("rate_limited", 502, "Suonasi auth rate limited");
+	}
+	if (!res.ok) {
+		const text = await res.text().catch(() => "");
+		throw new SuonasiApiError(
+			"unavailable",
+			502,
+			`Suonasi auth HTTP ${res.status}: ${text.slice(0, 160)}`,
+		);
+	}
+	const next = parseGrant((await res.json()) as RawBotGrant, creds.botId);
+	memToken = next;
+	await writeKvJson(
+		store,
+		suonasiBotTokenKey(),
+		next,
+		Math.max(60_000, next.renewalExpiresAtMs - Date.now()),
+	);
+	return next;
+}
+
+export async function getSuonasiAccessToken(
+	opts: {
+		forceReissue?: boolean;
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<string> {
+	const creds = suonasiCredentials(opts.env);
+	if (!creds) {
+		throw new SuonasiApiError(
+			"not_configured",
+			503,
+			"SUONASI_BOT_ID / SUONASI_BOT_SECRET not configured",
+		);
+	}
+	if (!opts.forceReissue && memToken && isTokenFresh(memToken, creds.botId)) {
+		return memToken.accessToken;
+	}
+	const base = opts.base ?? suonasiApiBase(opts.env);
+	if (opts.fetchFn || opts.store || opts.env) {
+		const tok = await acquireToken({
+			creds,
+			base,
+			forceReissue: opts.forceReissue === true,
+			fetchFn: opts.fetchFn,
+			store: opts.store,
+		});
+		return tok.accessToken;
+	}
+	if (opts.forceReissue) {
+		memToken = null;
+	}
+	if (!tokenInflight) {
+		tokenInflight = acquireToken({
+			creds,
+			base,
+			forceReissue: opts.forceReissue === true,
+		}).finally(() => {
+			tokenInflight = null;
+		});
+	}
+	return (await tokenInflight).accessToken;
+}
+
+async function suonasiGetResponse(
+	path: string,
+	opts: {
+		accept?: string;
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<Response> {
+	const base = opts.base ?? suonasiApiBase(opts.env);
+	const url = `${base}${path}`;
+	let forceReissue = false;
+	let lastErr: SuonasiApiError | undefined;
+
+	for (let attempt = 1; attempt <= API_MAX_ATTEMPTS; attempt++) {
+		const token = await getSuonasiAccessToken({
+			forceReissue,
+			fetchFn: opts.fetchFn,
+			store: opts.store,
+			base,
+			env: opts.env,
+		});
+		let res: Response;
+		try {
+			res = await rawFetch(
+				url,
+				{
+					method: "GET",
+					headers: {
+						Authorization: `Bearer ${token}`,
+						Accept: opts.accept ?? "application/json",
+						"User-Agent": "PhiBot-WebUI",
+					},
+				},
+				opts.fetchFn,
+			);
+		} catch (err) {
+			lastErr = new SuonasiApiError(
+				"unavailable",
+				502,
+				`Suonasi GET ${path} failed: ${errChain(err)}`,
+			);
+			if (attempt < API_MAX_ATTEMPTS) continue;
+			throw lastErr;
+		}
+		if (res.status === 401 && !forceReissue) {
+			await res.body?.cancel().catch(() => {});
+			memToken = null;
+			forceReissue = true;
+			continue;
+		}
+		if (RETRYABLE_STATUS.has(res.status) && attempt < API_MAX_ATTEMPTS) {
+			await res.body?.cancel().catch(() => {});
+			continue;
+		}
+		return res;
+	}
+	throw (
+		lastErr ??
+		new SuonasiApiError("unavailable", 502, `Suonasi GET ${path} failed`)
+	);
+}
+
+async function suonasiGetJson<T>(
+	path: string,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<T> {
+	const res = await suonasiGetResponse(path, opts);
+	if (res.status === 404) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError(
+			"not_found",
+			404,
+			`Suonasi resource not found: ${path}`,
+		);
+	}
+	if (res.status === 409) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError("conflict", 409, `Suonasi conflict on ${path}`);
+	}
+	if (res.status === 429) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError("rate_limited", 502, "Suonasi API rate limited");
+	}
+	if (res.status === 401 || res.status === 403) {
+		await res.body?.cancel().catch(() => {});
+		throw new SuonasiApiError(
+			"unauthorized",
+			502,
+			`Suonasi API auth error ${res.status}`,
+		);
+	}
+	if (!res.ok) {
+		const body = await res.text().catch(() => "");
+		throw new SuonasiApiError(
+			"unavailable",
+			502,
+			`Suonasi API ${res.status} on ${path}: ${body.slice(0, 180)}`,
+		);
+	}
+	return (await res.json()) as T;
+}
+
+function normSuonasiChart(raw: RawNativeChart): SuonasiChart | null {
+	const id = typeof raw.id === "string" ? raw.id.trim() : "";
+	if (!id) return null;
+	const onlineChartId = parseSuonasiOnlineId(id);
+	const rawDiff = raw.difficulty;
+	const difficulty =
+		typeof rawDiff === "number" && Number.isFinite(rawDiff) && rawDiff >= 0
+			? phiraRoundDifficulty(rawDiff)
+			: null;
+	return {
+		id,
+		name: String(raw.name ?? "").trim() || `Chart ${id}`,
+		difficulty,
+		badge: typeof raw.badge === "string" ? raw.badge : "",
+		coverUrl:
+			typeof raw.cover_url === "string" && raw.cover_url.trim()
+				? raw.cover_url.trim()
+				: null,
+		onlineChartId,
+		isOffline: onlineChartId === null,
+		updatedAt: String(raw.updated_at ?? ""),
+	};
+}
+
+async function loadCatalogFromApi(opts: {
+	fetchFn?: FetchLike;
+	store?: KvStore;
+	base?: string;
+	env?: Record<string, string | undefined>;
+}): Promise<SuonasiCatalog> {
+	for (let run = 0; run < 2; run++) {
+		const charts: SuonasiChart[] = [];
+		let cursor: string | null = null;
+		let revision = 0;
+		let version = "";
+		let total = 0;
+		let conflicted = false;
+
+		for (let pageIndex = 0; pageIndex < 40; pageIndex++) {
+			const query = new URLSearchParams({ limit: "200" });
+			if (cursor) query.set("cursor", cursor);
+			let page: RawChartPage;
+			try {
+				page = await suonasiGetJson<RawChartPage>(
+					`/api/bot/v1/charts?${query}`,
+					opts,
+				);
+			} catch (err) {
+				if (err instanceof SuonasiApiError && err.code === "conflict") {
+					conflicted = true;
+					break;
+				}
+				throw err;
+			}
+			revision = Number(page.revision ?? revision);
+			version = String(page.version ?? version);
+			total = Number(page.total ?? total);
+			for (const raw of page.items ?? []) {
+				const chart = normSuonasiChart(raw);
+				if (chart) charts.push(chart);
+			}
+			cursor =
+				typeof page.next_cursor === "string" && page.next_cursor
+					? page.next_cursor
+					: null;
+			if (!cursor) break;
+		}
+		if (conflicted) continue;
+
+		return {
+			revision,
+			version,
+			total: total || charts.length,
+			charts,
+			fetchedAt: new Date().toISOString(),
+		};
+	}
+	throw new SuonasiApiError(
+		"conflict",
+		502,
+		"Suonasi catalog changed repeatedly during pagination",
+	);
+}
+
+export async function fetchSuonasiCatalog(
+	opts: {
+		force?: boolean;
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<SuonasiCatalog> {
+	const custom = Boolean(opts.fetchFn || opts.store || opts.env);
+	const now = Date.now();
+	if (!custom && !opts.force && memCatalog && memCatalog.expiresAt > now) {
+		return memCatalog.catalog;
+	}
+	const store = await resolveStore(opts.store, Boolean(opts.fetchFn));
+	if (!opts.force) {
+		const cached = await readKvJson<SuonasiCatalog>(store, suonasiCatalogKey());
+		if (cached && Array.isArray(cached.charts) && cached.charts.length > 0) {
+			const age = now - (Date.parse(cached.fetchedAt) || 0);
+			if (age < CATALOG_KV_TTL_MS) {
+				if (!custom) {
+					memCatalog = {
+						catalog: cached,
+						expiresAt:
+							now + Math.min(CATALOG_MEM_TTL_MS, CATALOG_KV_TTL_MS - age),
+					};
+				}
+				return cached;
+			}
+		}
+	}
+
+	const fetchAndCache = async () => {
+		const catalog = await loadCatalogFromApi(opts);
+		if (!custom) {
+			memCatalog = { catalog, expiresAt: Date.now() + CATALOG_MEM_TTL_MS };
+		}
+		await writeKvJson(store, suonasiCatalogKey(), catalog, CATALOG_KV_TTL_MS);
+		return catalog;
+	};
+
+	if (custom) return fetchAndCache();
+	if (!catalogInflight) {
+		catalogInflight = fetchAndCache().finally(() => {
+			catalogInflight = null;
+		});
+	}
+	return catalogInflight;
+}
+
+export async function fetchSuonasiPlayerScores(
+	phiraId: number,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<SuonasiPlayerScores> {
+	const raw = await suonasiGetJson<RawScoreExport>(
+		`/api/bot/v1/rks/players/${phiraId}/score-history/export`,
+		opts,
+	);
+	const phiraRecords: SuonasiPlayerPhiraScore[] = [];
+	const manualRecords: Record<string, CommunitySuonasiManual> = {};
+
+	for (const rec of raw.records ?? []) {
+		if (rec.revoked_at) continue;
+		const chartId = typeof rec.chart_id === "string" ? rec.chart_id.trim() : "";
+		if (!chartId) continue;
+		const score = Math.max(
+			0,
+			Math.min(1_000_000, Math.round(Number(rec.score ?? 0))),
+		);
+		const accuracy = phiraAccPercent(Number(rec.accuracy ?? 0));
+		const playedAt = typeof rec.played_at === "string" ? rec.played_at : null;
+
+		if (rec.source === "phira") {
+			const onlineChartId = parseSuonasiOnlineId(chartId);
+			const phiraRecordId = Number(rec.source_record_id ?? 0);
+			if (
+				onlineChartId != null &&
+				Number.isInteger(phiraRecordId) &&
+				phiraRecordId > 0
+			) {
+				phiraRecords.push({
+					chartId,
+					onlineChartId,
+					phiraRecordId,
+					score,
+					accuracy,
+					playedAt,
+				});
+			}
+		} else if (rec.source === "manual") {
+			const cur = manualRecords[chartId];
+			if (
+				!cur ||
+				accuracy > cur.accuracy ||
+				(accuracy === cur.accuracy && score > cur.score)
+			) {
+				manualRecords[chartId] = { score, accuracy, playedAt };
+			}
+		}
+	}
+
+	return {
+		playerRevision: Number(raw.player_revision ?? 0),
+		catalogRevision: Number(raw.catalog_revision ?? 0),
+		phiraRecords,
+		manualRecords,
+	};
+}
+
+async function readImageCapped(
+	res: Response,
+	maxBytes: number,
+): Promise<Buffer | undefined> {
+	const declared = Number(res.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > maxBytes) {
+		await res.body?.cancel().catch(() => {});
+		return undefined;
+	}
+	const reader = res.body?.getReader();
+	if (!reader) {
+		const ab = await res.arrayBuffer();
+		if (!ab.byteLength || ab.byteLength > maxBytes) return undefined;
+		return Buffer.from(ab);
+	}
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > maxBytes) {
+			await reader.cancel().catch(() => {});
+			return undefined;
+		}
+		chunks.push(value);
+	}
+	return size ? Buffer.concat(chunks, size) : undefined;
+}
+
+export async function fetchSuonasiOfflineCover(
+	rawCoverUrl: string | null | undefined,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		r2?: PhiraR2Store;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<{ bytes: Buffer; ext: PhiraImageExt; mime: string } | undefined> {
+	const path = suonasiOfflineCoverPath(rawCoverUrl);
+	if (!path) return undefined;
+	const base = opts.base ?? suonasiApiBase(opts.env);
+	const r2Key = phiraImageR2Key(`suonasi:${base}${path}`);
+	const custom = Boolean(opts.fetchFn || opts.store || opts.r2 || opts.env);
+
+	const load = async (): Promise<
+		{ bytes: Buffer; ext: PhiraImageExt } | undefined
+	> => {
+		const cached = await readPhiraR2(r2Key, opts.r2);
+		if (cached?.byteLength) {
+			const ext = detectImageExt(cached);
+			if (ext) return { bytes: cached, ext };
+		}
+		let res: Response;
+		try {
+			res = await suonasiGetResponse(path, {
+				accept: "image/*",
+				fetchFn: opts.fetchFn,
+				store: opts.store,
+				base,
+				env: opts.env,
+			});
+		} catch {
+			return undefined;
+		}
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			return undefined;
+		}
+		const bytes = await readImageCapped(res, MAX_COVER_BYTES);
+		if (!bytes) return undefined;
+		const ext = detectImageExt(bytes);
+		if (!ext) return undefined;
+		void writePhiraR2(r2Key, bytes, mimeForImageExt(ext), opts.r2);
+		return { bytes, ext };
+	};
+
+	let got: { bytes: Buffer; ext: PhiraImageExt } | undefined;
+	if (custom) {
+		got = await load();
+	} else {
+		let job = coverInflight.get(path);
+		if (!job) {
+			job = load().finally(() => coverInflight.delete(path));
+			coverInflight.set(path, job);
+		}
+		got = await job;
+	}
+	if (!got) return undefined;
+	return { ...got, mime: mimeForImageExt(got.ext) };
+}
+
+export async function prefetchSuonasiOfflineCovers(
+	coverUrls: readonly string[],
+	opts: {
+		concurrency?: number;
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		r2?: PhiraR2Store;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<{ map: Map<string, string>; failed: number }> {
+	const paths = [
+		...new Set(
+			coverUrls
+				.map((u) => suonasiOfflineCoverPath(u))
+				.filter((p): p is string => Boolean(p)),
+		),
+	];
+	const map = new Map<string, string>();
+	if (!paths.length) return { map, failed: 0 };
+
+	let failed = 0;
+	await poolAll(paths, opts.concurrency ?? 6, async (path) => {
+		const img = await fetchSuonasiOfflineCover(path, opts);
+		if (img) {
+			map.set(path, `data:${img.mime};base64,${img.bytes.toString("base64")}`);
+		} else {
+			failed += 1;
+		}
+	});
+	return { map, failed };
+}

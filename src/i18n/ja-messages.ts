@@ -507,6 +507,51 @@ export const ja: ClientMessages = {
 		poolBest: "Best 20",
 		poolRecent: "Recent 10",
 	},
+	phiraCommunity: {
+		tab: "Phira コミュニティ定数",
+		refresh: "コミュニティ定数を更新",
+		refreshing: "更新中…",
+		refreshFailed: "Phira コミュニティ定数のスコアを更新できませんでした。",
+		unavailableTitle: "コミュニティ定数表を読み込めません",
+		syncTitle: "Phira コミュニティ譜面のスコアを同期中",
+		syncPhaseCatalog: "Suonasi コミュニティ定数表を読み込み中…",
+		syncPhaseScanning:
+			"オンライン譜面をスキャン中：{done} / {total}（{found} 件取得）",
+		syncPhaseCharts: "{n} 件のプレイ済み譜面情報を読み込み中…",
+		syncNote:
+			"初回表示または更新時のみスキャンされます。次回からはキャッシュからすぐ読み込まれます。",
+		syncErrorTitle: "コミュニティスコアの同期に失敗しました",
+		syncFailed:
+			"Phira コミュニティ譜面のスキャンに失敗しました。しばらくしてからもう一度お試しください。",
+		offlineTitle: "オフライン譜面の手動入力",
+		offlineCount: "オフライン {n} 譜面",
+		offlineEntered: "入力済み {n} 件",
+		offlineUnsaved: "未保存 {n} 件",
+		offlineHint:
+			"以下の譜面は Suonasi コミュニティ定数表に含まれていますが、Phira には未公開（オフライン）です。プレイ済みの譜面があれば精度（%）とスコアを手動入力して保存するとカードに反映されます。",
+		offlineSearchLabel: "オフライン譜面を検索",
+		offlineSearchPlaceholder: "曲名・#ID・定数で絞り込み…",
+		offlineFilterAll: "すべて ({n})",
+		offlineFilterEntered: "入力済み ({n})",
+		offlineDiscard: "変更を破棄",
+		offlineSave: "保存して再描画",
+		offlineSaving: "保存中…",
+		offlineSaved: "オフライン譜面のスコアを保存しました。カードを更新します。",
+		offlineSaveFailed: "オフライン譜面のスコアを保存できませんでした。",
+		offlineFixErrors: "赤く表示された行の入力を修正してから保存してください。",
+		offlineBothRequired:
+			"精度とスコアの両方を入力するか、両方とも空にしてください。",
+		offlineBadAcc: "精度は 0〜100 の数値で入力してください。",
+		offlineBadScore: "スコアは 0〜1,000,000 の整数で入力してください。",
+		offlineNoEntered: "入力済みのオフライン譜面スコアはまだありません。",
+		offlineNoMatch: "条件に一致するオフライン譜面はありません。",
+		offlineAccLabel: "精度 (%)",
+		offlineScoreLabel: "スコア",
+		offlineClear: "クリア",
+		offlineClearChart: "{name} をクリア",
+		offlineFromSuonasi: "Suonasi 同期",
+		offlineRksPreview: "単曲 RKS {rks}",
+	},
 	simulate: {
 		listLabel: "編集する譜面",
 		moreCharts:
@@ -1650,5 +1695,10 @@ export const ja: ClientMessages = {
 			"Phira API がレート制限中です。しばらく待ってからもう一度お試しください。",
 		phira_unavailable:
 			"Phira API に接続できませんでした。しばらくしてからもう一度お試しください。",
+		suonasi_not_configured:
+			"このサーバーでは Suonasi コミュニティ定数が設定されていません。",
+		suonasi_unavailable:
+			"Suonasi API に接続できませんでした。しばらくしてからもう一度お試しください。",
+		invalid_input: "入力内容を確認してもう一度お試しください。",
 	},
 };

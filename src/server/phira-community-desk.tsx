@@ -1,0 +1,155 @@
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { BypassCacheButton } from "@/components/BypassCacheButton";
+import { GameSwitch } from "@/components/GameSwitch";
+import { MoreMenu } from "@/components/MoreMenu";
+import { RefreshButton } from "@/components/RefreshButton";
+import { UnbindButton } from "@/components/UnbindButton";
+import { getMessages, localeHref } from "@/i18n/server";
+import { phiraProfileUrl } from "@/lib/phira-account";
+import {
+	buildCommunityOfflineItems,
+	type CommunityOfflineItem,
+	type CommunitySnapshot,
+	computeCommunityPool,
+	type PhiraCommunityKind,
+	resolveCommunityEntries,
+	type SuonasiCatalog,
+} from "@/lib/phira-community";
+import { displayRks } from "@/lib/player-display";
+import { fill } from "@/phi/lib/card-i18n";
+import { getPhiraBind, loadPhiraSummary } from "./phira-bound";
+import {
+	communityRefreshCooldownRemaining,
+	getCommunityManualStore,
+	getCommunitySnapshot,
+} from "./phira-community-bound";
+import { fetchSuonasiCatalog, SuonasiApiError } from "./suonasi-api";
+
+export type CommunityDeskProps = {
+	title: string;
+	rks?: string;
+	lastSyncedIso?: string;
+	badge: ReactNode;
+	switcher: ReactNode;
+	tools: ReactNode;
+};
+
+export type LoadedCommunityDesk =
+	| {
+			desk: CommunityDeskProps;
+			needsSync: boolean;
+			catalog: SuonasiCatalog;
+			snapshot: CommunitySnapshot | null;
+			offlineItems: CommunityOfflineItem[];
+			onlineChartCount: number;
+	  }
+	| {
+			desk: CommunityDeskProps;
+			catalogError: "suonasi_not_configured" | "suonasi_unavailable";
+	  };
+
+export async function loadCommunityCardDesk(
+	userId: string,
+	kind: PhiraCommunityKind,
+): Promise<LoadedCommunityDesk> {
+	const bind = await getPhiraBind(userId);
+	if (!bind) {
+		redirect(await localeHref("/me/phira-community"));
+	}
+
+	const [catalogRes, snapshot, manual, summary, cooldown, { m }] =
+		await Promise.all([
+			fetchSuonasiCatalog().catch((err) => err as unknown),
+			getCommunitySnapshot(userId, bind.phiraId),
+			getCommunityManualStore(userId, bind.phiraId),
+			loadPhiraSummary(userId),
+			communityRefreshCooldownRemaining(userId),
+			getMessages(),
+		]);
+
+	const title =
+		snapshot?.user.name || summary?.name || `Phira #${bind.phiraId}`;
+	const profileBadge = (
+		<a
+			className="save-badge"
+			href={phiraProfileUrl(bind.phiraId)}
+			target="_blank"
+			rel="noopener noreferrer"
+			title={m.phiraAccount.openProfile}
+		>
+			{fill(m.phiraAccount.profileLink, { id: bind.phiraId })}
+		</a>
+	);
+
+	if (catalogRes instanceof Error) {
+		const code =
+			catalogRes instanceof SuonasiApiError &&
+			catalogRes.code === "not_configured"
+				? "suonasi_not_configured"
+				: "suonasi_unavailable";
+		return {
+			catalogError: code,
+			desk: {
+				switcher: <GameSwitch active="community" kind={kind} />,
+				title,
+				badge: profileBadge,
+				tools: (
+					<MoreMenu>
+						<UnbindButton scope="phira" inline />
+					</MoreMenu>
+				),
+			},
+		};
+	}
+
+	const catalog = catalogRes as SuonasiCatalog;
+	const offlineItems = buildCommunityOfflineItems(
+		catalog,
+		bind.phiraId,
+		manual,
+		snapshot?.suonasiManuals,
+	);
+	const onlineChartCount = catalog.charts.filter(
+		(c) => !c.isOffline && (c.difficulty ?? 0) > 0,
+	).length;
+
+	let rksText: string | undefined;
+	if (snapshot) {
+		const entries = resolveCommunityEntries(catalog, snapshot, manual);
+		rksText = displayRks(computeCommunityPool(entries).rks);
+	}
+
+	return {
+		needsSync: snapshot === null,
+		catalog,
+		snapshot,
+		offlineItems,
+		onlineChartCount,
+		desk: {
+			switcher: <GameSwitch active="community" kind={kind} />,
+			title,
+			rks: rksText,
+			lastSyncedIso: snapshot?.syncedAt,
+			badge: (
+				<>
+					{profileBadge}
+					{catalog.version ? (
+						<span className="save-badge save-badge-muted">
+							Suonasi {catalog.version}
+						</span>
+					) : null}
+				</>
+			),
+			tools: (
+				<>
+					<RefreshButton cooldownMs={cooldown} scope="community" />
+					<MoreMenu>
+						<BypassCacheButton scope="community" />
+						<UnbindButton scope="phira" inline />
+					</MoreMenu>
+				</>
+			),
+		},
+	};
+}

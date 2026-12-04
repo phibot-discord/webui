@@ -352,6 +352,46 @@ export type ClientMessages = ToolsMessages & {
 		poolBest: string;
 		poolRecent: string;
 	};
+	phiraCommunity: {
+		tab: string;
+		refresh: string;
+		refreshing: string;
+		refreshFailed: string;
+		unavailableTitle: string;
+		syncTitle: string;
+		syncPhaseCatalog: string;
+		syncPhaseScanning: string;
+		syncPhaseCharts: string;
+		syncNote: string;
+		syncErrorTitle: string;
+		syncFailed: string;
+		offlineTitle: string;
+		offlineCount: string;
+		offlineEntered: string;
+		offlineUnsaved: string;
+		offlineHint: string;
+		offlineSearchLabel: string;
+		offlineSearchPlaceholder: string;
+		offlineFilterAll: string;
+		offlineFilterEntered: string;
+		offlineDiscard: string;
+		offlineSave: string;
+		offlineSaving: string;
+		offlineSaved: string;
+		offlineSaveFailed: string;
+		offlineFixErrors: string;
+		offlineBothRequired: string;
+		offlineBadAcc: string;
+		offlineBadScore: string;
+		offlineNoEntered: string;
+		offlineNoMatch: string;
+		offlineAccLabel: string;
+		offlineScoreLabel: string;
+		offlineClear: string;
+		offlineClearChart: string;
+		offlineFromSuonasi: string;
+		offlineRksPreview: string;
+	};
 	simulate: {
 		listLabel: string;
 		moreCharts: string;
@@ -1163,6 +1203,9 @@ export type ClientMessages = ToolsMessages & {
 		user_not_found: string;
 		phira_rate_limited: string;
 		phira_unavailable: string;
+		suonasi_not_configured: string;
+		suonasi_unavailable: string;
+		invalid_input: string;
 	};
 };
 
@@ -1671,6 +1714,49 @@ export const en: ClientMessages = {
 		songChartLink: "Chart #{id}",
 		poolBest: "Best 20",
 		poolRecent: "Recent 10",
+	},
+	phiraCommunity: {
+		tab: "Phira Community",
+		refresh: "Refresh community",
+		refreshing: "Refreshing…",
+		refreshFailed: "Could not refresh Phira community scores.",
+		unavailableTitle: "Community rating table unavailable",
+		syncTitle: "Syncing Phira community scores",
+		syncPhaseCatalog: "Loading Suonasi community rating table…",
+		syncPhaseScanning:
+			"Scanning online charts: {done} / {total} ({found} played)",
+		syncPhaseCharts: "Loading chart metadata for {n} played charts…",
+		syncNote:
+			"Only runs on first visit or when you click Refresh. Subsequent visits load immediately from cache.",
+		syncErrorTitle: "Could not sync community scores",
+		syncFailed: "Failed to scan Phira community charts. Try again shortly.",
+		offlineTitle: "Offline charts (manual input)",
+		offlineCount: "{n} offline",
+		offlineEntered: "{n} entered",
+		offlineUnsaved: "{n} unsaved",
+		offlineHint:
+			"These charts are in the Suonasi community rating table but not uploaded to Phira. Enter your accuracy (%) and score for any chart you have played, then save to include them in your cards.",
+		offlineSearchLabel: "Filter offline charts",
+		offlineSearchPlaceholder: "Filter by title, #ID, or constant…",
+		offlineFilterAll: "All ({n})",
+		offlineFilterEntered: "Entered ({n})",
+		offlineDiscard: "Discard",
+		offlineSave: "Save & re-render",
+		offlineSaving: "Saving…",
+		offlineSaved: "Offline scores saved. Card is refreshing.",
+		offlineSaveFailed: "Could not save offline scores.",
+		offlineFixErrors: "Fix highlighted rows before saving.",
+		offlineBothRequired: "Enter both accuracy and score, or clear both.",
+		offlineBadAcc: "Accuracy must be a number between 0 and 100.",
+		offlineBadScore: "Score must be an integer between 0 and 1,000,000.",
+		offlineNoEntered: "No offline chart scores entered yet.",
+		offlineNoMatch: "No offline charts match your search.",
+		offlineAccLabel: "Accuracy (%)",
+		offlineScoreLabel: "Score",
+		offlineClear: "Clear",
+		offlineClearChart: "Clear {name}",
+		offlineFromSuonasi: "Suonasi",
+		offlineRksPreview: "RKS {rks}",
 	},
 	simulate: {
 		listLabel: "Charts to edit",
@@ -2792,5 +2878,10 @@ export const en: ClientMessages = {
 			"Phira's API is rate limiting requests right now. Wait a moment and try again.",
 		phira_unavailable:
 			"Phira's API could not be reached right now. Try again shortly.",
+		suonasi_not_configured:
+			"Suonasi community rating integration is not configured on this server.",
+		suonasi_unavailable:
+			"Suonasi's API could not be reached right now. Try again shortly.",
+		invalid_input: "Check your input and try again.",
 	},
 };

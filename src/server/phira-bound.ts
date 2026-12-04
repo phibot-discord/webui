@@ -16,7 +16,7 @@ import {
 import { kvKey } from "@/phi/lib/const";
 import { runInBackground } from "./background";
 import { resolveCardEpoch, signCardEpoch } from "./bound";
-import { dropUserPhiraCards } from "./cache";
+import { dropUserPhiraCards, dropUserPhiraCommunityCards } from "./cache";
 import {
 	BYPASS_CACHE_COOLDOWN_MS,
 	claimCooldown,
@@ -517,8 +517,14 @@ async function unbindPhiraAccountFor(
 			phiraRefreshKey(userId),
 			phiraCardBustKey(userId),
 			phiraCardEpochKey(userId),
+			kvKey("phiraCommunitySnapshot", userId),
+			kvKey("phiraCommunityManual", userId),
+			kvKey("phiraCommunityRefresh", userId),
+			kvKey("phiraCommunityCardBust", userId),
+			kvKey("phiraCommunityCardEpoch", userId),
 		);
 		runInBackground(dropUserPhiraCards(userId));
+		runInBackground(dropUserPhiraCommunityCards(userId));
 		return { ok: true };
 	} catch (err) {
 		logger.error("phira unbind failed", err);

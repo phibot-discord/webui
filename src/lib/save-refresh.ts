@@ -6,6 +6,9 @@ const BUST_EPOCH_KEY = "phi.web.cardEpoch";
 const PHIRA_REFRESH_UNTIL_KEY = "phi.web.phiraRefreshUntil";
 const PHIRA_BYPASS_UNTIL_KEY = "phi.web.phiraBypassUntil";
 const PHIRA_BUST_EPOCH_KEY = "phi.web.phiraCardEpoch";
+const COMMUNITY_REFRESH_UNTIL_KEY = "phi.web.phiraCommunityRefreshUntil";
+const COMMUNITY_BYPASS_UNTIL_KEY = "phi.web.phiraCommunityBypassUntil";
+const COMMUNITY_BUST_EPOCH_KEY = "phi.web.phiraCommunityCardEpoch";
 const SAVE_REFRESHED_EVENT = "phi-save-refreshed";
 
 type Listener = () => void;
@@ -19,6 +22,9 @@ let bustEpoch = "";
 let phiraRefreshUntil = 0;
 let phiraBypassUntil = 0;
 let phiraBustEpoch = "";
+let communityRefreshUntil = 0;
+let communityBypassUntil = 0;
+let communityBustEpoch = "";
 
 function readUntil(key: string) {
 	const n = Number(sessionStorage.getItem(key) || 0);
@@ -42,6 +48,18 @@ function hydrateFromSession() {
 		);
 		if (!phiraBustEpoch) {
 			phiraBustEpoch = sessionStorage.getItem(PHIRA_BUST_EPOCH_KEY) || "";
+		}
+		communityRefreshUntil = Math.max(
+			communityRefreshUntil,
+			readUntil(COMMUNITY_REFRESH_UNTIL_KEY),
+		);
+		communityBypassUntil = Math.max(
+			communityBypassUntil,
+			readUntil(COMMUNITY_BYPASS_UNTIL_KEY),
+		);
+		if (!communityBustEpoch) {
+			communityBustEpoch =
+				sessionStorage.getItem(COMMUNITY_BUST_EPOCH_KEY) || "";
 		}
 	} catch {
 		/* private mode */
@@ -189,6 +207,48 @@ export function persistPhiraBustEpoch(epoch: string) {
 export function getPhiraBustEpoch(): string {
 	hydrateFromSession();
 	return phiraBustEpoch;
+}
+
+export function getCommunityRefreshUntil(): number {
+	hydrateFromSession();
+	return communityRefreshUntil;
+}
+
+export function persistCommunityCooldown(remainMs: number) {
+	persistUntil(
+		COMMUNITY_REFRESH_UNTIL_KEY,
+		(n) => {
+			communityRefreshUntil = n;
+		},
+		remainMs,
+	);
+}
+
+export function getCommunityBypassUntil(): number {
+	hydrateFromSession();
+	return communityBypassUntil;
+}
+
+export function persistCommunityBypassCooldown(remainMs: number) {
+	persistUntil(
+		COMMUNITY_BYPASS_UNTIL_KEY,
+		(n) => {
+			communityBypassUntil = n;
+		},
+		remainMs,
+	);
+}
+
+export function persistCommunityBustEpoch(epoch: string) {
+	hydrateFromSession();
+	if (!/^[\w.-]{1,96}$/.test(epoch)) return;
+	communityBustEpoch = epoch;
+	writeSession(COMMUNITY_BUST_EPOCH_KEY, epoch);
+}
+
+export function getCommunityBustEpoch(): string {
+	hydrateFromSession();
+	return communityBustEpoch;
 }
 
 function reloadCards(fresh: boolean) {

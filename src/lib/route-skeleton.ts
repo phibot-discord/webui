@@ -1,7 +1,11 @@
 import type { Locale } from "@/i18n/config";
 import { localePath, pathLocale, stripLocale } from "@/lib/locale-path";
+import {
+	isPhiraCommunityKind,
+	PHIRA_COMMUNITY_KINDS,
+} from "@/lib/phira-community";
 import { recapYear } from "@/lib/review-window";
-import { isCardKind } from "@/server/card-kinds";
+import { type CardKind, isCardKind } from "@/server/card-kinds";
 
 export type RouteSkeletonCopy =
 	| "default"
@@ -18,6 +22,7 @@ export type RouteSkeletonSpec =
 			styleParam?: string | null;
 			publicOnly?: boolean;
 			cardsOnly?: boolean;
+			kinds?: readonly CardKind[];
 	  }
 	| {
 			type: "page";
@@ -74,6 +79,26 @@ export function routeSkeletonSpec(
 					kind,
 					styleParam: params?.get("style") ?? null,
 					cardsOnly: true,
+				};
+			}
+		}
+		if (sub === "phira-community") {
+			return {
+				type: "page",
+				className: "page-bind",
+				lines: 4,
+				copy: "default",
+			};
+		}
+		if (sub.startsWith("phira-community/")) {
+			const kind = sub.slice("phira-community/".length);
+			if (isPhiraCommunityKind(kind)) {
+				return {
+					type: "desk",
+					kind,
+					styleParam: params?.get("style") ?? null,
+					cardsOnly: true,
+					kinds: PHIRA_COMMUNITY_KINDS,
 				};
 			}
 		}

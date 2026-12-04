@@ -353,3 +353,36 @@ export async function dropUserPhiraCards(userId: string): Promise<void> {
 		);
 	}
 }
+
+const PHIRA_COMMUNITY_CACHE_KINDS = ["b30", "x30", "fc30"] as const;
+
+/** Drops only the user's cached Phira Community cards (`cards/<user>/phira-community-*`) */
+export async function dropUserPhiraCommunityCards(
+	userId: string,
+): Promise<void> {
+	const dir = userCardDir(userId);
+	const prefix = `${dir}phira-community-`;
+	for (const k of knownStored.keys()) {
+		if (k.startsWith(prefix)) knownStored.delete(k);
+	}
+	for (const k of cleanedDirs.keys()) {
+		if (k.startsWith(prefix)) cleanedDirs.delete(k);
+	}
+	if (!cacheReady()) return;
+	try {
+		if (cardLinksReady()) {
+			const dirs = PHIRA_COMMUNITY_CACHE_KINDS.map(
+				(kind) => `${dir}phira-community-${cardCacheKind(kind)}/`,
+			);
+			await poolAll(dirs, 4, async (d) => {
+				await purgeCardPrefix(d);
+			});
+		} else {
+			await deleteCardKeys(prefix);
+		}
+	} catch (err) {
+		logger.warn(
+			`phira community card cache drop skipped: ${err instanceof Error ? err.message : err}`,
+		);
+	}
+}
