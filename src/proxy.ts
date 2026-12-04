@@ -109,5 +109,5 @@ export async function proxy(req: NextRequest) {
 
 // Not /api/*: every route checks the session itself, and running here cost an invocation ahead of the CDN
 export const config = {
-	matcher: ["/((?!api(?:/|$)|_next/|render(?:/|$)|.*\\.\\w+$).*)"],
+	matcher: ["/((?!api(?:/|$)|_next/|_vercel/|render(?:/|$)|.*\\.\\w+$).*)"],
 };

@@ -3,6 +3,81 @@ import type { ChangeRelease } from "./changelog";
 /** Every release's items, newest first, loaded only when the dialog opens */
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-04",
+		sections: [
+			{
+				heading: { en: "Speed", zh: "速度", ja: "速度" },
+				items: [
+					{
+						en: "Ready cards now load straight from our dedicated image server (img.phibot.dev) and stay cached in your browser so repeat visits do not re-download unchanged cards. Freshly drawn cards still appear right away without an extra wait.",
+						zh: "已生成的成绩图现在直接从独立图片服务器（img.phibot.dev）加载，并缓存在浏览器中，未变化时再次查看不必重新下载；新绘制的成绩图依然立即显示，无需多等一次请求。",
+						ja: "生成済みのカードは専用の画像サーバー（img.phibot.dev）から直接配信され、ブラウザーにキャッシュされるため、変化がなければ再ダウンロードせずに表示されます。新しく描き直したカードも余計な待ち時間なくすぐ表示されます。",
+						href: "/me/b30",
+					},
+					{
+						en: "Cards draw noticeably faster on both the site and the Discord bot, with quicker layout, radar charts, image encoding and data lookups behind the scenes.",
+						zh: "网站和 Discord 机器人绘制成绩图的速度都明显加快，底层的排版、雷达图绘制、图片编码和数据读取都做了加速。",
+						ja: "サイトと Discord ボットの両方でカードの描画がさらに速くなりました。レイアウト、レーダーチャート、画像の書き出し、データ取得をまとめて高速化しています。",
+					},
+					{
+						en: "Songs, the Chart browser, Version changes, Files, Phira, Tier lists, Guess the song, Timing test and Score control now load ready-made or cached pages. Phira packs and the Files list download straight from storage, the search box loads only when you open it, and pages fetch only the styles they use.",
+						zh: "「曲目查询」、「谱面一览」、「版本变化」、「资源」、Phira、「梯度表」、「猜曲绘」、「手速与稳定度测试」和「分数计算器」现在优先返回预生成或缓存页面。Phira 谱面包与资源列表直接从存储加载，搜索框只在打开时加载，每个页面也只加载自己需要的样式。",
+						ja: "「曲検索」、「譜面ブラウザー」、「バージョン変更」、「ファイル」、Phira、「ティア表」、「曲あてクイズ」、「タイミングテスト」、「スコア調整」が事前生成またはキャッシュされたページを返すようになりました。Phira パックとファイル一覧はストレージから直接読み込み、検索ボックスは開いたときだけ読み込み、各ページは必要なスタイルだけを取得します。",
+						href: "/songs",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Discord bot",
+					zh: "Discord 机器人",
+					ja: "Discord ボット",
+				},
+				items: [
+					{
+						en: "The Discord bot now shares the site's faster card rendering and tighter safety checks, starts up faster and avoids unnecessary background writes.",
+						zh: "Discord 机器人现已同步网站更快的成绩图绘制与更严格的安全检查，启动更快，也减少了不必要的后台写入。",
+						ja: "Discord ボットにもサイトと同じ高速なカード描画と安全性の強化を反映し、起動を速くして不要なバックグラウンド書き込みを省きました。",
+					},
+					{
+						en: "/phi account update no longer switches global accounts back to TapTap CN when the global option is left blank, /phi account myset theme now checks for valid theme names, and the bot no longer asks for Discord message-reading permissions it does not use.",
+						zh: "/phi account update 在不填 global 选项时不再把国际服账号误判为国服，/phi account myset theme 现在会校验主题名称是否有效，机器人也不再申请用不到的 Discord 消息读取权限。",
+						ja: "/phi account update で global を指定しないときに国際版アカウントが中国版として扱われてしまう問題を修正しました。また、/phi account myset theme で有効なテーマ名をチェックするようになり、使っていない Discord のメッセージ読み取り権限の要求も外しました。",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Reliability and safety",
+					zh: "稳定与安全",
+					ja: "安定性と安全性",
+				},
+				items: [
+					{
+						en: "Hardened security across the site, Discord bot, PhiBot Save and resource services: session tokens and file paths are validated more strictly, remote images and avatars enforce stricter source, size and timeout limits, PhiBot Save backups always download as plain files, and Status checks run faster with stricter request checks.",
+						zh: "全面加强了网站、Discord 机器人、PhiBot Save 和资源服务的安全性：会话令牌与文件路径校验更严格，远程图片与头像限制了来源、大小和超时，PhiBot Save 备份始终作为纯文件下载，「运行状态」监控查询也更快且会拦截异常请求。",
+						ja: "サイト、Discord ボット、PhiBot Save、リソース配信の安全性を強化しました。セッショントークンとファイルパスの検証を厳格にし、外部の画像とアバターには取得元・サイズ・タイムアウトの制限を設け、PhiBot Save のバックアップは常に通常のファイルとしてダウンロードされるようにしました。「ステータス」の監視も高速化し、不正なリクエストを防ぎます。",
+					},
+					{
+						en: "Added cookie-free Vercel Web Analytics to see which pages are visited most, without tying visits to your account.",
+						zh: "新增无 Cookie 的 Vercel Web Analytics，用于了解各页面的访问情况，不与你的账号关联。",
+						ja: "どのページがよく使われているかを把握するため、Cookie を使わずアカウントとも結び付けない Vercel Web Analytics を導入しました。",
+					},
+				],
+			},
+			{
+				heading: { en: "Fixes", zh: "修复", ja: "修正" },
+				items: [
+					{
+						en: "Error pages now link to the right contact section and follow your light or dark setting on older browsers too. Also fixed a bug where reading top scores could alter cached save entries in place, along with edge cases in locale links and chunked sign-in cookies.",
+						zh: "错误页面现在指向正确的联系方式链接，并在较旧的浏览器上也能正常跟随浅色或深色外观；同时修复了读取最高成绩时可能就地修改缓存存档条目的问题，以及语言路径和分片登录 Cookie 的边界情况。",
+						ja: "エラーページの連絡先リンクを正しい場所へ直し、古いブラウザーでもライト／ダーク表示に正しく従うようにしました。あわせて、上位スコアの読み取り時にキャッシュ済みレコードを書き換えてしまう不具合や、言語付きパスと分割サインイン Cookie の細かい問題も修正しています。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-03",
 		sections: [
 			{

@@ -57,6 +57,8 @@ test("the proxy skips API routes, renders, build output and files", () => {
 		"/api/og/home",
 		"/render/deduction",
 		"/_next/static/chunks/a.js",
+		"/_vercel/insights/view",
+		"/_vercel/insights/script.js",
 		"/robots.txt",
 		"/sitemap.xml",
 		"/manifest.webmanifest",
