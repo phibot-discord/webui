@@ -1,4 +1,7 @@
-import { suonasiOfflineCoverPath } from "@/lib/phira-community";
+import {
+	suonasiLegacyCoverStem,
+	suonasiOfflineCoverKey,
+} from "@/lib/phira-community";
 import { unknownQueryRedirect } from "@/server/clean-query";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
@@ -6,7 +9,9 @@ import {
 	fetchSuonasiCatalog,
 	fetchSuonasiOfflineCover,
 	suonasiConfigured,
+	suonasiLegacyCoverR2Key,
 } from "@/server/suonasi-api";
+import { phiraCachePublicUrl } from "@/server/suonasi-offline-packs";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +33,23 @@ export async function GET(request: Request) {
 	}
 	const catalog = await fetchSuonasiCatalog().catch(() => null);
 	const chart = catalog?.charts.find((c) => c.id === id && c.isOffline);
-	const coverPath = suonasiOfflineCoverPath(chart?.coverUrl);
-	if (!coverPath) {
+	if (!chart?.coverUrl || !suonasiOfflineCoverKey(chart.coverUrl)) {
 		return new Response("Not Found", { status: 404 });
 	}
-	const img = await fetchSuonasiOfflineCover(coverPath);
+	const legacyStem = suonasiLegacyCoverStem(chart.coverUrl);
+	if (legacyStem) {
+		const direct = phiraCachePublicUrl(suonasiLegacyCoverR2Key(legacyStem));
+		if (direct) {
+			return new Response(null, {
+				status: 302,
+				headers: {
+					Location: direct,
+					"Cache-Control": "public, max-age=86400, s-maxage=86400",
+				},
+			});
+		}
+	}
+	const img = await fetchSuonasiOfflineCover(chart.coverUrl);
 	if (!img) {
 		return new Response("Not Found", { status: 404 });
 	}

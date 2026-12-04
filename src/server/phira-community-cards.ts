@@ -179,7 +179,7 @@ async function prepareCommunityCardCache(
 	const cacheInput = cardCacheInput({
 		kind: cacheKind,
 		userId,
-		saveRevision: `suonasi2:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
+		saveRevision: `suonasi3:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
 		locale,
 		epoch: resolveCommunityCardEpoch(opts.epoch, epoch, userId),
 		count: nnum,

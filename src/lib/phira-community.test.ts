@@ -14,6 +14,8 @@ import {
 	pickBetterPhiraRecord,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
+	suonasiLegacyCoverStem,
+	suonasiOfflineCoverKey,
 	suonasiOfflineCoverPath,
 } from "./phira-community";
 
@@ -259,12 +261,50 @@ test("resolveCommunityEntries excludes non-Suonasi charts and applies manual ove
 	);
 	assert.equal(offlineUi.length, 3);
 	assert.equal(offlineUi[0]?.id, "-1");
+	assert.equal(offlineUi[0]?.hasCover, true);
+	assert.equal(offlineUi[0]?.hasPack, false);
 	assert.equal(offlineUi[0]?.source, "local");
 	assert.equal(offlineUi[1]?.id, "-2");
 	assert.equal(offlineUi[1]?.hasCover, true);
+	assert.equal(offlineUi[1]?.hasPack, true);
 	assert.equal(offlineUi[1]?.source, "suonasi");
 	assert.equal(offlineUi[2]?.id, "-3");
 	assert.equal(offlineUi[2]?.score, undefined);
+});
+
+test("suonasiLegacyCoverStem and suonasiOfflineCoverKey parse legacy IPA cover paths safely", () => {
+	assert.equal(
+		suonasiLegacyCoverStem("charts/SuddeИDeath/94169124.jpg"),
+		"94169124",
+	);
+	assert.equal(
+		suonasiLegacyCoverStem(
+			"charts/Infinite Strife,(GPZT_0714)/Infinite%20Strife.jpg",
+		),
+		"infinite strife",
+	);
+	assert.equal(
+		suonasiLegacyCoverStem("charts/3173265705512816.jpg"),
+		"3173265705512816",
+	);
+	assert.equal(
+		suonasiLegacyCoverStem("charts/Essence/15043585.PNG"),
+		"15043585",
+	);
+	assert.equal(suonasiLegacyCoverStem("charts/../etc/passwd.png"), null);
+	assert.equal(suonasiLegacyCoverStem("https://evil.example/a.png"), null);
+	assert.equal(
+		suonasiLegacyCoverStem("/api/bot/v1/offline-charts/-50/cover"),
+		null,
+	);
+	assert.equal(
+		suonasiOfflineCoverKey("charts/SuddeИDeath/94169124.jpg"),
+		"legacy:94169124",
+	);
+	assert.equal(
+		suonasiOfflineCoverKey("/api/v3/offline-charts/-50/cover"),
+		"/api/bot/v1/offline-charts/-50/cover",
+	);
 });
 
 test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira FC30/X30 filters", () => {

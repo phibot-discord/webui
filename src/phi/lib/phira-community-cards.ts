@@ -14,7 +14,7 @@ import {
 	parseCommunityRank,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
-	suonasiOfflineCoverPath,
+	suonasiOfflineCoverKey,
 } from "@/lib/phira-community";
 import { prefetchIlls } from "@/server/ill";
 import {
@@ -286,11 +286,12 @@ export async function buildPhiraCommunityB19Card(
 	if (snapshot.user.avatar) {
 		phiraImgReqs.push({ url: snapshot.user.avatar, thumb: false });
 	}
-	const offlineCoverPaths: string[] = [];
+	const offlineCoverUrls: string[] = [];
 	for (const e of displayed) {
 		if (e.chart.isOffline) {
-			const offPath = suonasiOfflineCoverPath(e.chart.coverUrl);
-			if (offPath) offlineCoverPaths.push(offPath);
+			if (e.chart.coverUrl && suonasiOfflineCoverKey(e.chart.coverUrl)) {
+				offlineCoverUrls.push(e.chart.coverUrl);
+			}
 		} else {
 			const url = phiraCoverForEntry(e);
 			if (url) phiraImgReqs.push({ url, thumb: true });
@@ -299,7 +300,7 @@ export async function buildPhiraCommunityB19Card(
 
 	const [phiraImgs, offlineImgs] = await Promise.all([
 		prefetchPhiraImages(phiraImgReqs),
-		prefetchSuonasiOfflineCovers(offlineCoverPaths),
+		prefetchSuonasiOfflineCovers(offlineCoverUrls),
 	]);
 	const imagesFailed = phiraImgs.failed + offlineImgs.failed + metaFailed;
 
@@ -310,9 +311,9 @@ export async function buildPhiraCommunityB19Card(
 
 	const coverFor = (entry: CommunityPlayEntry): string => {
 		if (entry.chart.isOffline) {
-			const offPath = suonasiOfflineCoverPath(entry.chart.coverUrl);
-			if (offPath) {
-				const got = offlineImgs.map.get(offPath);
+			const offKey = suonasiOfflineCoverKey(entry.chart.coverUrl);
+			if (offKey) {
+				const got = offlineImgs.map.get(offKey);
 				if (got) return got;
 			}
 			return catalog.fallbackIll;

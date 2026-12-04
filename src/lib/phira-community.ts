@@ -87,6 +87,8 @@ export type CommunityOfflineItem = {
 	badge: string;
 	rank: PhiraRank;
 	hasCover: boolean;
+	hasPack: boolean;
+	coverSrc?: string;
 	score?: number;
 	/** 0..100 percentage */
 	accuracy?: number;
@@ -156,6 +158,39 @@ export function suonasiOfflineDownloadPath(
 		return raw.replace("/api/v3/", "/api/bot/v1/");
 	}
 	return null;
+}
+
+const LEGACY_IMG_EXT = /\.(?:jpe?g|png|webp|gif)$/i;
+
+/** Extracts the normalized stem from legacy Suonasi relative paths like `charts/SuddeИDeath/94169124.jpg` */
+export function suonasiLegacyCoverStem(
+	coverUrl: string | null | undefined,
+): string | null {
+	const raw = coverUrl?.trim() ?? "";
+	if (!raw.startsWith("charts/") || raw.includes("..") || raw.includes("\0")) {
+		return null;
+	}
+	const lastSlash = raw.lastIndexOf("/");
+	const file = raw.slice(lastSlash + 1).trim();
+	if (!file || !LEGACY_IMG_EXT.test(file)) return null;
+	let decoded = file;
+	try {
+		decoded = decodeURIComponent(file);
+	} catch {
+		/* keep raw filename */
+	}
+	const stem = decoded.replace(LEGACY_IMG_EXT, "").trim().toLowerCase();
+	return stem || null;
+}
+
+/** Canonical cache key for either a Suonasi API offline cover or a legacy R2-hosted cover */
+export function suonasiOfflineCoverKey(
+	coverUrl: string | null | undefined,
+): string | null {
+	const apiPath = suonasiOfflineCoverPath(coverUrl);
+	if (apiPath) return apiPath;
+	const stem = suonasiLegacyCoverStem(coverUrl);
+	return stem ? `legacy:${stem}` : null;
 }
 
 export function parseCommunityRank(
@@ -246,13 +281,15 @@ export function buildCommunityOfflineItems(
 				manualStore,
 				suonasiManuals,
 			);
+			const hasPack = suonasiOfflineCoverPath(c.coverUrl) !== null;
 			return {
 				id: c.id,
 				name: c.name,
 				difficulty: phiraRoundDifficulty(c.difficulty ?? 0),
 				badge: c.badge.replace(/[\r\n]+/g, " ").trim(),
 				rank: parseCommunityRank(c.badge),
-				hasCover: suonasiOfflineCoverPath(c.coverUrl) !== null,
+				hasCover: hasPack || suonasiLegacyCoverStem(c.coverUrl) !== null,
+				hasPack,
 				...(eff
 					? {
 							score: eff.score,

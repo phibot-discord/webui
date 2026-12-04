@@ -15,6 +15,7 @@ import {
 	type PhiraCommunityKind,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
+	suonasiLegacyCoverStem,
 } from "@/lib/phira-community";
 import { displayRks } from "@/lib/player-display";
 import { fill } from "@/phi/lib/card-i18n";
@@ -24,7 +25,12 @@ import {
 	getCommunityManualStore,
 	getCommunitySnapshot,
 } from "./phira-community-bound";
-import { fetchSuonasiCatalog, SuonasiApiError } from "./suonasi-api";
+import {
+	fetchSuonasiCatalog,
+	SuonasiApiError,
+	suonasiLegacyCoverR2Key,
+} from "./suonasi-api";
+import { phiraCachePublicUrl } from "./suonasi-offline-packs";
 
 export type CommunityDeskProps = {
 	title: string;
@@ -104,12 +110,21 @@ export async function loadCommunityCardDesk(
 	}
 
 	const catalog = catalogRes as SuonasiCatalog;
+	const chartById = new Map(catalog.charts.map((c) => [c.id, c]));
 	const offlineItems = buildCommunityOfflineItems(
 		catalog,
 		bind.phiraId,
 		manual,
 		snapshot?.suonasiManuals,
-	);
+	).map((item) => {
+		const rawCover = chartById.get(item.id)?.coverUrl;
+		const legacyStem = suonasiLegacyCoverStem(rawCover);
+		if (legacyStem) {
+			const direct = phiraCachePublicUrl(suonasiLegacyCoverR2Key(legacyStem));
+			if (direct) return { ...item, coverSrc: direct };
+		}
+		return item;
+	});
 	const onlineChartCount = catalog.charts.filter(
 		(c) => !c.isOffline && (c.difficulty ?? 0) > 0,
 	).length;

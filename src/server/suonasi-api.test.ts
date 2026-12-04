@@ -8,6 +8,7 @@ import {
 	fetchSuonasiPlayerScores,
 	getSuonasiAccessToken,
 	resetSuonasiCacheForTest,
+	suonasiLegacyCoverR2Key,
 } from "./suonasi-api";
 
 function memStore(): KvStore {
@@ -327,4 +328,29 @@ test("fetchSuonasiOfflineCover validates magic bytes and caches in R2", async ()
 	);
 	assert.ok(second);
 	assert.equal(coverCalls, 1);
+});
+
+test("fetchSuonasiOfflineCover serves legacy IPA covers straight from R2", async () => {
+	const r2 = memR2();
+	const webpBytes = Buffer.from([
+		0x52, 0x49, 0x46, 0x46, 0x20, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+	]);
+	const key = suonasiLegacyCoverR2Key("94169124");
+	await r2.write(key, webpBytes, "image/webp");
+
+	let networkCalls = 0;
+	const got = await fetchSuonasiOfflineCover(
+		"charts/SuddeИDeath/94169124.jpg",
+		{
+			r2,
+			fetchFn: async () => {
+				networkCalls += 1;
+				return new Response("unexpected", { status: 500 });
+			},
+		},
+	);
+	assert.ok(got);
+	assert.equal(got.mime, "image/webp");
+	assert.equal(got.r2Key, key);
+	assert.equal(networkCalls, 0);
 });

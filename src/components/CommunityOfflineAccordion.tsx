@@ -75,7 +75,15 @@ function sameParsed(a: ParsedRow, b: ParsedRow): boolean {
 	return true;
 }
 
-function OfflineRowThumb({ id, hasCover }: { id: string; hasCover: boolean }) {
+function OfflineRowThumb({
+	id,
+	hasCover,
+	coverSrc,
+}: {
+	id: string;
+	hasCover: boolean;
+	coverSrc?: string;
+}) {
 	const [broken, setBroken] = useState(false);
 	if (!hasCover || broken) {
 		return (
@@ -88,7 +96,10 @@ function OfflineRowThumb({ id, hasCover }: { id: string; hasCover: boolean }) {
 		// biome-ignore lint/performance/noImgElement: R2-cached offline chart thumbnail
 		<img
 			className="community-offline-thumb"
-			src={`/api/phira/offline-charts/cover?id=${encodeURIComponent(id)}`}
+			src={
+				coverSrc ||
+				`/api/phira/offline-charts/cover?id=${encodeURIComponent(id)}`
+			}
 			alt=""
 			width={52}
 			height={32}
@@ -415,7 +426,11 @@ export function CommunityOfflineAccordion({
 									className={`community-offline-row${dirty ? " is-dirty" : ""}${parsed.kind === "error" ? " is-invalid" : ""}`}
 								>
 									<div className="community-offline-meta">
-										<OfflineRowThumb id={item.id} hasCover={item.hasCover} />
+										<OfflineRowThumb
+											id={item.id}
+											hasCover={item.hasCover}
+											coverSrc={item.coverSrc}
+										/>
 										<div className="community-offline-info">
 											<div className="community-offline-name-row">
 												<span
@@ -438,7 +453,7 @@ export function CommunityOfflineAccordion({
 														{item.badge}
 													</span>
 												) : null}
-												{item.hasCover ? (
+												{item.hasPack ? (
 													<a
 														className="community-offline-dl"
 														href={`/api/phira/offline-charts/download?id=${encodeURIComponent(item.id)}`}

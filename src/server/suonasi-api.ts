@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { phiraAccPercent, phiraRoundDifficulty } from "@/lib/phira-account";
 import {
 	type CommunitySuonasiManual,
 	parseSuonasiOnlineId,
 	type SuonasiCatalog,
 	type SuonasiChart,
+	suonasiLegacyCoverStem,
+	suonasiOfflineCoverKey,
 	suonasiOfflineCoverPath,
 	suonasiOfflineDownloadPath,
 } from "@/lib/phira-community";
@@ -23,6 +26,7 @@ import {
 	type PhiraImageExt,
 } from "./phira-images";
 import {
+	PHIRA_R2_PREFIX,
 	type PhiraR2Store,
 	phiraImageR2Key,
 	readPhiraR2,
@@ -841,6 +845,14 @@ export function suonasiOfflineCoverR2Key(
 	return phiraImageR2Key(`suonasi:${base}${coverPath}`);
 }
 
+export function suonasiLegacyCoverR2Key(stem: string): string {
+	const hash = createHash("sha256")
+		.update(stem.trim().toLowerCase())
+		.digest("hex")
+		.slice(0, 32);
+	return `${PHIRA_R2_PREFIX}/suonasi-legacy/${hash}`;
+}
+
 export async function fetchSuonasiOfflineCover(
 	rawCoverUrl: string | null | undefined,
 	opts: {
@@ -854,9 +866,21 @@ export async function fetchSuonasiOfflineCover(
 	{ bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string } | undefined
 > {
 	const path = suonasiOfflineCoverPath(rawCoverUrl);
-	if (!path) return undefined;
+	const legacyStem = path ? null : suonasiLegacyCoverStem(rawCoverUrl);
+	if (!path && !legacyStem) return undefined;
+
+	if (legacyStem) {
+		const r2Key = suonasiLegacyCoverR2Key(legacyStem);
+		const cached = await readPhiraR2(r2Key, opts.r2);
+		if (!cached?.byteLength) return undefined;
+		const ext = detectImageExt(cached);
+		if (!ext) return undefined;
+		return { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key };
+	}
+
+	const apiPath = path!;
 	const base = opts.base ?? suonasiApiBase(opts.env);
-	const r2Key = suonasiOfflineCoverR2Key(path, base);
+	const r2Key = suonasiOfflineCoverR2Key(apiPath, base);
 	const custom = Boolean(opts.fetchFn || opts.store || opts.r2 || opts.env);
 
 	const load = async (): Promise<
@@ -869,7 +893,7 @@ export async function fetchSuonasiOfflineCover(
 		}
 		let res: Response;
 		try {
-			res = await suonasiGetResponse(path, {
+			res = await suonasiGetResponse(apiPath, {
 				accept: "image/*",
 				fetchFn: opts.fetchFn,
 				store: opts.store,
@@ -895,10 +919,10 @@ export async function fetchSuonasiOfflineCover(
 	if (custom) {
 		got = await load();
 	} else {
-		let job = coverInflight.get(path);
+		let job = coverInflight.get(apiPath);
 		if (!job) {
-			job = load().finally(() => coverInflight.delete(path));
-			coverInflight.set(path, job);
+			job = load().finally(() => coverInflight.delete(apiPath));
+			coverInflight.set(apiPath, job);
 		}
 		got = await job;
 	}
@@ -1032,24 +1056,26 @@ export async function prefetchSuonasiOfflineCovers(
 		env?: Record<string, string | undefined>;
 	} = {},
 ): Promise<{ map: Map<string, string>; failed: number }> {
-	const paths = [
-		...new Set(
-			coverUrls
-				.map((u) => suonasiOfflineCoverPath(u))
-				.filter((p): p is string => Boolean(p)),
-		),
-	];
+	const unique = new Map<string, string>();
+	for (const raw of coverUrls) {
+		const key = suonasiOfflineCoverKey(raw);
+		if (key && !unique.has(key)) unique.set(key, raw);
+	}
 	const map = new Map<string, string>();
-	if (!paths.length) return { map, failed: 0 };
+	if (!unique.size) return { map, failed: 0 };
 
 	let failed = 0;
-	await poolAll(paths, opts.concurrency ?? 6, async (path) => {
-		const img = await fetchSuonasiOfflineCover(path, opts);
-		if (img) {
-			map.set(path, `data:${img.mime};base64,${img.bytes.toString("base64")}`);
-		} else {
-			failed += 1;
-		}
-	});
+	await poolAll(
+		[...unique.entries()],
+		opts.concurrency ?? 8,
+		async ([key, raw]) => {
+			const img = await fetchSuonasiOfflineCover(raw, opts);
+			if (img) {
+				map.set(key, `data:${img.mime};base64,${img.bytes.toString("base64")}`);
+			} else {
+				failed += 1;
+			}
+		},
+	);
 	return { map, failed };
 }
