@@ -13,6 +13,7 @@ import {
 	UploadSimple,
 	WarningCircle,
 } from "@/components/icons";
+import { useRouteNavigation } from "@/components/RouteNavigation";
 import { SegRadio } from "@/components/SegRadio";
 import { Announce, useHydrated } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
@@ -111,6 +112,7 @@ export function ManualScores({
 	const { m, locale } = useI18n();
 	const t = m.manual;
 	const router = useRouter();
+	const nav = useRouteNavigation();
 	const catalog = useChartCatalog();
 	const ids = useId();
 	const addLabelId = `${ids}-add`;
@@ -387,7 +389,8 @@ export function ManualScores({
 				return;
 			}
 			persistCardReload();
-			router.push(localePath("/me/b30", locale));
+			const next = localePath("/me/b30", locale);
+			if (!nav?.go(next)) router.push(next);
 		} catch {
 			setError(t.saveFailed);
 		} finally {
@@ -422,7 +425,8 @@ export function ManualScores({
 				return;
 			}
 			persistCardReload();
-			router.push(localePath("/me", locale));
+			const next = localePath("/me", locale);
+			if (!nav?.go(next)) router.push(next);
 		} catch {
 			setError(t.clearFailed);
 			setConfirmClear("back");

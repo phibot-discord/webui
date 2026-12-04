@@ -13,6 +13,7 @@ import {
 import { comboboxKey, useChartCatalog } from "@/components/ChartSearch";
 import { Check, Play, Timer, X } from "@/components/icons";
 import Link from "@/components/LocaleLink";
+import { useRouteNavigation } from "@/components/RouteNavigation";
 import { Announce, SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -426,6 +427,7 @@ export function GuessGame({
 	const { m, locale } = useI18n();
 	const t = m.guess;
 	const router = useRouter();
+	const nav = useRouteNavigation();
 	const catalog = useChartCatalog();
 	const rankId = useId();
 	const remote = live && signedIn;
@@ -601,7 +603,8 @@ export function GuessGame({
 
 	const practice = () => {
 		const id = practiceId((n) => crypto.getRandomValues(new Uint8Array(n)));
-		router.push(localePath(`/guess?p=${id}`, locale));
+		const next = localePath(`/guess?p=${id}`, locale);
+		if (!nav?.go(next)) router.push(next);
 	};
 
 	return (

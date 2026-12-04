@@ -11,6 +11,7 @@ import {
 	useState,
 } from "react";
 import { MagnifyingGlass } from "@/components/icons";
+import { useRouteNavigation } from "@/components/RouteNavigation";
 import { useNavGroups } from "@/components/useNavGroups";
 import { useI18n } from "@/i18n/provider";
 import { type ChartSummary, loadChartCatalog } from "@/lib/chart-catalog";
@@ -112,6 +113,7 @@ export function SearchPalette({
 	const { m, locale } = useI18n();
 	const t = m.search;
 	const router = useRouter();
+	const nav = useRouteNavigation();
 	const groups = useNavGroups();
 	const ids = useId();
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -298,7 +300,7 @@ export function SearchPalette({
 			}
 			return;
 		}
-		router.push(path);
+		if (!nav?.go(path)) router.push(path);
 		if (to.hash && hit.reveal) revealWhenShown(to);
 	};
 

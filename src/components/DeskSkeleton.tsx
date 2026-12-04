@@ -4,19 +4,29 @@ import { useParams, useSearchParams } from "next/navigation";
 import { defaultCardSize } from "@/components/card-shape";
 import { useI18n } from "@/i18n/provider";
 import { parseCardStyle } from "@/phi/lib/card-styles";
-import { CARD_KINDS, CARD_PAGES, TOOL_PAGES } from "@/server/card-kinds";
+import {
+	CARD_KINDS,
+	CARD_PAGES,
+	isPublicKind,
+	TOOL_PAGES,
+} from "@/server/card-kinds";
 
-export function DeskSkeleton({ current }: { current?: string }) {
+export function DeskSkeletonView({
+	kind,
+	styleParam,
+	publicOnly = false,
+}: {
+	kind: string;
+	styleParam?: string | null;
+	publicOnly?: boolean;
+}) {
 	const { m } = useI18n();
-	const params = useParams<{ kind?: string }>();
-	const query = useSearchParams();
-	const kind = current ?? params?.kind ?? "b30";
 	const tool = TOOL_PAGES.some((p) => p.id === kind);
 	const page = tool || CARD_PAGES.some((p) => p.id === kind);
-	const [w, h] = defaultCardSize(
-		kind,
-		parseCardStyle(kind, query?.get("style")),
-	);
+	const [w, h] = defaultCardSize(kind, parseCardStyle(kind, styleParam));
+	const tabs = publicOnly
+		? CARD_KINDS.filter((key) => isPublicKind(key))
+		: [...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)];
 	return (
 		<main id="content" className="page desk desk-skeleton" aria-busy="true">
 			<p className="sr-only" role="status">
@@ -35,7 +45,7 @@ export function DeskSkeleton({ current }: { current?: string }) {
 			</div>
 			{tool ? null : (
 				<ul className="card-nav" aria-hidden="true">
-					{[...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)].map((key) => (
+					{tabs.map((key) => (
 						<li key={key}>
 							<span className="sk-tab" data-current={key === kind || undefined}>
 								{m.nav[key]}
@@ -44,7 +54,13 @@ export function DeskSkeleton({ current }: { current?: string }) {
 					))}
 				</ul>
 			)}
-			{page ? null : (
+			{page ? (
+				<div className="sk-lines" aria-hidden="true">
+					{[0, 1, 2, 3, 4, 5].map((n) => (
+						<span key={n} className="sk sk-line" />
+					))}
+				</div>
+			) : (
 				<>
 					<div className="card-toolbar" aria-hidden="true">
 						<span className="sk sk-btn sk-btn-wide" />
@@ -59,5 +75,24 @@ export function DeskSkeleton({ current }: { current?: string }) {
 				</>
 			)}
 		</main>
+	);
+}
+
+export function DeskSkeleton({
+	current,
+	publicOnly = false,
+}: {
+	current?: string;
+	publicOnly?: boolean;
+}) {
+	const params = useParams<{ kind?: string }>();
+	const query = useSearchParams();
+	const kind = current ?? params?.kind ?? "b30";
+	return (
+		<DeskSkeletonView
+			kind={kind}
+			styleParam={query?.get("style")}
+			publicOnly={publicOnly}
+		/>
 	);
 }

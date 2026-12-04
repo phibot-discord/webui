@@ -4,6 +4,10 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BackToTop } from "@/components/BackToTop";
+import {
+	RouteNavigationProvider,
+	RouteViewport,
+} from "@/components/RouteNavigation";
 import { RecapPrompt } from "@/components/review/RecapPrompt";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -71,16 +75,18 @@ export default async function RootLayout({
 			</head>
 			<body>
 				<I18nProvider locale={locale}>
-					<SkipLink />
-					<div className="shell">
-						<SiteHeader />
-						{children}
-						<WhatsNew />
-						<RecapPrompt />
-						<TunnelReminder />
-						<SiteFooter />
-						<BackToTop />
-					</div>
+					<RouteNavigationProvider>
+						<SkipLink />
+						<div className="shell">
+							<SiteHeader />
+							<RouteViewport>{children}</RouteViewport>
+							<WhatsNew />
+							<RecapPrompt />
+							<TunnelReminder />
+							<SiteFooter />
+							<BackToTop />
+						</div>
+					</RouteNavigationProvider>
 				</I18nProvider>
 				<Analytics />
 				<SpeedInsights />

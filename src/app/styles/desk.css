@@ -1071,12 +1071,28 @@
 }
 
 .sk-frame {
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
 	background: var(--surface-2);
 }
 
 .sk-frame[data-tall] {
 	max-width: 40rem;
 	margin-inline: auto;
+}
+
+.desk-skeleton .sk-lines {
+	display: grid;
+	gap: var(--space-3);
+	margin-top: var(--space-5);
+}
+
+.desk-skeleton .sk-line {
+	height: 1.25rem;
+}
+
+.desk-skeleton .sk-line:nth-child(3n) {
+	width: 70%;
 }
 
 @media (prefers-reduced-motion: no-preference) {

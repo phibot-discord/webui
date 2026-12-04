@@ -91,7 +91,7 @@ export function CardNav({
 								}}
 							>
 								{item.label}
-								<LinkPending className="card-nav-pending" />
+								<LinkPending className="card-nav-pending" href={item.href} />
 							</Link>
 						</li>
 					);

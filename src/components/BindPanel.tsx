@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import Link from "@/components/LocaleLink";
+import { useRouteNavigation } from "@/components/RouteNavigation";
 import { Announce } from "@/components/Tool";
 import {
 	TapQrColumn,
@@ -19,6 +20,7 @@ import { readJsonWithTapWait, tapWaitFailed } from "@/lib/tap-wait";
 export function BindPanel({ saveRelay = false }: { saveRelay?: boolean }) {
 	const { m, locale } = useI18n();
 	const router = useRouter();
+	const nav = useRouteNavigation();
 	const ids = useId();
 	const [qrBound, setQrBound] = useState(false);
 	const qr = useTapQr({
@@ -29,7 +31,8 @@ export function BindPanel({ saveRelay = false }: { saveRelay?: boolean }) {
 			if (data.status !== "bound") return false;
 			setQrBound(true);
 			persistCardReload();
-			router.replace(localePath("/me/b30", locale));
+			const next = localePath("/me/b30", locale);
+			if (!nav?.go(next, { replace: true })) router.replace(next);
 			return true;
 		},
 	});
@@ -76,7 +79,8 @@ export function BindPanel({ saveRelay = false }: { saveRelay?: boolean }) {
 				return false;
 			}
 			persistCardReload();
-			router.replace(localePath("/me/b30", locale));
+			const next = localePath("/me/b30", locale);
+			if (!nav?.go(next, { replace: true })) router.replace(next);
 			return true;
 		} catch {
 			fail(m.bind.failed);
