@@ -252,6 +252,12 @@ export const FRESH_KINDS: ReadonlySet<string> = new Set([
 	"phiraRefresh",
 	"phiraCardBust",
 	"phiraCardEpoch",
+	"suonasiBotToken",
+	"phiraCommunitySnapshot",
+	"phiraCommunityManual",
+	"phiraCommunityRefresh",
+	"phiraCommunityCardBust",
+	"phiraCommunityCardEpoch",
 ]);
 export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"cardHeight",
@@ -262,6 +268,9 @@ export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"lb",
 	"guessEntry",
 	"banSessionToken",
+	"suonasiCatalog",
+	"suonasiOfflineList",
+	"suonasiOfflinePack",
 	"userApiId",
 	"fresh",
 ]);

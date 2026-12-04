@@ -303,6 +303,18 @@ export type ClientMessages = ToolsMessages & {
 		cardsTitle: string;
 		cardsBody: string;
 		cardsOpen: string;
+		offlineTitle: string;
+		offlineBody: string;
+		offlineSearchLabel: string;
+		offlineSearchPlaceholder: string;
+		offlineDownload: string;
+		offlinePreparing: string;
+		offlineLoading: string;
+		offlineFailed: string;
+		offlineEmpty: string;
+		offlineNoMatch: string;
+		offlineCount: string;
+		offlineCommunityLink: string;
 	};
 	phiraAccount: {
 		switchLabel: string;
@@ -351,6 +363,47 @@ export type ClientMessages = ToolsMessages & {
 		songChartLink: string;
 		poolBest: string;
 		poolRecent: string;
+	};
+	phiraCommunity: {
+		tab: string;
+		refresh: string;
+		refreshing: string;
+		refreshFailed: string;
+		unavailableTitle: string;
+		syncTitle: string;
+		syncPhaseCatalog: string;
+		syncPhaseScanning: string;
+		syncPhaseCharts: string;
+		syncNote: string;
+		syncErrorTitle: string;
+		syncFailed: string;
+		offlineTitle: string;
+		offlineCount: string;
+		offlineEntered: string;
+		offlineUnsaved: string;
+		offlineHint: string;
+		offlineSearchLabel: string;
+		offlineSearchPlaceholder: string;
+		offlineFilterAll: string;
+		offlineFilterEntered: string;
+		offlineDiscard: string;
+		offlineSave: string;
+		offlineSaving: string;
+		offlineSaved: string;
+		offlineSaveFailed: string;
+		offlineFixErrors: string;
+		offlineBothRequired: string;
+		offlineBadAcc: string;
+		offlineBadScore: string;
+		offlineNoEntered: string;
+		offlineNoMatch: string;
+		offlineAccLabel: string;
+		offlineScoreLabel: string;
+		offlineClear: string;
+		offlineClearChart: string;
+		offlineFromSuonasi: string;
+		offlineRksPreview: string;
+		offlineDownloadPack: string;
 	};
 	simulate: {
 		listLabel: string;
@@ -1163,6 +1216,9 @@ export type ClientMessages = ToolsMessages & {
 		user_not_found: string;
 		phira_rate_limited: string;
 		phira_unavailable: string;
+		suonasi_not_configured: string;
+		suonasi_unavailable: string;
+		invalid_input: string;
 	};
 };
 
@@ -1619,6 +1675,19 @@ export const en: ClientMessages = {
 		cardsBody:
 			"Bind your public Phira account by user ID or username to render B30, History, Info, x30, FC30, CT30, and Song cards.",
 		cardsOpen: "Open Phira cards",
+		offlineTitle: "Community offline charts",
+		offlineBody:
+			"Unlisted charts from the Suonasi community rating table, cached on PhiBot for direct download.",
+		offlineSearchLabel: "Filter offline charts",
+		offlineSearchPlaceholder: "Filter by title or chart ID",
+		offlineDownload: "Download",
+		offlinePreparing: "Preparing…",
+		offlineLoading: "Loading community offline charts…",
+		offlineFailed: "Couldn't load the community offline chart list right now.",
+		offlineEmpty: "No downloadable offline charts are available right now.",
+		offlineNoMatch: "No offline charts match that filter.",
+		offlineCount: "{n} charts",
+		offlineCommunityLink: "Open community rating cards",
 	},
 	phiraAccount: {
 		switchLabel: "Game",
@@ -1671,6 +1740,50 @@ export const en: ClientMessages = {
 		songChartLink: "Chart #{id}",
 		poolBest: "Best 20",
 		poolRecent: "Recent 10",
+	},
+	phiraCommunity: {
+		tab: "Phira Community",
+		refresh: "Refresh community",
+		refreshing: "Refreshing…",
+		refreshFailed: "Could not refresh Phira community scores.",
+		unavailableTitle: "Community rating table unavailable",
+		syncTitle: "Syncing Phira community scores",
+		syncPhaseCatalog: "Loading Suonasi community rating table…",
+		syncPhaseScanning:
+			"Scanning online charts: {done} / {total} ({found} played)",
+		syncPhaseCharts: "Loading chart metadata for {n} played charts…",
+		syncNote:
+			"Only runs on first visit or when you click Refresh. Subsequent visits load immediately from cache.",
+		syncErrorTitle: "Could not sync community scores",
+		syncFailed: "Failed to scan Phira community charts. Try again shortly.",
+		offlineTitle: "Offline charts (manual input)",
+		offlineCount: "{n} offline",
+		offlineEntered: "{n} entered",
+		offlineUnsaved: "{n} unsaved",
+		offlineHint:
+			"These charts are in the Suonasi community rating table but not uploaded to Phira. Enter your accuracy (%) and score for any chart you have played, then save to include them in your cards.",
+		offlineSearchLabel: "Filter offline charts",
+		offlineSearchPlaceholder: "Filter by title, #ID, or constant…",
+		offlineFilterAll: "All ({n})",
+		offlineFilterEntered: "Entered ({n})",
+		offlineDiscard: "Discard",
+		offlineSave: "Save & re-render",
+		offlineSaving: "Saving…",
+		offlineSaved: "Offline scores saved. Card is refreshing.",
+		offlineSaveFailed: "Could not save offline scores.",
+		offlineFixErrors: "Fix highlighted rows before saving.",
+		offlineBothRequired: "Enter both accuracy and score, or clear both.",
+		offlineBadAcc: "Accuracy must be a number between 0 and 100.",
+		offlineBadScore: "Score must be an integer between 0 and 1,000,000.",
+		offlineNoEntered: "No offline chart scores entered yet.",
+		offlineNoMatch: "No offline charts match your search.",
+		offlineAccLabel: "Accuracy (%)",
+		offlineScoreLabel: "Score",
+		offlineClear: "Clear",
+		offlineClearChart: "Clear {name}",
+		offlineFromSuonasi: "Suonasi",
+		offlineRksPreview: "RKS {rks}",
+		offlineDownloadPack: "Download pack",
 	},
 	simulate: {
 		listLabel: "Charts to edit",
@@ -2792,5 +2905,10 @@ export const en: ClientMessages = {
 			"Phira's API is rate limiting requests right now. Wait a moment and try again.",
 		phira_unavailable:
 			"Phira's API could not be reached right now. Try again shortly.",
+		suonasi_not_configured:
+			"Suonasi community rating integration is not configured on this server.",
+		suonasi_unavailable:
+			"Suonasi's API could not be reached right now. Try again shortly.",
+		invalid_input: "Check your input and try again.",
 	},
 };

@@ -7,6 +7,7 @@ import { parseCardStyle } from "@/phi/lib/card-styles";
 import {
 	CARD_KINDS,
 	CARD_PAGES,
+	type CardKind,
 	isPublicKind,
 	TOOL_PAGES,
 } from "@/server/card-kinds";
@@ -16,21 +17,25 @@ export function DeskSkeletonView({
 	styleParam,
 	publicOnly = false,
 	cardsOnly = false,
+	kinds,
 }: {
 	kind: string;
 	styleParam?: string | null;
 	publicOnly?: boolean;
 	cardsOnly?: boolean;
+	kinds?: readonly CardKind[];
 }) {
 	const { m } = useI18n();
 	const tool = TOOL_PAGES.some((p) => p.id === kind);
 	const page = tool || CARD_PAGES.some((p) => p.id === kind);
 	const [w, h] = defaultCardSize(kind, parseCardStyle(kind, styleParam));
-	const tabs = publicOnly
-		? CARD_KINDS.filter((key) => isPublicKind(key))
-		: cardsOnly
-			? [...CARD_KINDS]
-			: [...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)];
+	const tabs = kinds
+		? [...kinds]
+		: publicOnly
+			? CARD_KINDS.filter((key) => isPublicKind(key))
+			: cardsOnly
+				? [...CARD_KINDS]
+				: [...CARD_KINDS, ...CARD_PAGES.map((p) => p.id)];
 	return (
 		<main id="content" className="page desk desk-skeleton" aria-busy="true">
 			<p className="sr-only" role="status">
@@ -86,10 +91,12 @@ export function DeskSkeleton({
 	current,
 	publicOnly = false,
 	cardsOnly = false,
+	kinds,
 }: {
 	current?: string;
 	publicOnly?: boolean;
 	cardsOnly?: boolean;
+	kinds?: readonly CardKind[];
 }) {
 	const params = useParams<{ kind?: string }>();
 	const query = useSearchParams();
@@ -100,6 +107,7 @@ export function DeskSkeleton({
 			styleParam={query?.get("style")}
 			publicOnly={publicOnly}
 			cardsOnly={cardsOnly}
+			kinds={kinds}
 		/>
 	);
 }

@@ -494,6 +494,7 @@ export async function fetchPhiraChartsByIds(
 	ids: number[],
 	fetchFn?: FetchLike,
 	r2?: PhiraR2Store,
+	opts: { onChunkError?: (chunk: number[], err: unknown) => void } = {},
 ): Promise<PhiraChart[]> {
 	const unique = [
 		...new Set(ids.filter((id) => Number.isInteger(id) && id > 0)),
@@ -516,21 +517,38 @@ export async function fetchPhiraChartsByIds(
 
 	if (missing.length) {
 		const groups = chunks(missing, BATCH_CHUNK);
-		const pages = await Promise.all(
-			groups.map((group) =>
-				phiraGet<RawChart[]>(`/chart/multi-get?ids=${group.join(",")}`, {
-					fetchFn,
-				}),
-			),
-		);
-		for (const page of pages) {
-			if (!Array.isArray(page)) continue;
-			for (const item of page) {
-				const chart = normChart(item);
-				found.set(chart.id, chart);
-				if (useR2) void writePhiraChartCache(chart, r2);
+		await poolAll(groups, 4, async (group) => {
+			let lastErr: unknown;
+			for (let attempt = 1; attempt <= 2; attempt++) {
+				try {
+					const page = await phiraGet<RawChart[]>(
+						`/chart/multi-get?ids=${group.join(",")}`,
+						{ fetchFn },
+					);
+					if (Array.isArray(page)) {
+						for (const item of page) {
+							const chart = normChart(item);
+							found.set(chart.id, chart);
+							if (useR2) void writePhiraChartCache(chart, r2);
+						}
+					}
+					return;
+				} catch (err) {
+					lastErr = err;
+					if (attempt < 2 && !fetchFn) {
+						await delay(
+							err instanceof PhiraApiError && err.code === "rate_limited"
+								? 1_000
+								: 350,
+						);
+					}
+				}
 			}
-		}
+			logger.warn(
+				`phira chart multi-get failed for ${group.length} charts: ${lastErr instanceof Error ? lastErr.message : lastErr}`,
+			);
+			opts.onChunkError?.(group, lastErr);
+		});
 	}
 
 	const out: PhiraChart[] = [];

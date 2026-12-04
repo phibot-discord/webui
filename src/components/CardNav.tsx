@@ -5,7 +5,12 @@ import { LinkPending } from "@/components/LinkPending";
 import Link from "@/components/LocaleLink";
 import { useI18n } from "@/i18n/provider";
 import { revealInRow, rowFade } from "@/lib/scroll";
-import { CARD_KINDS, CARD_PAGES, isPublicKind } from "@/server/card-kinds";
+import {
+	CARD_KINDS,
+	CARD_PAGES,
+	type CardKind,
+	isPublicKind,
+} from "@/server/card-kinds";
 
 let followedAt = 0;
 
@@ -14,22 +19,25 @@ export function CardNav({
 	base = "/me",
 	publicOnly = false,
 	cardsOnly = false,
+	kinds,
 }: {
 	current?: string;
 	base?: string;
 	publicOnly?: boolean;
 	cardsOnly?: boolean;
+	kinds?: readonly CardKind[];
 }) {
 	const { m } = useI18n();
 	const list = useRef<HTMLUListElement>(null);
-	const items = CARD_KINDS.map((kind) => ({
+	const sourceKinds = kinds ?? CARD_KINDS;
+	const items = sourceKinds.map((kind) => ({
 		kind: kind as string,
 		href: `${base}/${kind}`,
 		label: m.nav[kind],
 	}));
 	const visible = publicOnly
 		? items.filter((i) => isPublicKind(i.kind))
-		: cardsOnly
+		: cardsOnly || kinds
 			? items
 			: [
 					...items,

@@ -18,7 +18,11 @@ import {
 import { persistCardReload } from "@/lib/save-refresh";
 import { fill } from "@/phi/lib/card-i18n";
 
-export function PhiraBindPanel() {
+export function PhiraBindPanel({
+	redirectTo = "/me/phira/b30",
+}: {
+	redirectTo?: string;
+} = {}) {
 	const { locale, m } = useI18n();
 	const t = m.phiraAccount;
 	const router = useRouter();
@@ -80,7 +84,7 @@ export function PhiraBindPanel() {
 				return;
 			}
 			persistCardReload();
-			router.replace(localePath("/me/phira/b30", locale));
+			router.replace(localePath(redirectTo, locale));
 			router.refresh();
 		} catch {
 			setError(t.bindFailed);
