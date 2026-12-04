@@ -54,7 +54,7 @@ export type CardLinkConfig = {
 	keySecret: string;
 };
 
-/** Signed links to the dedicated card Worker (cards.phibot.dev), isolated from bucket S3 keys */
+/** Signed links to the dedicated card Worker (img.phibot.dev), isolated from bucket S3 keys */
 export function cardLinkConfig(
 	env: Record<string, string | undefined> = process.env,
 ): CardLinkConfig | undefined {
