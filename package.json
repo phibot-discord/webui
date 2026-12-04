@@ -37,7 +37,7 @@
 		"@vercel/speed-insights": "^2.1.1",
 		"jszip": "^3.10.2",
 		"mediabunny": "^1.66.5",
-		"next": "^16.4.6",
+		"next": "^16.5.0",
 		"next-auth": "5.0.0-beta.32",
 		"qrcode": "^1.5.4",
 		"react": "^19.3.1",
@@ -48,7 +48,7 @@
 		"yaml": "^2.9.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.10",
 		"@types/node": "^26.6.11",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
