@@ -819,8 +819,10 @@ export function InlineConfirm({
 			shownWidth.current = next;
 			if (before === 0 || Math.abs(next - before) < 0.5) return;
 			const from = resizeAnim.current ? el.offsetWidth : before;
-			resizeAnim.current?.cancel();
+			if (Math.abs(next - from) < 0.5) return;
+			const prevAnim = resizeAnim.current;
 			resizeAnim.current = null;
+			prevAnim?.cancel();
 
 			el.style.width = `${from}px`;
 			const a = el.getBoundingClientRect();

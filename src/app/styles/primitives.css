@@ -1008,16 +1008,18 @@ main:has(> .files-skeleton) {
 
 .ic-stage {
 	display: flex;
+	flex: none;
 	align-items: center;
 	height: 100%;
 	width: max-content;
-	max-width: 100%;
 	white-space: nowrap;
 	animation: ic-stage-in 160ms var(--ease) both;
 }
 
 .ic[data-full-width="true"] .ic-stage {
+	flex: 1 1 auto;
 	width: 100%;
+	min-width: 0;
 }
 
 .ic-stage-ask {
