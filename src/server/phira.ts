@@ -27,35 +27,56 @@ async function stream(
 	return got ? { filename, ...got } : { error: "missing" };
 }
 
-/** Streamed: packs can pass the 4.5 MB function body limit */
-export async function buildPhira(
+export type PhiraTarget = { key: string; filename: string };
+
+/** Resolves a pack's R2 key and download filename without opening a stream */
+export async function resolvePhira(
 	id: string,
 	level: string,
 	ver?: string,
-): Promise<({ filename: string } & R2Stream) | PhiraErr> {
+): Promise<PhiraTarget | PhiraErr> {
 	if (!isPhiraLevel(level) && !isExtraPackLevel(level)) {
 		return { error: "bad_level" };
 	}
 	// `ver` picks an older revision; a version the history does not list for this chart is unknown, not the current one
 	if (ver) {
 		const old = await historyPack(id, level, ver);
-		return old ? stream(old.key, old.filename) : { error: "unknown_chart" };
+		return old
+			? { key: old.key, filename: old.filename }
+			: { error: "unknown_chart" };
 	}
 	await ensureSongInfo();
 	// The game no longer ships it, so the manifest wins even where spinfo.json still gives the song a constant
 	const gone = await removedPack(id, level);
-	if (gone) return stream(gone.key, gone.filename);
+	if (gone) return { key: gone.key, filename: gone.filename };
 	const song = songOf(id);
 	if (song && isPhiraLevel(level) && cellOf(song.chart?.[level])) {
-		return stream(phiraPackKey(song.id, level), phiraPackFile(song.id, level));
+		return {
+			key: phiraPackKey(song.id, level),
+			filename: phiraPackFile(song.id, level),
+		};
 	}
 	// A 4/1 special has no constant, so it never gets this far; its pack sits under 4-1/
 	const special = isPhiraLevel(level) ? await foolsPack(id, level) : undefined;
-	if (special) return stream(special.key, special.filename);
+	if (special) return { key: special.key, filename: special.filename };
 	if (song && isExtraPackLevel(level)) {
-		return stream(phiraPackKey(song.id, level), phiraPackFile(song.id, level));
+		return {
+			key: phiraPackKey(song.id, level),
+			filename: phiraPackFile(song.id, level),
+		};
 	}
 	return { error: "unknown_chart" };
+}
+
+/** Streamed: packs can pass the 4.5 MB function body limit */
+export async function buildPhira(
+	id: string,
+	level: string,
+	ver?: string,
+): Promise<({ filename: string } & R2Stream) | PhiraErr> {
+	const target = await resolvePhira(id, level, ver);
+	if ("error" in target) return target;
+	return stream(target.key, target.filename);
 }
 
 const extrasOf = new WeakMap<

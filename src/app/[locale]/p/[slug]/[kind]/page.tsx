@@ -1,5 +1,7 @@
+import "@/app/styles/card-view.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { preconnect } from "react-dom";
 import { auth } from "@/auth";
 import { signInDiscord } from "@/auth-actions";
 import { CardNav } from "@/components/CardNav";
@@ -19,6 +21,7 @@ import {
 import { lastSyncedIso } from "@/server/bound";
 import { isPublicKind } from "@/server/card-kinds";
 import { ogMetadata, pageOg } from "@/server/og-meta";
+import { cardLinkOrigin } from "@/server/r2-base";
 import { comparableUser } from "@/server/share";
 import { loadShared } from "./load-shared";
 
@@ -77,6 +80,8 @@ export default async function PublicKindPage({
 	if (!shared) notFound();
 	const { got, notes, player, rks } = shared;
 	const signedIn = Boolean(session?.user?.id);
+	const cardOrigin = cardLinkOrigin();
+	if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 
 	return (
 		<Desk

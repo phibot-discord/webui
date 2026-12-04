@@ -1,3 +1,4 @@
+import "@/app/styles/legal.css";
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalDoc";
 import { privacy } from "@/i18n/legal";

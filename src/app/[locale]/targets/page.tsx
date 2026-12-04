@@ -1,3 +1,5 @@
+import "@/app/styles/manual.css";
+import "@/app/styles/chart-player.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";

@@ -1,6 +1,7 @@
 import { badgeSvg, parseBadgeStyle } from "@/lib/badge";
 import { displayPlayerId } from "@/lib/player-display";
 import { loadBound } from "@/server/bound";
+import { unknownQueryRedirect } from "@/server/clean-query";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
@@ -34,6 +35,8 @@ export async function GET(
 	request: Request,
 	ctx: { params: Promise<{ slug: string }> },
 ) {
+	const junk = unknownQueryRedirect(request, ["style"]);
+	if (junk) return junk;
 	const { slug } = await ctx.params;
 	const style = parseBadgeStyle(new URL(request.url).searchParams.get("style"));
 	const id = slug.replace(/\.svg$/, "");

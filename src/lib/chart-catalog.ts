@@ -76,10 +76,8 @@ export function loadChartCatalog(
 	slot: CatalogKind = "scored",
 ): Promise<ChartSummary[]> {
 	if (!pending[slot]) {
-		// "no-cache" revalidates with the ETag, so an unchanged catalog is a 304
-		pending[slot] = fetch(CATALOG_URL[slot], {
-			cache: "no-cache",
-		})
+		// Honor the response's Cache-Control (max-age=300) and ETag revalidation afterwards
+		pending[slot] = fetch(CATALOG_URL[slot])
 			.then(async (res) => {
 				if (!res.ok) throw new Error(`charts ${res.status}`);
 				return (await res.json()) as ChartSummary[];

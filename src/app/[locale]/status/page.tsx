@@ -1,3 +1,5 @@
+import "@/app/styles/status.css";
+import "@/app/styles/phira.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StatusBoard } from "@/components/status/StatusBoard";

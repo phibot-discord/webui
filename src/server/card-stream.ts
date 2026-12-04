@@ -40,7 +40,13 @@ export function paintStream() {
 			last = phase;
 			write(encoder.encode(progressLine("phase", phase)));
 		},
-		done(result: { bytes: Uint8Array; mime?: string; stats?: CardStats }) {
+		done(result: {
+			bytes?: Uint8Array;
+			url?: string;
+			etag?: string;
+			mime?: string;
+			stats?: CardStats;
+		}) {
 			write(
 				encoder.encode(
 					progressLine(
@@ -48,11 +54,13 @@ export function paintStream() {
 						JSON.stringify({
 							mime: result.mime ?? "image/jpeg",
 							stats: result.stats,
+							...(result.url ? { url: result.url } : {}),
+							...(result.etag ? { etag: result.etag } : {}),
 						}),
 					),
 				),
 			);
-			write(result.bytes);
+			if (result.bytes?.byteLength) write(result.bytes);
 			close();
 		},
 		fail(body: CardProgressError) {

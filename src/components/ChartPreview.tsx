@@ -1,6 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import {
+	Suspense,
 	useCallback,
 	useEffect,
 	useId,
@@ -51,6 +53,7 @@ import {
 	linkAddress,
 	PREVIEW_ANCHOR,
 	type PreviewLink,
+	readLink,
 } from "@/lib/chart-player/link";
 import {
 	type Loop,
@@ -118,6 +121,26 @@ function pct(v: number): string {
 	return `${Math.round(v * 100)}%`;
 }
 
+function PreviewLinkFromUrl({
+	onLink,
+}: {
+	onLink: (link: PreviewLink) => void;
+}) {
+	const sp = useSearchParams();
+	const applied = useRef(false);
+	useEffect(() => {
+		if (applied.current) return;
+		applied.current = true;
+		const rec: Record<string, string> = {};
+		sp.forEach((v, k) => {
+			if (!(k in rec)) rec[k] = v;
+		});
+		const parsed = readLink(rec);
+		if (parsed) onLink(parsed);
+	}, [sp, onLink]);
+	return null;
+}
+
 export function ChartPreview({
 	title,
 	versions,
@@ -152,6 +175,23 @@ export function ChartPreview({
 		};
 		return Object.keys(shown).length ? shown : null;
 	});
+	const applyUrlLink = useCallback(
+		(parsed: PreviewLink) => {
+			const nextVer =
+				versions.find((v) => v.id === parsed.version) ?? versions[0];
+			const nextLevels = nextVer?.levels ?? [];
+			const nextRank = startRank(nextLevels, top, parsed.rank);
+			if (nextVer) setVersionId(nextVer.id);
+			setRank(nextRank);
+			const shown: PreviewLink = {
+				...(parsed.rank === nextRank ? { rank: nextRank } : {}),
+				...(parsed.at !== undefined ? { at: parsed.at } : {}),
+				...(parsed.loop ? { loop: parsed.loop } : {}),
+			};
+			setLinked(Object.keys(shown).length ? shown : null);
+		},
+		[versions, top],
+	);
 	const linkedRef = useRef<PreviewLink | null>(null);
 	linkedRef.current = linked;
 	const [linkDone, setLinkDone] = useState(false);
@@ -620,6 +660,9 @@ export function ChartPreview({
 			className="song-section cp-section"
 			aria-labelledby={`${ids}-h`}
 		>
+			<Suspense fallback={null}>
+				{!link ? <PreviewLinkFromUrl onLink={applyUrlLink} /> : null}
+			</Suspense>
 			<h2 id={`${ids}-h`}>{t.title}</h2>
 			<p className="field-hint">{t.lede}</p>
 			{versions.length > 1 ? (

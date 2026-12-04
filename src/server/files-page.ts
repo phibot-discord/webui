@@ -115,9 +115,10 @@ function transcriptOf(at: Transcript | undefined): string | undefined {
 export async function buildPvGroups(
 	m: Messages,
 	lang: CollectionLang,
+	linksJob: Promise<ObjectUrl> = objectUrls(),
 ): Promise<PlayerGroup[]> {
 	const clipList = loadPv();
-	const links = objectUrls();
+	const links = linksJob;
 	const [clips, missing, index, overlays, texts, link, replay] =
 		await Promise.all([
 			clipList,
@@ -227,6 +228,7 @@ export async function buildCollection(
 	locale: Locale,
 	lang: CollectionLang,
 	asked: string | undefined,
+	linksJob: Promise<ObjectUrl> = objectUrls(),
 ): Promise<CollectionData | undefined> {
 	const t = m.collection;
 	const [index, text, original, arts, hidden, storyGroups, link] =
@@ -237,7 +239,7 @@ export async function buildCollection(
 			loadCollectionArt(),
 			loadHiddenSong(),
 			loadStoryGroups(),
-			objectUrls(),
+			linksJob,
 		]);
 	const filed = fileItems(index);
 	const { chapters, unfiled } = filed;
@@ -413,7 +415,9 @@ function cutsceneView(cut: Cutscene, link: ObjectUrl): CutsceneView {
 	};
 }
 
-export async function buildHiddenSong(): Promise<HiddenSongView | undefined> {
+export async function buildHiddenSong(
+	linksJob: Promise<ObjectUrl> = objectUrls(),
+): Promise<HiddenSongView | undefined> {
 	const song = await loadHiddenSong();
 	if (!song) return undefined;
 	const listed: [HiddenDownload["id"], string | undefined, boolean][] = [
@@ -424,7 +428,7 @@ export async function buildHiddenSong(): Promise<HiddenSongView | undefined> {
 	];
 	const [sizes, link] = await Promise.all([
 		objectSizes(listed.flatMap(([, key]) => (key ? [key] : []))),
-		objectUrls(),
+		linksJob,
 	]);
 	const downloads = listed.flatMap(([id, key, save]): HiddenDownload[] => {
 		const url = key && link(key);

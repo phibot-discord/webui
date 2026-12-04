@@ -298,18 +298,19 @@ export class RenderEngine {
 				`card ${id}: ${missingImages.length} image(s) missing: ${names.join(", ")}`,
 			);
 		}
-		const local = await fitPaintImages(
-			[...rewritten.images, ...cssImages].map((i) => ({
-				src: i.src,
-				data: i.data,
-				cache: "auto" as const,
-			})),
-		);
-		// One tree for both passes (the pixel ratio is a render option); emoji are fetched here, before the raster lock
-		const remote = await withRemoteImages(
-			fromHtml(wrapPixelRoot(prepared, opts.badge)).node,
-			{ emoji: mayHaveEmoji(prepared) },
-		);
+		const [local, remote] = await Promise.all([
+			fitPaintImages(
+				[...rewritten.images, ...cssImages].map((i) => ({
+					src: i.src,
+					data: i.data,
+					cache: "auto" as const,
+				})),
+			),
+			// One tree for both passes (the pixel ratio is a render option); emoji are fetched here, before the raster lock
+			withRemoteImages(fromHtml(wrapPixelRoot(prepared, opts.badge)).node, {
+				emoji: mayHaveEmoji(prepared),
+			}),
+		]);
 		const assetsMs = performance.now() - tAssets;
 
 		const paintQuality = opts.paintQuality ?? "fast";

@@ -317,3 +317,126 @@ test("public cards never ask for a progress stream", async () => {
 		resetCardFetchCacheForTest();
 	}
 });
+
+test("private cards send x-phi-direct, follow done.url to the Worker, and retry once on Worker 404", async () => {
+	resetCardFetchCacheForTest();
+	const { paintStream } = await import("@/server/card-stream");
+	const { CARD_DIRECT_HEADER } = await import("./card-progress");
+	const orig = globalThis.fetch;
+	const calls: { url: string; direct: string | null; cache?: RequestCache }[] =
+		[];
+	let workerAttempt = 0;
+	globalThis.fetch = (async (
+		input: string | URL | Request,
+		init?: RequestInit,
+	) => {
+		const url = String(input);
+		calls.push({
+			url,
+			direct: new Headers(init?.headers).get(CARD_DIRECT_HEADER),
+			cache: init?.cache,
+		});
+		if (url.startsWith("/api/card/")) {
+			const s = paintStream();
+			const res = s.response();
+			s.done({
+				url: "https://cards.phibot.dev/c/tok",
+				etag: "e1",
+				mime: "image/webp",
+				stats: { cache: "hit", store: "r2", cacheMs: 12, totalMs: 20 },
+			});
+			return res;
+		}
+		workerAttempt += 1;
+		if (workerAttempt === 1) return new Response("not found", { status: 404 });
+		return new Response(new Uint8Array([5, 6, 7]), {
+			headers: { "content-type": "image/webp" },
+		});
+	}) as typeof fetch;
+	try {
+		const out = await loadCardBlob("/api/card/b30?_=worker");
+		assert.ok(out.url.startsWith("blob:"));
+		assert.equal(out.stats?.store, "r2");
+		assert.equal(calls.length, 4);
+		assert.equal(calls[0]?.direct, "1");
+		assert.equal(calls[0]?.cache, "no-cache");
+		assert.equal(calls[1]?.url, "https://cards.phibot.dev/c/tok");
+		assert.equal(calls[2]?.cache, "reload");
+		assert.equal(calls[3]?.url, "https://cards.phibot.dev/c/tok");
+	} finally {
+		globalThis.fetch = orig;
+		resetCardFetchCacheForTest();
+	}
+});
+
+test("CacheStorage remembers streamed ETag and serves cached bytes on 304 without downloading again", async () => {
+	resetCardFetchCacheForTest();
+	const { paintStream } = await import("@/server/card-stream");
+	const origFetch = globalThis.fetch;
+	const origCaches = globalThis.caches;
+	const store = new Map<string, Response>();
+	const fakeCache = {
+		match: async (k: string) => store.get(k)?.clone(),
+		put: async (k: string, v: Response) => {
+			store.set(k, v.clone());
+		},
+		keys: async () => [...store.keys()].map((url) => ({ url })),
+		delete: async (k: string | { url: string }) =>
+			store.delete(typeof k === "string" ? k : k.url),
+	};
+	(globalThis as Record<string, unknown>).caches = {
+		open: async () => fakeCache,
+		delete: async () => {
+			store.clear();
+			return true;
+		},
+	};
+	const sentIfNoneMatch: Array<string | null> = [];
+	globalThis.fetch = (async (
+		_input: string | URL | Request,
+		init?: RequestInit,
+	) => {
+		const inm = new Headers(init?.headers).get("if-none-match");
+		sentIfNoneMatch.push(inm);
+		if (inm === '"fresh-etag"') {
+			return new Response(null, {
+				status: 304,
+				headers: {
+					etag: '"fresh-etag"',
+					[CARD_STATS_HEADER]: encodeCardStats({
+						cache: "hit",
+						revalidated: true,
+						cacheMs: 0,
+						totalMs: 15,
+					}),
+				},
+			});
+		}
+		const s = paintStream();
+		const res = s.response();
+		s.done({
+			bytes: new Uint8Array([1, 2, 3, 4]),
+			etag: "fresh-etag",
+			mime: "image/webp",
+			stats: { cache: "miss", cacheMs: 1, totalMs: 500 },
+		});
+		return res;
+	}) as typeof fetch;
+	try {
+		const first = await loadCardBlob("/api/card/b30?_=cs");
+		assert.equal(first.stats?.cache, "miss");
+		// Wait a tick for async CacheStorage write
+		await new Promise((r) => setTimeout(r, 15));
+		clearCardBlobs();
+		const second = await loadCardBlob("/api/card/b30?_=cs");
+		assert.equal(second.stats?.revalidated, true);
+		assert.deepEqual(sentIfNoneMatch, [null, '"fresh-etag"']);
+		clearCardBlobs({ fresh: true });
+		await new Promise((r) => setTimeout(r, 15));
+		assert.equal(store.size, 0);
+	} finally {
+		globalThis.fetch = origFetch;
+		(globalThis as Record<string, unknown>).caches = origCaches;
+		resetCardFetchCacheForTest();
+	}
+});

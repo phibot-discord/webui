@@ -8,6 +8,7 @@ import {
 	type MouseEvent,
 	type ReactNode,
 	type RefObject,
+	Suspense,
 	useEffect,
 	useId,
 	useMemo,
@@ -24,6 +25,7 @@ import {
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
 import { Announce, useHydrated } from "@/components/Tool";
+import { useHeaderSession } from "@/components/useHeaderSession";
 import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
@@ -108,30 +110,46 @@ function hardest(song: ChartSummary) {
 		.find((rank) => (song.charts[rank]?.[0] ?? 0) > 0);
 }
 
+function SongQuerySync({
+	maxLength,
+	onUrlQ,
+}: {
+	maxLength: number;
+	onUrlQ: (q: string) => void;
+}) {
+	const urlQ = clip(useSearchParams().get("q"), maxLength);
+	useEffect(() => {
+		onUrlQ(urlQ);
+	}, [urlQ, onUrlQ]);
+	return null;
+}
+
 export function SongLookup({
 	initial,
 	examples,
 	all,
 	shown,
 	maxLength,
-	signedIn,
+	signedIn: signedInProp,
 }: {
 	initial: SongLookupInitial;
 	examples: SongLookupExample[];
 	all: SongRow[];
 	shown: number;
 	maxLength: number;
-	signedIn: boolean;
+	signedIn?: boolean;
 }) {
 	const { m, locale } = useI18n();
 	const t = m.songs;
 	const catalog = useChartCatalog("songs");
-	const urlQ = clip(useSearchParams().get("q"), maxLength);
-	const [query, setQuery] = useState(urlQ);
+	const session = useHeaderSession();
+	const signedIn = signedInProp ?? session.signedIn;
+	const [urlQ, setUrlQ] = useState(initial.q);
+	const [query, setQuery] = useState(initial.q);
 	const [typed, setTyped] = useState(false);
 	const [spoken, setSpoken] = useState("");
 	const heard = useRef("");
-	const written = useRef(urlQ);
+	const written = useRef(initial.q);
 	const wantFocus = useRef(false);
 	const input = useRef<HTMLInputElement>(null);
 	const resultsHeading = useRef<HTMLHeadingElement>(null);
@@ -326,6 +344,9 @@ export function SongLookup({
 
 	return (
 		<>
+			<Suspense fallback={null}>
+				<SongQuerySync maxLength={maxLength} onUrlQ={setUrlQ} />
+			</Suspense>
 			<h1>{t.title}</h1>
 			<p className="lede">{t.lede}</p>
 			<div className="songs-layout">

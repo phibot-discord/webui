@@ -6,9 +6,11 @@ import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { saveSourceOf } from "@/phi/lib/cloud-sync";
 import { loadSaveHistory } from "@/phi/lib/history";
 import { authed } from "@/server/authed";
-import { loadBound } from "@/server/bound";
+import { loadBound, saveRevision } from "@/server/bound";
+import { cardEtag } from "@/server/cache";
 import { chartCatalog } from "@/server/charts";
 import { getHost } from "@/server/host";
+import { etagMatches } from "@/server/http";
 import { localizedError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
@@ -53,6 +55,31 @@ export async function GET(request: Request) {
 			chartCatalog(),
 		]);
 		if ("error" in bound) return localizedError(bound.status, bound.error);
+		const day = new Date().toISOString().slice(0, 10);
+		const year =
+			view === "review" ? String(reviewYear(url.searchParams.get("year"))) : "";
+		const download = url.searchParams.get("download") === "1";
+		const etag = cardEtag([
+			"snap",
+			userId,
+			saveRevision(bound.save),
+			view,
+			String(level ?? ""),
+			locale,
+			year,
+			saveSourceOf(bound.token) === "phibot" ? "1" : "0",
+			bound.manual ? "1" : "0",
+			day,
+		]);
+		if (!download && etagMatches(request.headers.get("if-none-match"), etag)) {
+			return new Response(null, {
+				status: 304,
+				headers: {
+					ETag: `"${etag}"`,
+					"Cache-Control": "private, no-cache",
+				},
+			});
+		}
 		const list = inGameSongs(catalog.list);
 		const history = () => loadSaveHistory(host.rt, host.db, bound.token);
 		const draw = async () => {
@@ -101,14 +128,14 @@ export async function GET(request: Request) {
 					AbortSignal.timeout(PAINT_MS),
 				]),
 			});
-			const day = new Date().toISOString().slice(0, 10);
 			const name = "level" in snap.data ? `${view}-${snap.data.level}` : view;
 			return new Response(new Uint8Array(img.bytes), {
 				headers: {
 					"Content-Type": img.mime,
 					"Content-Length": String(img.bytes.byteLength),
-					"Cache-Control": "private, no-store",
-					"Content-Disposition": `${url.searchParams.get("download") === "1" ? "attachment" : "inline"}; filename="phibot-${name}-${day}.${img.ext}"`,
+					ETag: `"${etag}"`,
+					"Cache-Control": "private, no-cache",
+					"Content-Disposition": `${download ? "attachment" : "inline"}; filename="phibot-${name}-${day}.${img.ext}"`,
 				},
 			});
 		} catch (err) {

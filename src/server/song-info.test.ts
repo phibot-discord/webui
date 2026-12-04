@@ -903,3 +903,44 @@ test("a cold ensureSongInfo holds every caller until the 4/1 set lands", async (
 		resetSongInfoForTest();
 	}
 });
+
+test("hydrateSongInfo awaits beforeDownload only for gated files without blocking others", async () => {
+	resetSongInfoForTest();
+	const assets = tmp();
+	const cache = tmp();
+	mkdirSync(join(assets, "info"), { recursive: true });
+	const events: string[] = [];
+	let releaseNotes: () => void = () => undefined;
+	const notesGate = new Promise<void>((r) => {
+		releaseNotes = r;
+	});
+	const job = hydrateSongInfo({
+		getObject: async (key) => {
+			events.push(`get:${key}`);
+			if (key === INFO_STATE_KEY) {
+				return Buffer.from(JSON.stringify({ commit: "gate1", pending: 0 }));
+			}
+			return Buffer.from(key);
+		},
+		beforeDownload: async (name) => {
+			if (name === "notesInfo.json") {
+				events.push("wait:notes");
+				await notesGate;
+				events.push("go:notes");
+			}
+		},
+		assetsDir: assets,
+		cacheRoot: cache,
+		files: ["tips.txt", "notesInfo.json"],
+	});
+	await new Promise((r) => setTimeout(r, 20));
+	assert.ok(events.includes("get:info/tips.txt"));
+	assert.ok(events.includes("wait:notes"));
+	assert.equal(events.includes("get:info/notesInfo.json"), false);
+	releaseNotes();
+	const result = await job;
+	assert.equal(result.commit, "gate1");
+	assert.ok(
+		events.indexOf("go:notes") < events.indexOf("get:info/notesInfo.json"),
+	);
+});

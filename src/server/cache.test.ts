@@ -4,6 +4,7 @@ import test from "node:test";
 import {
 	type CardSlot,
 	cardR2Keys,
+	isCardStored,
 	readCachedPng,
 	resetCardCacheForTest,
 	writeCachedPng,
@@ -139,6 +140,91 @@ test("the display file reaches R2 as WebP, a restart reads it back, and the swee
 		assert.deepEqual(
 			await readCachedPng("phi:webCard:png:b30:u-r2:a", { slot: at.display }),
 			{ bytes: display, store: "r2" },
+		);
+	} finally {
+		process.env = env;
+		resetCardCacheForTest();
+		server.closeAllConnections();
+		server.close();
+	}
+});
+
+test("when card Worker env is set, writes/lookups/reads/purges route through the Worker", async () => {
+	resetCardCacheForTest();
+	const stored = new Map<string, Buffer>();
+	let lookups = 0;
+	let purges = 0;
+	const server = createServer((req, res) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			const url = new URL(req.url ?? "/", "http://127.0.0.1");
+			const token = url.pathname.slice(3);
+			if (url.pathname.startsWith("/c/") && req.method === "PUT") {
+				stored.set(token, Buffer.concat(chunks));
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ ok: true }));
+				return;
+			}
+			if (url.pathname.startsWith("/l/") && req.method === "GET") {
+				lookups += 1;
+				res.setHeader("content-type", "application/json");
+				res.end(
+					JSON.stringify({
+						card: stored.has(token) ? { uploaded: Date.now() } : null,
+						partial: null,
+					}),
+				);
+				return;
+			}
+			if (url.pathname.startsWith("/c/") && req.method === "GET") {
+				const hit = stored.get(token);
+				if (hit) {
+					res.setHeader("content-type", "image/webp");
+					res.end(hit);
+					return;
+				}
+				res.statusCode = 404;
+				res.end();
+				return;
+			}
+			if (url.pathname.startsWith("/p/") && req.method === "DELETE") {
+				purges += 1;
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ deleted: 1, truncated: false }));
+				return;
+			}
+			res.statusCode = 404;
+			res.end();
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as { port: number };
+	const env = { ...process.env };
+	process.env.CLOUDFLARE_R2_CARD_LINK_BASE = `http://127.0.0.1:${port}`;
+	process.env.CLOUDFLARE_R2_CARD_KEY_ID = "testkeyid";
+	process.env.CLOUDFLARE_R2_CARD_KEY_SECRET = "testsecret";
+	try {
+		const slot = slots("u-worker").display;
+		assert.equal(await isCardStored(slot), "absent");
+		assert.equal(lookups, 1);
+		const body = Buffer.from("worker-webp");
+		await writeCachedPng("phi:webCard:png:b30:u-worker:a", body, { slot });
+		assert.equal(await isCardStored(slot), "stored");
+		for (let i = 0; i < 100 && !purges; i++) {
+			await new Promise((r) => setTimeout(r, 10));
+		}
+		assert.equal(purges, 1);
+		// Second check hits knownStored memo (no extra Worker HEAD)
+		assert.equal(await isCardStored(slot), "stored");
+		assert.equal(lookups, 1);
+		// Fresh check bypasses memo and queries Worker again
+		assert.equal(await isCardStored(slot, { fresh: true }), "stored");
+		assert.equal(lookups, 2);
+		resetCardCacheForTest();
+		assert.deepEqual(
+			await readCachedPng("phi:webCard:png:b30:u-worker:a", { slot }),
+			{ bytes: body, store: "r2" },
 		);
 	} finally {
 		process.env = env;

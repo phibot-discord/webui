@@ -1,5 +1,6 @@
 import { isChartId, isPackLevel } from "@/lib/chart-catalog";
 import { CURRENT, chartStatsKey, loadChartStats } from "@/server/chart-stats";
+import { unknownQueryRedirect } from "@/server/clean-query";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 const VERSION = /^[\d.]+(?:-\d+)?$/;
 
 export async function GET(request: Request) {
+	const junk = unknownQueryRedirect(request, ["id", "level", "ver"]);
+	if (junk) return junk;
 	const limited = rateLimit({ ip: `cs:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const params = new URL(request.url).searchParams;

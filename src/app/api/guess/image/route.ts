@@ -1,4 +1,5 @@
 import { clampStep, dailyId, puzzleKind } from "@/lib/guess";
+import { junkQueryRedirect } from "@/server/clean-query";
 import { clueTokenOk, puzzleImage } from "@/server/guess";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
@@ -6,6 +7,12 @@ import { clientIp, rateLimit } from "@/server/rate-limit";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+	const junk = junkQueryRedirect(request, {
+		p: () => true,
+		s: () => true,
+		k: () => true,
+	});
+	if (junk) return junk;
 	const limited = rateLimit({ ip: `guess-img:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const params = new URL(request.url).searchParams;

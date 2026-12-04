@@ -34,9 +34,33 @@ test("a pack is piped from R2 with its download name and length", async () => {
 	process.env.CLOUDFLARE_R2_BUCKET = "off";
 	try {
 		const { GET } = await import("./route");
-		const res = await GET(
+		// Default request 302s straight to R2, and ?resolve=1 returns the R2 URL + filename for client downloads
+		const redir = await GET(
 			new Request(
 				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=IN",
+			),
+		);
+		assert.equal(redir.status, 302);
+		assert.equal(
+			redir.headers.get("location"),
+			`http://127.0.0.1:${port}/phira/IN/Glaciaxion.SunsetRay-IN.pez`,
+		);
+		assert.match(redir.headers.get("cache-control") ?? "", /s-maxage=3600/);
+
+		const resolved = await GET(
+			new Request(
+				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=IN&resolve=1",
+			),
+		);
+		assert.equal(resolved.status, 200);
+		assert.deepEqual(await resolved.json(), {
+			url: `http://127.0.0.1:${port}/phira/IN/Glaciaxion.SunsetRay-IN.pez`,
+			filename: "Glaciaxion.SunsetRay-IN.pez",
+		});
+
+		const res = await GET(
+			new Request(
+				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=IN&stream=1",
 			),
 		);
 		assert.equal(res.status, 200);
@@ -51,7 +75,7 @@ test("a pack is piped from R2 with its download name and length", async () => {
 
 		const missing = await GET(
 			new Request(
-				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=EZ",
+				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=EZ&stream=1",
 			),
 		);
 		assert.equal(missing.status, 404);
@@ -111,7 +135,7 @@ test("a 4/1 special has no constant but its pack is piped from 4-1/", async () =
 		const { GET } = await import("./route");
 		const url = (level: string) =>
 			new Request(
-				`http://localhost/api/phira?id=${encodeURIComponent(`${id}.0`)}&level=${level}`,
+				`http://localhost/api/phira?id=${encodeURIComponent(`${id}.0`)}&level=${level}&stream=1`,
 			);
 		const res = await GET(url("SP"));
 		assert.equal(res.status, 200);
@@ -167,7 +191,7 @@ test("a quote or backslash in a 4/1 id cannot break the download name", async ()
 		const { GET } = await import("./route");
 		const res = await GET(
 			new Request(
-				`http://localhost/api/phira?id=${encodeURIComponent(id)}&level=SP`,
+				`http://localhost/api/phira?id=${encodeURIComponent(id)}&level=SP&stream=1`,
 			),
 		);
 		assert.equal(res.status, 200);
@@ -219,7 +243,7 @@ test("extra packs come from their own level folder, and are listed only when the
 		const pack = (id: string, level: string) =>
 			GET(
 				new Request(
-					`http://localhost/api/phira?id=${encodeURIComponent(id)}&level=${level}`,
+					`http://localhost/api/phira?id=${encodeURIComponent(id)}&level=${level}&stream=1`,
 				),
 			);
 		const sp = await pack("Message.くるぶっこちゃん.0", "SP");
@@ -251,7 +275,10 @@ test("extra packs come from their own level folder, and are listed only when the
 		const res = await extras(
 			new Request("http://localhost/api/phira/extras?id=nope"),
 		);
-		assert.equal(res.headers.get("cache-control"), "private, no-store");
+		assert.equal(
+			res.headers.get("cache-control"),
+			"public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+		);
 		assert.deepEqual(await res.json(), { levels: [] });
 		const { phiraExtras } = await import("@/server/phira");
 		const bucket = async () =>

@@ -1,5 +1,6 @@
 import { isLocale } from "@/i18n/config";
 import { textQuery } from "@/lib/text-search";
+import { unknownQueryRedirect } from "@/server/clean-query";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
@@ -10,6 +11,8 @@ export const dynamic = "force-dynamic";
 const CACHE = "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";
 
 export async function GET(request: Request) {
+	const junk = unknownQueryRedirect(request, ["q", "locale"]);
+	if (junk) return junk;
 	const limited = rateLimitBy(`search:${clientIp(request.headers)}`, 60);
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const params = new URL(request.url).searchParams;

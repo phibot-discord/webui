@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { junkQueryRedirect, type QueryRules } from "./clean-query";
+import {
+	junkQueryRedirect,
+	type QueryRules,
+	unknownQueryRedirect,
+} from "./clean-query";
 
 const RULES: QueryRules = {
 	lang: (value) => value === "en" || value === "zh",
@@ -64,4 +68,22 @@ test("routing parameters the platform adds are neither judged nor kept", () => {
 	assert.equal(target("/api/x?lang=en&nxtPid=home"), undefined);
 	assert.equal(target("/api/x?nxtPslug=a&nxtPkind=b"), undefined);
 	assert.equal(target("/api/x?lang=en&x=1&nxtPid=home"), "/api/x?lang=en");
+});
+
+test("unknownQueryRedirect preserves free-text encoding while stripping unknown or duplicate keys", () => {
+	assert.equal(
+		unknownQueryRedirect(
+			new Request("https://example.test/api/search?q=alpa%20pen&locale=en"),
+			["q", "locale"],
+		),
+		undefined,
+	);
+	const stripped = unknownQueryRedirect(
+		new Request(
+			"https://example.test/api/search?q=alpa%20pen&utm_source=bot&q=dup",
+		),
+		["q", "locale"],
+	);
+	assert.equal(stripped?.status, 308);
+	assert.equal(stripped?.headers.get("location"), "/api/search?q=alpa+pen");
 });

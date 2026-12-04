@@ -1,3 +1,4 @@
+import "@/app/styles/card-view.css";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";

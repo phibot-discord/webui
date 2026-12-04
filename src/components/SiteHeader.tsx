@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
 	type KeyboardEvent,
@@ -14,11 +15,7 @@ import { signOutAction } from "@/auth-actions";
 import { CaretDown, List, UserCircle, X } from "@/components/icons";
 import Link from "@/components/LocaleLink";
 import { LocaleSwitch } from "@/components/LocaleSwitch";
-import {
-	type SearchHandle,
-	SearchPalette,
-	SearchTrigger,
-} from "@/components/SearchPalette";
+import { SearchTrigger } from "@/components/SearchTrigger";
 import { focusMain } from "@/components/SkipLink";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { useToolDismiss } from "@/components/Tool";
@@ -52,6 +49,11 @@ async function signOutHere() {
 		if (!isRedirectSignal(err)) throw err;
 	}
 }
+
+const SearchPalette = dynamic(
+	() => import("@/components/SearchPalette").then((m) => m.SearchPalette),
+	{ ssr: false },
+);
 
 const CLOSE_MS = 180;
 const WIDE = "(min-width: 64em) and (hover: hover)";
@@ -177,8 +179,8 @@ export function SiteHeader() {
 	const root = useRef<HTMLElement>(null);
 	const toggle = useRef<HTMLButtonElement>(null);
 	const leftFrom = useRef<string | null>(null);
-	const search = useRef<SearchHandle>(null);
-	const openSearch = useCallback(() => search.current?.show(), []);
+	const [searchTick, setSearchTick] = useState(0);
+	const openSearch = useCallback(() => setSearchTick((n) => n + 1), []);
 	const [open, setOpen] = useState(false);
 	const [group, setGroup] = useState<NavGroupId | null>(null);
 	const [openedOn, setOpenedOn] = useState(path);
@@ -187,6 +189,22 @@ export function SiteHeader() {
 		setOpen(false);
 		setGroup(null);
 	}
+
+	useEffect(() => {
+		if (searchTick > 0) return;
+		const onKey = (e: globalThis.KeyboardEvent) => {
+			if (
+				(e.metaKey || e.ctrlKey) &&
+				!e.altKey &&
+				e.key.toLowerCase() === "k"
+			) {
+				e.preventDefault();
+				setSearchTick(1);
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [searchTick]);
 
 	useEffect(() => {
 		if (leftFrom.current === null || leftFrom.current === path) return;
@@ -314,7 +332,9 @@ export function SiteHeader() {
 					</div>
 				</div>
 				<SearchTrigger className="sp-slot-bar" onOpen={openSearch} />
-				<SearchPalette ref={search} signedIn={signedIn} />
+				{searchTick > 0 ? (
+					<SearchPalette signedIn={signedIn} openTick={searchTick} />
+				) : null}
 			</div>
 		</header>
 	);

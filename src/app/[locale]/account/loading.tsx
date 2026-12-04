@@ -1,3 +1,4 @@
+import "@/app/styles/bind.css";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { getMessages } from "@/i18n/server";
 

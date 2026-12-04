@@ -74,3 +74,23 @@ test("a stream cut before the image is an error, not an empty card", async () =>
 	});
 	await assert.rejects(readCardProgress(cut), /ended early/);
 });
+
+test("a streamed hit carries a signed Worker url and etag with no trailing image bytes", async () => {
+	const s = paintStream();
+	const res = s.response();
+	s.done({
+		url: "https://cards.phibot.dev/c/tok?X-Amz-Signature=abc",
+		etag: "etag1234",
+		mime: "image/webp",
+		stats: { cache: "hit", store: "r2", cacheMs: 18, totalMs: 24 },
+	});
+	const out = await readCardProgress(res.body as ReadableStream<Uint8Array>);
+	assert.ok("done" in out);
+	assert.equal(
+		out.done.url,
+		"https://cards.phibot.dev/c/tok?X-Amz-Signature=abc",
+	);
+	assert.equal(out.done.etag, "etag1234");
+	assert.equal(out.done.mime, "image/webp");
+	assert.equal(out.image.length, 0);
+});

@@ -1,3 +1,4 @@
+import "@/app/styles/bind.css";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";

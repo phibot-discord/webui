@@ -4,6 +4,13 @@ import { evictOldest, evictToBudget } from "@/phi/lib/lru";
 import { listAssetPrefix } from "./assets";
 import { runInBackground } from "./background";
 import { parseCachedHeight } from "./card-image-cache";
+import {
+	type CardLookupState,
+	lookupCardObject,
+	purgeCardPrefix,
+	readCardObject,
+	storeCardObject,
+} from "./card-store";
 import type { KvStore } from "./kv";
 import { logger } from "./logger";
 import { poolAll } from "./pool";
@@ -14,6 +21,7 @@ import {
 	r2WriteReady,
 	readPrivateR2Object,
 } from "./r2";
+import { cardLinksReady } from "./r2-base";
 import { formatExt, formatMime, type RenderFormat } from "./sdk";
 
 const CARD_TTL_MS = 6 * 60 * 60 * 1000;
@@ -138,7 +146,49 @@ export function cardR2Keys(slot: CardSlot) {
 }
 
 function cacheReady(): boolean {
-	return r2WriteReady(r2CacheConfig());
+	return cardLinksReady() || r2WriteReady(r2CacheConfig());
+}
+
+const knownStored = new Map<string, number>();
+const KNOWN_STORED_MAX = 4_000;
+const pendingWrites = new Map<string, Promise<boolean>>();
+
+function rememberStored(r2Key: string) {
+	knownStored.delete(r2Key);
+	knownStored.set(r2Key, Date.now() + CARD_TTL_MS);
+	evictOldest(knownStored, KNOWN_STORED_MAX);
+}
+
+function isKnownStored(r2Key: string): boolean {
+	const until = knownStored.get(r2Key);
+	if (until == null) return false;
+	if (until > Date.now()) return true;
+	knownStored.delete(r2Key);
+	return false;
+}
+
+export function forgetStoredCard(slot: CardSlot) {
+	knownStored.delete(cardR2Keys(slot).key);
+}
+
+/** Checks whether a card is stored in R2 via memory memo or `cards-worker` HEAD without transferring image bytes */
+export async function isCardStored(
+	slot: CardSlot,
+	opts: { fresh?: boolean } = {},
+): Promise<CardLookupState> {
+	const r2Key = cardR2Keys(slot).key;
+	if (opts.fresh) knownStored.delete(r2Key);
+	const inflightWrite = pendingWrites.get(r2Key);
+	if (inflightWrite) {
+		const ok = await inflightWrite;
+		if (ok) return "stored";
+		return "absent";
+	}
+	if (!opts.fresh && isKnownStored(r2Key)) return "stored";
+	if (!cardLinksReady()) return "unknown";
+	const state = await lookupCardObject(r2Key);
+	if (state === "stored") rememberStored(r2Key);
+	return state;
 }
 
 export function cardDownloadFilename(kind: string, ext = "jpg"): string {
@@ -164,11 +214,12 @@ export async function readCachedPng(
 		return { bytes: hot, store: "mem" };
 	}
 	if (opts.durable === false || !opts.slot || !cacheReady()) return undefined;
-	const buf = await readPrivateR2Object(
-		cardR2Keys(opts.slot).key,
-		r2CacheConfig(),
-	);
+	const r2Key = cardR2Keys(opts.slot).key;
+	const buf = cardLinksReady()
+		? await readCardObject(r2Key)
+		: await readPrivateR2Object(r2Key, r2CacheConfig());
 	if (!buf?.byteLength) return undefined;
+	rememberStored(r2Key);
 	rememberPng(key, buf);
 	return { bytes: buf, store: "r2" };
 }
@@ -177,6 +228,7 @@ const cleanedDirs = new Map<string, string>();
 const CLEANED_MAX = 4_000;
 
 async function deleteCardKeys(prefix: string, keep?: string) {
+	if (cardLinksReady()) return purgeCardPrefix(prefix, keep);
 	const cfg = r2CacheConfig();
 	const keys = (await listAssetPrefix(prefix, cfg))
 		.map((f) => f.key)
@@ -198,20 +250,29 @@ async function persistPng(
 	key: string,
 	bytes: Buffer,
 	slot: CardSlot | undefined,
-) {
+): Promise<boolean> {
 	try {
-		if (!slot || !cacheReady()) return;
+		if (!slot || !cacheReady()) return false;
 		const at = cardR2Keys(slot);
-		await putR2Object(at.key, bytes, formatMime(slot.format), {
-			contentDisposition: `attachment; filename="${cardFilenameFromCacheKey(key, formatExt(slot.format))}"`,
-			background: true,
-			cfg: r2CacheConfig(),
-		});
+		if (cardLinksReady()) {
+			await storeCardObject(at.key, bytes, formatMime(slot.format), {
+				background: true,
+			});
+		} else {
+			await putR2Object(at.key, bytes, formatMime(slot.format), {
+				contentDisposition: `attachment; filename="${cardFilenameFromCacheKey(key, formatExt(slot.format))}"`,
+				background: true,
+				cfg: r2CacheConfig(),
+			});
+		}
+		rememberStored(at.key);
 		await dropStaleCards(at.dir, at.current);
+		return true;
 	} catch (err) {
 		logger.warn(
 			`card cache write skipped: ${err instanceof Error ? err.message : err}`,
 		);
+		return false;
 	}
 }
 
@@ -221,8 +282,13 @@ export async function writeCachedPng(
 	opts: CardCacheOpts = {},
 ): Promise<void> {
 	rememberPng(key, bytes);
-	if (opts.durable === false) return;
-	runInBackground(persistPng(key, bytes, opts.slot));
+	if (opts.durable === false || !opts.slot || !cacheReady()) return;
+	const r2Key = cardR2Keys(opts.slot).key;
+	const job = persistPng(key, bytes, opts.slot).finally(() => {
+		if (pendingWrites.get(r2Key) === job) pendingWrites.delete(r2Key);
+	});
+	pendingWrites.set(r2Key, job);
+	runInBackground(job);
 }
 
 export function resetCardCacheForTest() {
@@ -230,13 +296,22 @@ export function resetCardCacheForTest() {
 	pngBufferBytes = 0;
 	heightMem.clear();
 	cleanedDirs.clear();
+	knownStored.clear();
+	pendingWrites.clear();
 }
 
 /** After a cache bypass the new epoch keys every card apart, in memory too; this frees the old ones in R2 early */
 export async function dropUserCards(userId: string): Promise<void> {
+	const dir = userCardDir(userId);
+	for (const k of knownStored.keys()) {
+		if (k.startsWith(dir)) knownStored.delete(k);
+	}
+	for (const k of cleanedDirs.keys()) {
+		if (k.startsWith(dir)) cleanedDirs.delete(k);
+	}
 	if (!cacheReady()) return;
 	try {
-		await deleteCardKeys(userCardDir(userId));
+		await deleteCardKeys(dir);
 	} catch (err) {
 		logger.warn(
 			`card cache drop skipped: ${err instanceof Error ? err.message : err}`,

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useHeaderSession } from "@/components/useHeaderSession";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob } from "@/lib/apk-version";
 import { localePath } from "@/lib/locale-path";
@@ -20,6 +22,7 @@ import {
 	tileSpot,
 } from "@/lib/tier-list";
 import { fill } from "@/phi/lib/card-i18n";
+import type { BrowseMine } from "@/server/chart-browse";
 import type { TierItem } from "@/server/tier-list";
 
 const SETTLE_MS = 400;
@@ -160,31 +163,83 @@ async function drawPicture(
 	});
 }
 
+function TierUrlSync({
+	onParams,
+}: {
+	onParams: (tiers: string, title: string) => void;
+}) {
+	const sp = useSearchParams();
+	const applied = useRef(false);
+	useEffect(() => {
+		if (applied.current) return;
+		applied.current = true;
+		const t = sp.get("t") ?? "";
+		const n = cleanTitle(sp.get("n") ?? undefined);
+		if (t || n) onParams(t, n);
+	}, [sp, onParams]);
+	return null;
+}
+
 export function TierList({
 	level,
 	items,
-	mine,
+	mine: mineProp,
 	initial,
 }: {
 	level: number;
 	items: TierItem[];
 	mine: Record<string, number> | null;
-	initial: { tiers: string; title: string };
+	initial?: { tiers: string; title: string };
 }) {
 	const { m, locale } = useI18n();
 	const t = m.tiers;
 	const nameId = useId();
+	const session = useHeaderSession();
+	const [loadedMine, setLoadedMine] = useState<Record<string, number> | null>(
+		null,
+	);
+	const mine = mineProp ?? loadedMine;
 	const keys = useMemo(() => items.map((i) => i.key), [items]);
 	const [placed, setPlaced] = useState<Placed>(() =>
-		decodeTiers(keys, initial.tiers),
+		decodeTiers(keys, initial?.tiers ?? ""),
 	);
 	const [held, setHeld] = useState<Set<string>>(() => new Set());
-	const [title, setTitle] = useState(initial.title);
+	const [title, setTitle] = useState(initial?.title ?? "");
 	const [copied, setCopied] = useState(false);
 	const [picture, setPicture] = useState<"idle" | "busy" | "failed">("idle");
 	const path = tiersPath(level, keys, placed, title);
 	const written = useRef(path);
 	const copiedTimer = useRef<number | undefined>(undefined);
+
+	useEffect(() => {
+		if (mineProp !== null || !session.signedIn) return;
+		const ac = new AbortController();
+		fetch("/api/me/scores", { signal: ac.signal })
+			.then(async (res) => {
+				if (!res.ok) return;
+				const body = (await res.json()) as { mine?: BrowseMine | null };
+				if (ac.signal.aborted || !body.mine) return;
+				const scores = body.mine;
+				const next: Record<string, number> = {};
+				for (const item of items) {
+					const acc = scores[item.key]?.[1];
+					if (acc !== undefined) next[item.key] = acc;
+				}
+				setLoadedMine(next);
+			})
+			.catch(() => undefined);
+		return () => ac.abort();
+	}, [mineProp, session.signedIn, items]);
+
+	const applyUrlParams = useMemo(
+		() => (tiers: string, nextTitle: string) => {
+			const nextPlaced = decodeTiers(keys, tiers);
+			written.current = tiersPath(level, keys, nextPlaced, nextTitle);
+			setPlaced(nextPlaced);
+			setTitle(nextTitle);
+		},
+		[level, keys],
+	);
 
 	useEffect(() => {
 		if (path === written.current) return;
@@ -334,6 +389,9 @@ export function TierList({
 
 	return (
 		<div className="tier-board">
+			<Suspense fallback={null}>
+				{!initial ? <TierUrlSync onParams={applyUrlParams} /> : null}
+			</Suspense>
 			<div className="field field-col">
 				<label className="field-label" htmlFor={nameId}>
 					{t.name}

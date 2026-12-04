@@ -1,4 +1,5 @@
 import { clampStep, dailyId, puzzleKind } from "@/lib/guess";
+import { junkQueryRedirect } from "@/server/clean-query";
 import { earClip, earClueTokenOk, earProbe } from "@/server/guess-ear";
 import { postGuess } from "@/server/guess-game";
 import { localizedRetryAfter } from "@/server/i18n-http";
@@ -19,12 +20,20 @@ function sound(clip: Uint8Array | undefined, cache: string): Response {
 }
 
 export async function GET(request: Request) {
+	const junk = junkQueryRedirect(request, {
+		probe: (value) => value === "1",
+		p: () => true,
+		s: () => true,
+		k: () => true,
+	});
+	if (junk) return junk;
 	const limited = rateLimit({ ip: `guess-ear:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const params = new URL(request.url).searchParams;
 	if (params.get("probe") === "1") return sound(await earProbe(), "no-store");
 	const puzzle = params.get("p") || "";
-	if (!puzzleKind(puzzle)) return new Response(null, { status: 404 });
+	const kind = puzzleKind(puzzle);
+	if (!kind) return new Response(null, { status: 404 });
 	const step = clampStep(params.get("s"));
 	if (
 		puzzle === dailyId() &&
@@ -35,7 +44,12 @@ export async function GET(request: Request) {
 			headers: { "Cache-Control": "no-store" },
 		});
 	}
-	return sound(await earClip(puzzle, step), "private, max-age=3600");
+	return sound(
+		await earClip(puzzle, step),
+		kind === "daily"
+			? "public, max-age=3600, s-maxage=86400"
+			: "public, max-age=86400, s-maxage=604800",
+	);
 }
 
 export async function POST(request: Request) {

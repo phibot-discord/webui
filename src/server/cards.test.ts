@@ -7,7 +7,7 @@ import { GET as publicCard } from "@/app/api/public/[slug]/card/[kind]/route";
 import { setSessionForTest } from "@/auth";
 import { setRequestLocaleForTest } from "@/i18n/server";
 import { signCardEpoch } from "./bound";
-import { cacheKey, readCachedPng } from "./cache";
+import { cacheKey, readCachedPng, resetCardCacheForTest } from "./cache";
 import { type CardKind, cardCacheKind } from "./card-kinds";
 import { renderCard } from "./cards";
 import { cardOgImage, cardOgResponse, titleCardImage } from "./og";
@@ -508,7 +508,7 @@ test("a complete card's share preview is its crop, answered with the card previe
 	const cacheControl = res.headers.get("cache-control");
 	assert.equal(
 		cacheControl,
-		"public, max-age=300, s-maxage=900, stale-while-revalidate=86400",
+		"public, max-age=300, s-maxage=1800, stale-while-revalidate=86400",
 	);
 	const sha256 = createHash("sha256").update(crop).digest("hex");
 	t.diagnostic(
@@ -933,4 +933,172 @@ test("a share preview is cropped from the WebP display bytes", async () => {
 	const crop = await cardOgImage("u-og-webp", "hisb30", "en");
 	assert.ok(Buffer.isBuffer(crop));
 	assert.equal((await sharp(crop).metadata()).format, "jpeg");
+});
+
+test("direct card offload streams fresh misses immediately and serves stored hits via cards-worker links only", async () => {
+	const { createServer } = await import("node:http");
+	const { CARD_DIRECT_HEADER, CARD_PROGRESS_HEADER, readCardProgress } =
+		await import("@/lib/card-progress");
+	const objects = new Map<string, Buffer>();
+	let workerGets = 0;
+	let workerLookups = 0;
+	const server = createServer((req, res) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			const url = new URL(req.url ?? "/", "http://127.0.0.1");
+			const token = url.pathname.slice(3);
+			if (url.pathname.startsWith("/c/") && req.method === "PUT") {
+				objects.set(token, Buffer.concat(chunks));
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ ok: true }));
+				return;
+			}
+			if (url.pathname.startsWith("/l/") && req.method === "GET") {
+				workerLookups += 1;
+				res.setHeader("content-type", "application/json");
+				res.end(
+					JSON.stringify({
+						card: objects.has(token) ? { uploaded: Date.now() } : null,
+						partial: null,
+					}),
+				);
+				return;
+			}
+			if (url.pathname.startsWith("/c/") && req.method === "GET") {
+				workerGets += 1;
+				const hit = objects.get(token);
+				if (hit) {
+					res.setHeader("content-type", "image/webp");
+					res.end(hit);
+					return;
+				}
+				res.statusCode = 404;
+				res.end();
+				return;
+			}
+			if (url.pathname.startsWith("/p/") && req.method === "DELETE") {
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ deleted: 0, truncated: false }));
+				return;
+			}
+			res.statusCode = 404;
+			res.end();
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as { port: number };
+	const env = { ...process.env };
+	process.env.CLOUDFLARE_R2_CARD_LINK_BASE = `http://127.0.0.1:${port}`;
+	process.env.CLOUDFLARE_R2_CARD_KEY_ID = "testkeyid";
+	process.env.CLOUDFLARE_R2_CARD_KEY_SECRET = "testsecret";
+	const paint = encodedPaints();
+	fakeHosts({ render: paint.render });
+	resetRateLimitForTest();
+	setRequestLocaleForTest("en");
+	setSessionForTest("u-direct-card");
+	try {
+		// 1. Fresh miss streams WebP bytes immediately (zero-penalty) and includes ETag
+		const freshRes = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: {
+					[CARD_PROGRESS_HEADER]: "1",
+					[CARD_DIRECT_HEADER]: "1",
+				},
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		assert.equal(freshRes.status, 200);
+		const freshOut = await readCardProgress(
+			freshRes.body as ReadableStream<Uint8Array>,
+		);
+		assert.ok("done" in freshOut);
+		assert.equal(freshOut.done.url, undefined);
+		assert.ok(freshOut.done.etag);
+		const freshBytes = Buffer.from(
+			await new Blob(freshOut.image as BlobPart[]).arrayBuffer(),
+		);
+		assert.deepEqual(freshBytes, WEBP);
+		// Wait for background PUT to settle
+		for (let i = 0; i < 100 && objects.size === 0; i++) {
+			await new Promise((r) => setTimeout(r, 10));
+		}
+		assert.equal(objects.size, 1);
+
+		// 2. Stored hit returns a signed Worker URL (no bytes from Vercel, no Worker GET on server!)
+		const hitRes = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: {
+					[CARD_PROGRESS_HEADER]: "1",
+					[CARD_DIRECT_HEADER]: "1",
+				},
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		assert.equal(hitRes.status, 200);
+		const hitOut = await readCardProgress(
+			hitRes.body as ReadableStream<Uint8Array>,
+		);
+		assert.ok("done" in hitOut);
+		assert.ok(hitOut.done.url?.startsWith(`http://127.0.0.1:${port}/c/`));
+		assert.equal(hitOut.image.length, 0);
+		assert.equal(workerGets, 0);
+
+		// 3. Cold instance (memory cleared) checks Worker /l/ (HEAD only) and issues link without GETting bytes
+		resetCardCacheForTest();
+		const coldRes = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: {
+					[CARD_PROGRESS_HEADER]: "1",
+					[CARD_DIRECT_HEADER]: "1",
+				},
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		const coldOut = await readCardProgress(
+			coldRes.body as ReadableStream<Uint8Array>,
+		);
+		assert.ok("done" in coldOut);
+		assert.ok(coldOut.done.url?.startsWith(`http://127.0.0.1:${port}/c/`));
+		assert.equal(coldOut.image.length, 0);
+		assert.equal(
+			workerGets,
+			0,
+			"Vercel never downloads stored card bytes on direct hit",
+		);
+		assert.ok(workerLookups >= 2);
+		assert.equal(paint.calls(), 1);
+
+		// 4. Stale client without x-phi-direct gets 409 reload_needed instead of stored bytes
+		const staleClient = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: { [CARD_PROGRESS_HEADER]: "1" },
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		assert.equal(staleClient.status, 409);
+		assert.equal((await staleClient.json()).code, "reload_needed");
+
+		// 5. Public share route 302s stored hits to the signed Worker link (no SWR)
+		const slug = await createShare("u-direct-card");
+		const pubRes = await shareRoute(slug, "hisb30", "?locale=en");
+		assert.equal(pubRes.status, 302);
+		assert.ok(
+			pubRes.headers.get("location")?.startsWith(`http://127.0.0.1:${port}/c/`),
+		);
+		assert.equal(pubRes.headers.get("cache-control"), "public, s-maxage=300");
+		const pubDl = await shareRoute(slug, "hisb30", "?locale=en&download=1");
+		assert.equal(pubDl.status, 302);
+		assert.match(
+			pubDl.headers.get("location") ?? "",
+			/response-content-disposition=attachment/,
+		);
+	} finally {
+		process.env = env;
+		setSessionForTest();
+		setRequestLocaleForTest();
+		resetCardCacheForTest();
+		server.closeAllConnections();
+		server.close();
+	}
 });

@@ -29,3 +29,38 @@ export function junkQueryRedirect(
 		},
 	});
 }
+
+/** Strips unknown or duplicate query keys while leaving valid free-text parameter encoding untouched */
+export function unknownQueryRedirect(
+	request: Request,
+	allowed: readonly string[],
+): Response | undefined {
+	const url = new URL(request.url);
+	const raw = url.search
+		.slice(1)
+		.split("&")
+		.filter((part) => part && !INTERNAL.test(part))
+		.join("&");
+	if (!raw) return undefined;
+	const ok = new Set(allowed);
+	const seen = new Set<string>();
+	const kept = new URLSearchParams();
+	let dirty = false;
+	for (const [name, value] of new URLSearchParams(raw)) {
+		if (!ok.has(name) || seen.has(name)) {
+			dirty = true;
+			continue;
+		}
+		seen.add(name);
+		kept.append(name, value);
+	}
+	if (!dirty) return undefined;
+	const clean = kept.toString();
+	return new Response(null, {
+		status: 308,
+		headers: {
+			Location: clean ? `${url.pathname}?${clean}` : url.pathname,
+			"Cache-Control": REDIRECT_CACHE,
+		},
+	});
+}

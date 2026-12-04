@@ -69,7 +69,6 @@ export function readServer(body: unknown): {
 async function get(path: string, token: string): Promise<unknown> {
 	const res = await fetch(`${MP_API}${path}`, {
 		headers: { Authorization: `Bearer ${token}` },
-		cache: "no-store",
 		signal: AbortSignal.timeout(8000),
 	});
 	if (!res.ok) throw new Error(`${path} ${res.status}`);

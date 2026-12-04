@@ -1,18 +1,73 @@
+import { unknownQueryRedirect } from "@/server/clean-query";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
-import { buildPhira } from "@/server/phira";
+import { buildPhira, resolvePhira } from "@/server/phira";
+import { publicObjectUrl } from "@/server/r2";
 import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
+const RESOLVE_CACHE =
+	"public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+const REDIRECT_CACHE = "public, max-age=300, s-maxage=3600";
+
 export async function GET(request: Request) {
+	const junk = unknownQueryRedirect(request, [
+		"id",
+		"level",
+		"ver",
+		"resolve",
+		"stream",
+	]);
+	if (junk) return junk;
 	const limited = rateLimitBy(`phira:${clientIp(request.headers)}`, 60);
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const url = new URL(request.url);
-	const built = await buildPhira(
-		url.searchParams.get("id") || "",
-		url.searchParams.get("level") || "",
-		url.searchParams.get("ver") || undefined,
-	);
+	const id = url.searchParams.get("id") || "";
+	const level = url.searchParams.get("level") || "";
+	const ver = url.searchParams.get("ver") || undefined;
+	const wantsResolve = url.searchParams.get("resolve") === "1";
+	const wantsStream = url.searchParams.get("stream") === "1";
+
+	if (wantsResolve) {
+		const target = await resolvePhira(id, level, ver);
+		if ("error" in target) {
+			return codeError(target.error === "bad_level" ? 400 : 404, target.error, {
+				stable: true,
+			});
+		}
+		const direct = publicObjectUrl(target.key);
+		return Response.json(
+			direct
+				? { url: direct, filename: target.filename }
+				: { filename: target.filename },
+			{
+				headers: {
+					"Cache-Control": direct ? RESOLVE_CACHE : "no-store",
+				},
+			},
+		);
+	}
+
+	if (!wantsStream) {
+		const target = await resolvePhira(id, level, ver);
+		if ("error" in target) {
+			return codeError(target.error === "bad_level" ? 400 : 404, target.error, {
+				stable: true,
+			});
+		}
+		const direct = publicObjectUrl(target.key);
+		if (direct) {
+			return new Response(null, {
+				status: 302,
+				headers: {
+					Location: direct,
+					"Cache-Control": REDIRECT_CACHE,
+				},
+			});
+		}
+	}
+
+	const built = await buildPhira(id, level, ver);
 	if ("error" in built)
 		return codeError(built.error === "bad_level" ? 400 : 404, built.error, {
 			stable: true,

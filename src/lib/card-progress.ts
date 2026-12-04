@@ -5,9 +5,16 @@ import type { CardStats } from "./card-stats";
 
 /** Request header ("1"): the client reads a progress stream */
 export const CARD_PROGRESS_HEADER = "x-phi-progress";
+/** Request header ("1"): the client can fetch a card directly from a signed Worker URL in `done.url` */
+export const CARD_DIRECT_HEADER = "x-phi-direct";
 export const CARD_PROGRESS_TYPE = "application/x-phi-card-progress";
 
-export type CardProgressDone = { mime: string; stats?: CardStats };
+export type CardProgressDone = {
+	mime: string;
+	stats?: CardStats;
+	url?: string;
+	etag?: string;
+};
 export type CardProgressError = { error?: string; code?: string };
 
 const PHASES = new Set<CardPhase>(["phib19", "render"]);

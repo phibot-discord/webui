@@ -20,6 +20,7 @@ import { illKey } from "@/server/ill";
 import { withDiscordUid } from "@/server/logger";
 import { pageMetadata } from "@/server/og-meta";
 import { diffChartsOf, playerProfileView } from "@/server/profile-view";
+import "@/app/styles/profile.css";
 import "@/app/styles/review.css";
 
 export const dynamic = "force-dynamic";
@@ -34,11 +35,12 @@ export default async function ProfilePage() {
 	const userId = session.user.id;
 	return withDiscordUid(userId, async () => {
 		const host = await getDataHost();
-		const [loaded, catalog, votes, { locale, m }] = await Promise.all([
+		const [loaded, catalog, votes, { locale, m }, links] = await Promise.all([
 			loadCardDesk(host, userId),
 			chartCatalog(),
 			loadTagVotes().catch(() => undefined),
 			getMessages(),
+			objectUrls(),
 		]);
 		if ("gate" in loaded) return loaded.gate;
 		let view = playerProfileView(
@@ -65,7 +67,6 @@ export default async function ProfilePage() {
 		const tabled = diffChartsOf(view.profile);
 		const jackets: Record<string, string> = {};
 		if (tabled.length) {
-			const links = await objectUrls();
 			for (const chart of tabled) {
 				if (jackets[chart.id]) continue;
 				const url = links(illKey(bareId(chart.id), "low"));

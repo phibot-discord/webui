@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	type AssetFile,
 	LINKED_PREFIXES,
@@ -82,6 +83,24 @@ function listed(fresh = false): Promise<Listing> {
 		),
 	);
 	return Promise.resolve(cached);
+}
+
+const serializedByFiles = new WeakMap<
+	AssetFile[],
+	{ base: string; json: string; etag: string }
+>();
+
+/** Pre-serialized JSON + ETag memoized per listing refresh for `/api/assets` */
+export async function listPublicAssetsPayload(
+	base: string,
+): Promise<{ json: string; etag: string }> {
+	const files = await listPublicAssets();
+	const hit = serializedByFiles.get(files);
+	if (hit && hit.base === base) return { json: hit.json, etag: hit.etag };
+	const json = JSON.stringify({ base, files });
+	const etag = createHash("sha256").update(json).digest("hex").slice(0, 16);
+	serializedByFiles.set(files, { base, json, etag });
+	return { json, etag };
 }
 
 /** The public trees for the files page, cut at LIST_MAX; memoised for 5 min */

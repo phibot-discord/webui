@@ -48,6 +48,41 @@ export function r2CacheConfig(): R2Config {
 	};
 }
 
+export type CardLinkConfig = {
+	base: string;
+	keyId: string;
+	keySecret: string;
+};
+
+/** Signed links to the dedicated card Worker (cards.phibot.dev), isolated from bucket S3 keys */
+export function cardLinkConfig(
+	env: Record<string, string | undefined> = process.env,
+): CardLinkConfig | undefined {
+	const base = normalizePublicBase(env.CLOUDFLARE_R2_CARD_LINK_BASE);
+	const keyId = env.CLOUDFLARE_R2_CARD_KEY_ID?.trim() || "";
+	const keySecret = env.CLOUDFLARE_R2_CARD_KEY_SECRET?.trim() || "";
+	if (!base || !keyId || !keySecret) return undefined;
+	return { base, keyId, keySecret };
+}
+
+export function cardLinksReady(
+	env: Record<string, string | undefined> = process.env,
+): boolean {
+	return Boolean(cardLinkConfig(env));
+}
+
+export function cardLinkOrigin(
+	env: Record<string, string | undefined> = process.env,
+): string | undefined {
+	const cfg = cardLinkConfig(env);
+	if (!cfg) return undefined;
+	try {
+		return new URL(cfg.base).origin;
+	} catch {
+		return undefined;
+	}
+}
+
 export function r2Ready(cfg = r2Config()): boolean {
 	if (cfg.publicBase) return true;
 	return r2WriteReady(cfg);

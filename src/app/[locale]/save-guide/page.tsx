@@ -1,3 +1,4 @@
+import "@/app/styles/bind.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -15,7 +16,7 @@ import { cloudSyncCaUrl, cloudSyncReady } from "@/phi/lib/cloud-sync";
 import { pageMetadata } from "@/server/og-meta";
 import { publicObjectUrl } from "@/server/r2";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
 	const { m } = await getMessages();

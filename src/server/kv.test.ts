@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import test from "node:test";
-import { connectKv, createKv, kvKeyLabel, type RemoteKv } from "./kv";
+import {
+	connectKv,
+	createKv,
+	kvKeyLabel,
+	kvProxyConfig,
+	type RemoteKv,
+	workerKvRemote,
+} from "./kv";
 
 function fakeRemote() {
 	const data = new Map<string, string>();
@@ -317,5 +325,120 @@ test("other keys are labelled as they are", () => {
 		"phi:webShare:AbCdEfGh1234",
 	]) {
 		assert.equal(kvKeyLabel(key), key);
+	}
+});
+
+test("kvProxyConfig respects PHI_KV_PROXY_URL=off and requires PHI_PROXY_KEY", () => {
+	assert.equal(kvProxyConfig({}), undefined);
+	assert.deepEqual(kvProxyConfig({ PHI_PROXY_KEY: "secret" }), {
+		base: "https://sync.phibot.dev",
+		key: "secret",
+	});
+	assert.equal(
+		kvProxyConfig({ PHI_PROXY_KEY: "secret", PHI_KV_PROXY_URL: "off" }),
+		undefined,
+	);
+	assert.deepEqual(
+		kvProxyConfig({
+			PHI_PROXY_KEY: "secret",
+			PHI_KV_PROXY_URL: "https://custom.test/",
+		}),
+		{ base: "https://custom.test", key: "secret" },
+	);
+});
+
+test("workerKvRemote uses Worker gateway when marked with x-phi-kv: 1 and falls back cleanly on unmarked 404 or 503", async () => {
+	const store = new Map<string, { value: string; metadata?: unknown }>();
+	let mode: "ok" | "unmarked404" | "down" = "ok";
+	const server = createServer((req, res) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			if (mode === "unmarked404") {
+				res.statusCode = 404;
+				res.end("not found");
+				return;
+			}
+			if (mode === "down") {
+				res.statusCode = 503;
+				res.setHeader("x-phi-kv", "1");
+				res.end("down");
+				return;
+			}
+			res.setHeader("x-phi-kv", "1");
+			const url = new URL(req.url ?? "/", "http://127.0.0.1");
+			const k = url.searchParams.get("k") ?? "";
+			if (req.method === "GET" && url.pathname === "/kv/get") {
+				const hit = store.get(k);
+				if (!hit) {
+					res.statusCode = 404;
+					res.end();
+					return;
+				}
+				res.end(hit.value);
+				return;
+			}
+			if (req.method === "PUT" && url.pathname === "/kv/put") {
+				const rawMeta = req.headers["x-kv-meta"];
+				const metadata =
+					typeof rawMeta === "string"
+						? JSON.parse(Buffer.from(rawMeta, "base64url").toString("utf8"))
+						: undefined;
+				store.set(k, {
+					value: Buffer.concat(chunks).toString("utf8"),
+					metadata,
+				});
+				res.statusCode = 204;
+				res.end();
+				return;
+			}
+			if (req.method === "DELETE" && url.pathname === "/kv/del") {
+				store.delete(k);
+				res.statusCode = 204;
+				res.end();
+				return;
+			}
+			if (req.method === "GET" && url.pathname === "/kv/list") {
+				const prefix = url.searchParams.get("prefix") ?? "";
+				const keys = [...store.entries()]
+					.filter(([name]) => name.startsWith(prefix))
+					.map(([name, e]) => ({ name, metadata: e.metadata }));
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ keys }));
+				return;
+			}
+			res.statusCode = 404;
+			res.end();
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as { port: number };
+	try {
+		const fallback = fakeRemote();
+		fallback.data.set("phi:fb", '{"d":"from-rest"}');
+		const proxy = workerKvRemote(
+			{ base: `http://127.0.0.1:${port}`, key: "k" },
+			fallback.remote,
+		);
+		// Worker handles full round-trip with 0 fallback calls
+		assert.equal(await proxy.getRaw("phi:a"), undefined);
+		await proxy.putRaw("phi:a", '{"d":"edge"}', 120, {
+			metadata: JSON.stringify({ n: 1 }),
+		});
+		assert.equal(await proxy.getRaw("phi:a"), '{"d":"edge"}');
+		assert.deepEqual(await proxy.listRaw("phi:"), [
+			{ name: "phi:a", metadata: { n: 1 } },
+		]);
+		await proxy.delRaw("phi:a");
+		assert.equal(await proxy.getRaw("phi:a"), undefined);
+		assert.equal(fallback.calls.get, 0);
+
+		// Unmarked 404 (older Worker before /kv/* deploy) falls back to REST instead of returning undefined
+		mode = "unmarked404";
+		assert.equal(await proxy.getRaw("phi:fb"), '{"d":"from-rest"}');
+		assert.equal(fallback.calls.get, 1);
+	} finally {
+		server.closeAllConnections();
+		server.close();
 	}
 });

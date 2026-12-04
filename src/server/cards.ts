@@ -37,7 +37,10 @@ import {
 	type CachedCard,
 	type CardSlot,
 	cacheKey,
+	cardDownloadFilename,
 	cardEtag,
+	cardR2Keys,
+	isCardStored,
 	readCachedHeight,
 	readCachedPng,
 	writeCachedHeight,
@@ -59,12 +62,14 @@ import {
 	type SongLevel,
 } from "./card-kinds";
 import { dataTimeoutMs, heightInputs, paintTimeoutMs } from "./card-paint-plan";
+import { cardLink } from "./card-store";
 import { getDataHost } from "./data-host";
 import { getHost, type WebHost } from "./host";
 import { etagMatches } from "./http";
 import { prefetchIlls } from "./ill";
 import { logger, withDiscordUid } from "./logger";
 import { r2ErrorSince } from "./r2";
+import { cardLinksReady } from "./r2-base";
 import { withTimeout } from "./render-lock";
 import { formatExt, formatMime } from "./sdk";
 import { foolsPending, loadedLevelsRevision } from "./song-info";
@@ -83,6 +88,8 @@ export const CARD_FILE_EXT = formatExt(CARD_DISPLAY.format);
 
 type RenderOk = {
 	bytes: Buffer;
+	link?: string;
+	downloadLink?: string;
 	etag: string;
 	mime?: string;
 	stats: CardStats;
@@ -104,6 +111,8 @@ type CardRenderOpts = {
 	showRecordStats?: boolean;
 	stddevExcludeP3?: boolean;
 	download?: boolean;
+	direct?: boolean;
+	linkCacheControl?: string;
 	epoch?: string;
 	style?: string;
 	chart?: string;
@@ -142,6 +151,8 @@ type CardPrep = {
 	slot: CardSlot;
 	prepMs: number;
 	fresh: boolean;
+	direct: boolean;
+	linkCacheControl: string;
 };
 
 async function prepareCardCache(
@@ -227,6 +238,36 @@ async function prepareCardCache(
 		heightId: cardEtag(cardCacheParts(cacheInput, "height")),
 		prepMs: Math.round(performance.now() - started),
 		fresh: opts.fresh === true,
+		direct: opts.direct === true && cardLinksReady(),
+		linkCacheControl: opts.linkCacheControl ?? "private, max-age=3600",
+	};
+}
+
+function linkResult(
+	prep: CardPrep,
+	store: "mem" | "r2",
+	cacheMs: number,
+): RenderOk | undefined {
+	const r2Key = cardR2Keys(prep.slot).key;
+	const link = cardLink(r2Key, { cacheControl: prep.linkCacheControl });
+	if (!link) return undefined;
+	const downloadLink = cardLink(r2Key, {
+		cacheControl: prep.linkCacheControl,
+		filename: cardDownloadFilename(prep.kind, CARD_FILE_EXT),
+	});
+	return {
+		bytes: Buffer.alloc(0),
+		link,
+		downloadLink,
+		etag: prep.etag,
+		mime: DISPLAY_MIME,
+		stats: {
+			cache: "hit",
+			store,
+			prepMs: prep.prepMs,
+			cacheMs,
+			totalMs: Math.round(performance.now() - prep.started),
+		},
 	};
 }
 
@@ -329,7 +370,23 @@ async function sharedCard(
 ): Promise<RenderOk | BoundErr> {
 	const tMem = performance.now();
 	const hot = await readCachedPng(prep.key, { durable: false });
-	if (hot) return hitResult(prep, hot, Math.round(performance.now() - tMem));
+	if (hot) {
+		if (prep.direct) {
+			const state = await isCardStored(prep.slot, { fresh: prep.fresh });
+			if (state === "stored") {
+				const linked = linkResult(
+					prep,
+					"mem",
+					Math.round(performance.now() - tMem),
+				);
+				if (linked) return linked;
+			}
+			if (state === "absent") {
+				void writeCachedPng(prep.key, hot.bytes, { slot: prep.slot });
+			}
+		}
+		return hitResult(prep, hot, Math.round(performance.now() - tMem));
+	}
 	if (prep.fresh) heldCards.delete(prep.key);
 	const held = heldCards.get(prep.key);
 	if (held) return heldResult(prep, held, Math.round(performance.now() - tMem));
@@ -342,7 +399,26 @@ async function sharedCard(
 	const tWait = performance.now();
 	const out = await job;
 	if (!joined || "error" in out) return out;
-	return { ...out, stats: joinedStats(prep, out.stats, tWait) };
+	const stats = joinedStats(prep, out.stats, tWait);
+	if (out.link && !prep.direct) {
+		const filled = await readCachedPng(prep.key, { slot: prep.slot });
+		if (filled) {
+			return {
+				...out,
+				link: undefined,
+				downloadLink: undefined,
+				bytes: filled.bytes,
+				stats,
+			};
+		}
+	}
+	if (!out.link && prep.direct && out.stats.cache === "hit" && !out.transient) {
+		if ((await isCardStored(prep.slot)) === "stored") {
+			const linked = linkResult(prep, out.stats.store ?? "r2", stats.cacheMs);
+			if (linked) return { ...linked, stats };
+		}
+	}
+	return { ...out, stats };
 }
 
 function joinedStats(
@@ -374,8 +450,18 @@ async function lookupOrPaint(
 			);
 		});
 	});
-	const cached = await readCachedCard(prep);
-	if (cached) return cached;
+	if (prep.direct) {
+		const state = await isCardStored(prep.slot, { fresh: prep.fresh });
+		if (state === "stored") {
+			const cacheMs = Math.round(performance.now() - tCache);
+			logger.info(`card cache hit ${prep.kind} ${RENDER_VERSION} r2`);
+			const linked = linkResult(prep, "r2", cacheMs);
+			if (linked) return linked;
+		}
+	} else {
+		const cached = await readCachedCard(prep);
+		if (cached) return cached;
+	}
 	logger.info(`card cache miss ${prep.kind} ${RENDER_VERSION}`);
 	// Only a render needs the height; the read overlaps buildCardData
 	const cachedHeight = settleable(

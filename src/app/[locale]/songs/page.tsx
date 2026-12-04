@@ -1,5 +1,5 @@
+import "@/app/styles/songs.css";
 import type { Metadata } from "next";
-import { auth } from "@/auth";
 import {
 	SongLookup,
 	type SongLookupExample,
@@ -12,7 +12,7 @@ import { ALIAS_MAX_LEN } from "@/server/aliases";
 import { songCatalog } from "@/server/charts";
 import { pageMetadata } from "@/server/og-meta";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 1800;
 
 const SHOWN = 20;
 const EXAMPLES = ["无限光", "ASA", "Ad"];
@@ -37,15 +37,8 @@ export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("songs", { path: "/songs" });
 }
 
-export default async function SongsPage({
-	searchParams,
-}: {
-	searchParams: Promise<{ q?: string | string[] }>;
-}) {
-	const raw = (await searchParams).q;
-	const q = (Array.isArray(raw) ? raw[0] : raw)?.trim().slice(0, ALIAS_MAX_LEN);
-	const session = await auth();
-	let initial: SongLookupInitial;
+export default async function SongsPage() {
+	let initial: SongLookupInitial = { q: "", total: 0, hits: [] };
 	let all: SongRow[] = [];
 	let examples: SongLookupExample[] = EXAMPLES.map((text) => ({
 		q: text,
@@ -53,19 +46,13 @@ export default async function SongsPage({
 	}));
 	try {
 		const { list } = await songCatalog();
-		const found = q ? rankSongs(list, q, { limit: list.length }) : [];
-		initial = {
-			q: q ?? "",
-			total: found.length,
-			hits: found.slice(0, SHOWN),
-		};
 		all = allSongs(list);
 		examples = EXAMPLES.map((text) => ({
 			q: text,
 			songs: rankSongs(list, text, { exact: true }).map((hit) => hit.song.song),
 		}));
 	} catch {
-		initial = { q: q ?? "", total: 0, hits: [], failed: true };
+		initial = { q: "", total: 0, hits: [], failed: true };
 	}
 	return (
 		<main id="content" className="page songs-page">
@@ -75,7 +62,6 @@ export default async function SongsPage({
 				all={all}
 				shown={SHOWN}
 				maxLength={ALIAS_MAX_LEN}
-				signedIn={Boolean(session?.user?.id)}
 			/>
 		</main>
 	);

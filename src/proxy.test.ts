@@ -72,7 +72,8 @@ const SIGNED_IN = { cookie: "authjs.session-token=abc" };
 test("a bare page is served from the English segment", async () => {
 	for (const [path, want] of [
 		["/songs", "/en/songs"],
-		["/files?view=timeline", "/en/files?view=timeline"],
+		["/files?view=collection&q=alpa", "/en/files?view=collection&q=alpa"],
+		["/files?view=timeline", "/en/files-static/timeline?view=timeline"],
 	] as const) {
 		const res = await send(path);
 		assert.equal(isRewrite(res), true, path);
@@ -123,6 +124,33 @@ test("the landing with a session, a query or a POST stays dynamic", async () => 
 	}
 	const zh = await send("/zh?next=%2Fzh%2Fme");
 	assert.equal(isRewrite(zh), false);
+});
+
+test("clean public pages rewrite transparently to their ISR targets across locales", async () => {
+	for (const [path, want] of [
+		["/files", "/en/files-static"],
+		["/zh/files?view=pv", "/zh/files-static/pv?view=pv"],
+		["/tiers?l=15", "/en/tiers-level/15?l=15"],
+		["/versions", "/en/versions-public"],
+		["/ja/guess", "/ja/guess-daily/jacket"],
+		[
+			"/songs/Glaciaxion.0?dare=dare1",
+			"/en/songs-live/Glaciaxion.0?dare=dare1",
+		],
+	] as const) {
+		const res = await send(path);
+		assert.equal(isRewrite(res), true, path);
+		assert.equal(target(getRewrittenUrl(res)), want, path);
+	}
+	// Signed-in /versions and /guess stay on their dynamic routes
+	assert.equal(
+		target(getRewrittenUrl(await send("/versions", "GET", SIGNED_IN))),
+		"/en/versions",
+	);
+	assert.equal(
+		target(getRewrittenUrl(await send("/guess", "GET", SIGNED_IN))),
+		"/en/guess",
+	);
 });
 
 test("locale redirects still come before the static landing", async () => {

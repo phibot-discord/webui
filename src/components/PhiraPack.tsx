@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { ChartSearch, useChartCatalog } from "@/components/ChartSearch";
 import {
 	ArrowCounterClockwise,
@@ -22,6 +23,7 @@ import {
 	type PackLevel,
 	packLevelName,
 } from "@/lib/chart-catalog";
+import { corsUrl } from "@/lib/chart-player/base";
 import { PHIRA_MP_SERVER } from "@/lib/site";
 import type { Era } from "@/server/history";
 
@@ -122,7 +124,7 @@ function PhiraMp({ onSay }: { onSay: (text: string) => void }) {
 	);
 }
 
-export function PhiraPack({ initialId }: { initialId?: string }) {
+function PhiraPackInner({ initialId }: { initialId?: string }) {
 	const { m } = useI18n();
 	const t = m.phira;
 	const catalog = useChartCatalog("fools");
@@ -239,10 +241,39 @@ export function PhiraPack({ initialId }: { initialId?: string }) {
 		setDownload(rank, { status: "busy", loaded: 0, total: 0 });
 		setSaid(`${t.downloading} ${label}`);
 		try {
-			const res = await fetch(
-				`/api/phira?id=${encodeURIComponent(picked.id)}&level=${rank}${ver ? `&ver=${encodeURIComponent(ver)}` : ""}`,
-				{ signal: ac.signal },
-			);
+			const query = `id=${encodeURIComponent(picked.id)}&level=${rank}${ver ? `&ver=${encodeURIComponent(ver)}` : ""}`;
+			let res: Response | undefined;
+			let file = `${picked.id}-${rank}.pez`;
+			const resolved = await fetch(`/api/phira?${query}&resolve=1`, {
+				signal: ac.signal,
+			});
+			if (!resolved.ok) {
+				setDownload(rank, {
+					status: "failed",
+					missing: resolved.status === 404,
+				});
+				setSaid(resolved.status === 404 ? t.missing : t.failed);
+				return;
+			}
+			const info = (await resolved.json()) as {
+				url?: string;
+				filename?: string;
+			};
+			if (info.filename) file = info.filename;
+			if (info.url) {
+				try {
+					const direct = await fetch(corsUrl(info.url), { signal: ac.signal });
+					if (direct.ok || direct.status === 404) res = direct;
+				} catch {
+					if (ac.signal.aborted) return;
+				}
+			}
+			if (!res) {
+				res = await fetch(`/api/phira?${query}&stream=1`, {
+					signal: ac.signal,
+				});
+				if (res.ok) file = fileNameOf(res, file);
+			}
 			if (!res.ok) {
 				setDownload(rank, { status: "failed", missing: res.status === 404 });
 				setSaid(res.status === 404 ? t.missing : t.failed);
@@ -268,7 +299,6 @@ export function PhiraPack({ initialId }: { initialId?: string }) {
 			} else {
 				chunks.push(new Uint8Array(await res.arrayBuffer()));
 			}
-			const file = fileNameOf(res, `${picked.id}-${rank}.pez`);
 			saveBlob(new Blob(chunks, { type: "application/octet-stream" }), file);
 			setDownload(rank, { status: "done", file });
 			setSaid(t.downloaded.replaceAll("{file}", file));
@@ -525,5 +555,20 @@ export function PhiraPack({ initialId }: { initialId?: string }) {
 			</section>
 			<Announce>{said}</Announce>
 		</>
+	);
+}
+
+function PhiraPackFromUrl() {
+	const raw = useSearchParams().get("song");
+	const initialId = raw?.trim().slice(0, 160) || undefined;
+	return <PhiraPackInner initialId={initialId} />;
+}
+
+export function PhiraPack({ initialId }: { initialId?: string }) {
+	if (initialId !== undefined) return <PhiraPackInner initialId={initialId} />;
+	return (
+		<Suspense fallback={<PhiraPackInner />}>
+			<PhiraPackFromUrl />
+		</Suspense>
 	);
 }

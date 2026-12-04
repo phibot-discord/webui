@@ -1,5 +1,6 @@
 import { leaderboardJson, parseLeaderboardQuery } from "@/phi/lib/leaderboard";
 import { chartCell } from "@/server/charts";
+import { unknownQueryRedirect } from "@/server/clean-query";
 import { codeError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
@@ -17,6 +18,14 @@ const BUDGET_MS = 6_000;
 
 /** Upstream trouble or too many uncached lookups is a 503, never a 500 */
 export async function GET(request: Request) {
+	const junk = unknownQueryRedirect(request, [
+		"chart",
+		"level",
+		"acc",
+		"minRks",
+		"maxRks",
+	]);
+	if (junk) return junk;
 	// Its own bucket: a page calling this repeatedly must not use up the IP's card renders
 	const limited = rateLimit({ ip: `lb:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");

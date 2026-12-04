@@ -11,6 +11,7 @@ import {
 	stripLocale,
 } from "@/lib/locale-path";
 import { servesStaticLanding } from "@/lib/static-landing";
+import { publicRouteRewrite } from "@/lib/static-routes";
 import { withDiscordUid } from "@/server/logger";
 
 const SIGNED_IN_ONLY = /^\/(?:me|account)(?:\/|$)/;
@@ -70,6 +71,13 @@ export async function proxy(req: NextRequest) {
 		})
 	)
 		return pass(segmentPath("/home", locale));
+	const publicTarget = publicRouteRewrite({
+		method: req.method,
+		bare,
+		search: req.nextUrl.searchParams,
+		cookies: new Map(req.cookies.getAll().map((c) => [c.name, c.value])),
+	});
+	if (publicTarget) return pass(segmentPath(publicTarget, locale));
 	if (!SIGNED_IN_ONLY.test(bare)) return pass();
 	const id = await cookieUserId(req);
 	return withDiscordUid(id, () => {

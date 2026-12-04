@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import {
 	type RefObject,
+	Suspense,
 	useDeferredValue,
 	useEffect,
 	useId,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { ChartJukebox, type JukeEntry } from "@/components/ChartJukebox";
 import Link from "@/components/LocaleLink";
+import { useHeaderSession } from "@/components/useHeaderSession";
 import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -86,9 +88,17 @@ function keepStatus(filter: StatusFilter, mine: Row["mine"]) {
 	}
 }
 
+function ChartSearchSync({ onSearch }: { onSearch: (s: string) => void }) {
+	const urlSearch = useSearchParams().toString();
+	useEffect(() => {
+		onSearch(urlSearch);
+	}, [urlSearch, onSearch]);
+	return null;
+}
+
 export function ChartBrowser({
 	view,
-	mine,
+	mine: mineProp,
 	initial,
 }: {
 	view: BrowseView;
@@ -98,6 +108,9 @@ export function ChartBrowser({
 	const { m, locale } = useI18n();
 	const t = m.charts;
 	const ids = useId();
+	const session = useHeaderSession();
+	const [loadedMine, setLoadedMine] = useState<BrowseMine | null>(null);
+	const mine = mineProp ?? loadedMine;
 	const [q, setQ] = useState(initial.q);
 	const [levels, setLevels] = useState<Set<LevelKind>>(
 		() => new Set(initial.levels),
@@ -130,7 +143,20 @@ export function ChartBrowser({
 		sort,
 	});
 	const written = useRef(search);
-	const urlSearch = useSearchParams().toString();
+	const [urlSearch, setUrlSearch] = useState(search);
+
+	useEffect(() => {
+		if (mineProp !== null || !session.signedIn) return;
+		const ac = new AbortController();
+		fetch("/api/me/scores", { signal: ac.signal })
+			.then(async (res) => {
+				if (!res.ok) return;
+				const body = (await res.json()) as { mine?: BrowseMine | null };
+				if (!ac.signal.aborted && body.mine) setLoadedMine(body.mine);
+			})
+			.catch(() => undefined);
+		return () => ac.abort();
+	}, [mineProp, session.signedIn]);
 
 	useEffect(() => {
 		if (search === written.current) return;
@@ -296,6 +322,9 @@ export function ChartBrowser({
 
 	return (
 		<>
+			<Suspense fallback={null}>
+				<ChartSearchSync onSearch={setUrlSearch} />
+			</Suspense>
 			<div className="cb-filters">
 				<div className="field field-col cb-q">
 					<label className="field-label" htmlFor={`${ids}-q`}>

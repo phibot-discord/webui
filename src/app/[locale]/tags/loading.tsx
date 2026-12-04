@@ -1,3 +1,4 @@
+import "@/app/styles/tags.css";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { getMessages } from "@/i18n/server";
 

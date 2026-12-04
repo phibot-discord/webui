@@ -5,7 +5,7 @@ import { browseView } from "@/server/chart-browse";
 import { chartCatalog } from "@/server/charts";
 import { pageMetadata } from "@/server/og-meta";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("timing", { path: "/timing" });

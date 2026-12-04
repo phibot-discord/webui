@@ -66,6 +66,8 @@ type HydrateOpts = {
 	cacheRoot: string;
 	files?: readonly string[];
 	prefix?: string;
+	/** Optional gate awaited before fetching an individual info file (e.g. KV read before notesInfo.json) */
+	beforeDownload?: (name: string) => Promise<void>;
 };
 
 let gitRevision = BUNDLED;
@@ -328,6 +330,7 @@ export async function hydrateSongInfo(
 			files
 				.filter((name) => !batch.got.has(name))
 				.map(async (name) => {
+					if (opts.beforeDownload) await opts.beforeDownload(name);
 					const buf = await opts.getObject(prefix ? `${prefix}/${name}` : name);
 					if (!buf?.byteLength) return;
 					batch.got.set(name, buf);
@@ -512,8 +515,9 @@ async function refresh(): Promise<void> {
 	if (!skipRemote) {
 		// Read alongside the catalog files; only the first refresh waits for it
 		const fools = syncFools();
-		// KV first: a notesInfo.json downloaded after this read is at least as new as its csv
-		const kv = await readKvInfoFile();
+		// Overlap KV with `_sync/info.json` and non-notes downloads; still gate `notesInfo.json`
+		// on `kvJob` so a fresh `notesInfo.json` download is strictly newer than the KV csv
+		const kvJob = readKvInfoFile();
 		let hydrated: HydrateResult | undefined;
 		if (r2Ready()) {
 			try {
@@ -521,6 +525,9 @@ async function refresh(): Promise<void> {
 					getObject: (key) => fetchR2Object(key, infoFetchOpts(key)),
 					assetsDir: assetsDir(),
 					cacheRoot: CACHE_ROOT,
+					beforeDownload: async (name) => {
+						if (name === "notesInfo.json") await kvJob;
+					},
 				});
 				if (result.phigros || result.phigrosVerNum != null) {
 					applyPhiVersion({
@@ -541,6 +548,7 @@ async function refresh(): Promise<void> {
 				);
 			}
 		}
+		const kv = await kvJob;
 		if (kv) await applyKvLevels(kv, hydrated);
 		await fools;
 		checkedAt = now;

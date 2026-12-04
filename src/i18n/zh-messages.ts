@@ -1371,6 +1371,7 @@ export const zh: ClientMessages = {
 		rate_limit: "请求过于频繁，请稍等一分钟",
 		share_not_found: "分享链接不存在",
 		render_failed: "无法生成这张成绩图",
+		reload_needed: "页面版本已过期，请刷新页面后再查看成绩图",
 		already_bound: "已经绑定过账号 请先解绑",
 		invalid_token: "这不是 25 位 sessionToken",
 		qr_busy: "已有扫码绑定正在进行",

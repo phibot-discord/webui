@@ -1,5 +1,7 @@
+import "@/app/styles/card-view.css";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { preconnect } from "react-dom";
 import { auth } from "@/auth";
 import { CardNav } from "@/components/CardNav";
 import { CardStage } from "@/components/CardStage";
@@ -22,6 +24,7 @@ import { clampCount, isCardKind, parseSongLevel } from "@/server/card-kinds";
 import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { pageOg } from "@/server/og-meta";
+import { cardLinkOrigin } from "@/server/r2-base";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +74,8 @@ export default async function KindPage({
 		const tagged = counted && kind !== "ct30";
 		const player = desk.title;
 		const rks = desk.rks;
+		const cardOrigin = cardLinkOrigin();
+		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 
 		return (
 			<Desk {...desk} nav={<CardNav current={kind} />}>

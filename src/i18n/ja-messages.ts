@@ -1467,6 +1467,8 @@ export const ja: ClientMessages = {
 		rate_limit: "リクエストが多すぎます。1 分ほど待ってください。",
 		share_not_found: "共有リンクが見つかりません",
 		render_failed: "このカードを描画できませんでした。",
+		reload_needed:
+			"ページが古くなっています。再読み込みしてからカードを表示してください。",
 		already_bound:
 			"すでにアカウントが連携されています。先に連携を解除してください。",
 		invalid_token: "25 文字の sessionToken ではありません。",

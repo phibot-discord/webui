@@ -1,6 +1,6 @@
 import { negotiateLocale } from "@/i18n/config";
 import { cookieLocale, localeSetCookie } from "@/i18n/server";
-import { CARD_PROGRESS_HEADER } from "@/lib/card-progress";
+import { CARD_DIRECT_HEADER, CARD_PROGRESS_HEADER } from "@/lib/card-progress";
 import { parsePhiLocale } from "@/phi/lib/card-i18n";
 import { authed } from "@/server/authed";
 import { cardDownloadFilename } from "@/server/cache";
@@ -21,6 +21,7 @@ import {
 	localizedRetryAfter,
 } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
+import { cardLinksReady } from "@/server/r2-base";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,9 @@ export async function GET(
 		const download = url.searchParams.get("download") === "1";
 		const acceptLanguage = request.headers.get("accept-language");
 		const uiCookie = cookieLocale(request.headers);
+		const wantsProgress =
+			!download && request.headers.get(CARD_PROGRESS_HEADER) === "1";
+		const wantsDirect = request.headers.get(CARD_DIRECT_HEADER) === "1";
 		const opts: Parameters<typeof renderCard>[2] = {
 			count,
 			locale:
@@ -61,14 +65,69 @@ export async function GET(
 			showRecordStats: stats === "1" ? true : stats === "0" ? false : undefined,
 			stddevExcludeP3: sdP3 === "1" ? true : sdP3 === "0" ? false : undefined,
 			download,
+			direct: cardLinksReady(),
+			linkCacheControl: "private, max-age=3600",
 			epoch: url.searchParams.get("epoch") ?? undefined,
 			style: url.searchParams.get("style") ?? undefined,
 			chart: url.searchParams.get("chart") ?? undefined,
 			level: url.searchParams.get("level") ?? undefined,
 			fresh: wantsReload(request.headers),
 		};
+		const withLocaleCookie = (res: Response, uiLocale?: string) => {
+			if (
+				!uiCookie &&
+				uiLocale &&
+				(uiLocale === "en" || uiLocale === "zh" || uiLocale === "ja")
+			) {
+				res.headers.append("Set-Cookie", localeSetCookie(uiLocale));
+			}
+			return res;
+		};
 		const respond = async (result: Awaited<ReturnType<typeof renderCard>>) => {
 			if ("error" in result) return localizedRenderError(result);
+			if (result.link) {
+				if (download) {
+					const res = new Response(null, {
+						status: 302,
+						headers: {
+							Location: result.downloadLink ?? result.link,
+							"Cache-Control": "private, no-store",
+							Vary: "Cookie",
+							"X-Phi-Render": RENDER_VERSION,
+						},
+					});
+					return withLocaleCookie(res, result.uiLocale);
+				}
+				if (wantsProgress) {
+					if (!wantsDirect) return localizedError(409, "reload_needed");
+					const s = paintStream();
+					const headers = new Headers({
+						Vary: "Cookie",
+						"X-Phi-Render": RENDER_VERSION,
+					});
+					if (!uiCookie && result.uiLocale) {
+						headers.append("Set-Cookie", localeSetCookie(result.uiLocale));
+					}
+					const res = s.response(headers);
+					s.done({
+						url: result.link,
+						etag: result.etag,
+						mime: result.mime,
+						stats: result.stats,
+					});
+					return res;
+				}
+				const res = new Response(null, {
+					status: 302,
+					headers: {
+						Location: result.link,
+						"Cache-Control": "private, no-store",
+						Vary: "Cookie",
+						"X-Phi-Render": RENDER_VERSION,
+					},
+				});
+				return withLocaleCookie(res, result.uiLocale);
+			}
 			const res = cardResultResponse(result, {
 				cacheControl: result.transient ? "no-store" : PRIVATE_CACHE,
 				filename: download
@@ -77,12 +136,9 @@ export async function GET(
 				renderVersion: RENDER_VERSION,
 			});
 			// Pages pick the chrome locale from this cookie only; seed it from the notes we just read
-			if (!uiCookie && result.uiLocale) {
-				res.headers.append("Set-Cookie", localeSetCookie(result.uiLocale));
-			}
-			return res;
+			return withLocaleCookie(res, result.uiLocale);
 		};
-		if (download || request.headers.get(CARD_PROGRESS_HEADER) !== "1") {
+		if (!wantsProgress) {
 			return respond(await renderCard(userId, kind, opts));
 		}
 		return new Promise<Response>((resolve) => {
@@ -106,7 +162,12 @@ export async function GET(
 						return;
 					}
 					if (!("error" in result)) {
-						stream.done(result);
+						stream.done({
+							bytes: result.bytes,
+							mime: result.mime,
+							stats: result.stats,
+							etag: result.transient ? undefined : result.etag,
+						});
 						return;
 					}
 					const body = await localizedErrorBody(result).catch(() => ({

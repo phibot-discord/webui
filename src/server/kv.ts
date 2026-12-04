@@ -332,10 +332,176 @@ function localRemote(): RemoteKv {
 	};
 }
 
+const DEFAULT_KV_PROXY_URL = "https://sync.phibot.dev";
+const KV_PROXY_MARKER = "x-phi-kv";
+const KV_PROXY_PAUSE_MS = 60_000;
+const KV_PROXY_UNDEPLOYED_MS = 5 * 60_000;
+
+export type KvProxyConfig = { base: string; key: string };
+
+export function kvProxyConfig(
+	env: Record<string, string | undefined> = process.env,
+): KvProxyConfig | undefined {
+	const raw = env.PHI_KV_PROXY_URL?.trim() ?? "";
+	if (raw === "off" || raw === "none") return undefined;
+	const key = env.PHI_PROXY_KEY?.trim() ?? "";
+	if (!key) return undefined;
+	const base = (raw || DEFAULT_KV_PROXY_URL).replace(/\/+$/, "");
+	return { base, key };
+}
+
+class KvProxySkip extends Error {
+	pauseMs: number;
+	constructor(message: string, pauseMs: number) {
+		super(message);
+		this.pauseMs = pauseMs;
+	}
+}
+
+/** Routes KV reads/writes/lists through the edge Worker binding (sync.phibot.dev) with automatic REST fallback */
+export function workerKvRemote(
+	proxy: KvProxyConfig,
+	fallback: RemoteKv,
+): RemoteKv {
+	const authHeaders = { "x-phi-proxy-key": proxy.key };
+	let pausedUntil = 0;
+
+	const run = async <T>(
+		op: string,
+		call: () => Promise<T>,
+		onFallback: () => Promise<T>,
+	): Promise<T> => {
+		if (Date.now() < pausedUntil) return onFallback();
+		try {
+			return await call();
+		} catch (err) {
+			const pauseMs =
+				err instanceof KvProxySkip ? err.pauseMs : KV_PROXY_PAUSE_MS;
+			if (Date.now() >= pausedUntil) {
+				logger.warn(
+					`kv proxy paused ${Math.round(pauseMs / 1000)}s (${op}): ${err instanceof Error ? err.message : err}`,
+				);
+			}
+			pausedUntil = Date.now() + pauseMs;
+			return onFallback();
+		}
+	};
+
+	const checkResponse = (
+		res: { status: number; headers: { get: (name: string) => string | null } },
+		op: string,
+	) => {
+		if (res.headers.get(KV_PROXY_MARKER) !== "1") {
+			throw new KvProxySkip(
+				`${op} missing ${KV_PROXY_MARKER} (${res.status})`,
+				KV_PROXY_UNDEPLOYED_MS,
+			);
+		}
+		if (res.status >= 500 || res.status === 401 || res.status === 403) {
+			throw new KvProxySkip(`${op} ${res.status}`, KV_PROXY_PAUSE_MS);
+		}
+	};
+
+	return {
+		label: `${fallback.label} (worker)`,
+		getRaw: (key) =>
+			run(
+				`GET ${kvKeyLabel(key)}`,
+				async () => {
+					const res = await cfFetch(
+						`${proxy.base}/kv/get?k=${encodeURIComponent(key)}`,
+						{ headers: authHeaders, timeoutMs: 4_000 },
+					);
+					checkResponse(res, "GET");
+					if (res.status === 404) return undefined;
+					if (!res.ok) await cfFail(res, `KV proxy GET ${kvKeyLabel(key)}`);
+					return (await res.text()) || undefined;
+				},
+				() => fallback.getRaw(key),
+			),
+		putRaw: (key, value, ttlSec, opts) =>
+			run(
+				`PUT ${kvKeyLabel(key)}`,
+				async () => {
+					const params = new URLSearchParams({ k: key });
+					if (ttlSec) params.set("ttl", String(ttlSec));
+					const headers: Record<string, string> = {
+						...authHeaders,
+						"Content-Type": "text/plain; charset=utf-8",
+					};
+					if (opts?.metadata != null) {
+						headers["x-kv-meta"] = Buffer.from(opts.metadata, "utf8").toString(
+							"base64url",
+						);
+					}
+					const res = await cfFetch(`${proxy.base}/kv/put?${params}`, {
+						method: "PUT",
+						headers,
+						body: value,
+						background: opts?.background,
+						timeoutMs: 5_000,
+					});
+					checkResponse(res, "PUT");
+					if (!res.ok) await cfFail(res, `KV proxy PUT ${kvKeyLabel(key)}`);
+				},
+				() => fallback.putRaw(key, value, ttlSec, opts),
+			),
+		delRaw: (key) =>
+			run(
+				`DELETE ${kvKeyLabel(key)}`,
+				async () => {
+					const res = await cfFetch(
+						`${proxy.base}/kv/del?k=${encodeURIComponent(key)}`,
+						{ method: "DELETE", headers: authHeaders, timeoutMs: 4_000 },
+					);
+					checkResponse(res, "DELETE");
+					if (!res.ok) await cfFail(res, `KV proxy DELETE ${kvKeyLabel(key)}`);
+				},
+				() => fallback.delRaw(key),
+			),
+		listRaw: (prefix) =>
+			run(
+				"LIST",
+				async () => {
+					const items: KvListItem[] = [];
+					let cursor = "";
+					for (;;) {
+						const params = new URLSearchParams();
+						if (prefix) params.set("prefix", prefix);
+						if (cursor) params.set("cursor", cursor);
+						const res = await cfFetch(`${proxy.base}/kv/list?${params}`, {
+							headers: authHeaders,
+							timeoutMs: 6_000,
+						});
+						checkResponse(res, "LIST");
+						if (!res.ok) await cfFail(res, "KV proxy LIST");
+						const body = (await res.json()) as {
+							keys?: KvListItem[];
+							cursor?: string;
+						};
+						for (const item of body.keys || []) {
+							items.push({ name: item.name, metadata: item.metadata });
+						}
+						if (!body.cursor) break;
+						cursor = body.cursor;
+					}
+					return items;
+				},
+				() => fallback.listRaw(prefix),
+			),
+	};
+}
+
+function defaultRemote(cfg: KvConfig): RemoteKv {
+	const rest = restRemote(cfg);
+	const proxy = kvProxyConfig();
+	return proxy ? workerKvRemote(proxy, rest) : rest;
+}
+
 /** No KV LIST on connect: a LIST per cold start is a wasted API call; the first read reports problems */
 export async function connectKv(
 	cfg: KvConfig,
-	remote: (cfg: KvConfig) => RemoteKv = restRemote,
+	remote: (cfg: KvConfig) => RemoteKv = defaultRemote,
 	fresh?: FreshHooks,
 ): Promise<KvBundle> {
 	if (localDataMode()) {

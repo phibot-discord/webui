@@ -1,3 +1,4 @@
+import "@/app/styles/phira.css";
 import type { Metadata } from "next";
 import { Figure } from "@/components/Figure";
 import { PhiraPack } from "@/components/PhiraPack";
@@ -5,25 +6,19 @@ import { getMessages } from "@/i18n/server";
 import { fill } from "@/phi/lib/card-i18n";
 import { pageMetadata } from "@/server/og-meta";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "error";
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("phira", { path: "/phira" });
 }
 
-export default async function PhiraPage({
-	searchParams,
-}: {
-	searchParams: Promise<{ song?: string | string[] }>;
-}) {
-	const raw = (await searchParams).song;
-	const initialId = (Array.isArray(raw) ? raw[0] : raw)?.trim().slice(0, 160);
+export default async function PhiraPage() {
 	const { m } = await getMessages();
 	const f = m.figures;
 	return (
 		<main id="content" className="page page-split">
 			<div className="page-main">
-				<PhiraPack initialId={initialId || undefined} />
+				<PhiraPack />
 			</div>
 			<aside className="page-aside">
 				<Figure

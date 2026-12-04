@@ -3,11 +3,9 @@
 import { useRouter } from "next/navigation";
 import {
 	type KeyboardEvent,
-	type Ref,
 	useCallback,
 	useEffect,
 	useId,
-	useImperativeHandle,
 	useMemo,
 	useRef,
 	useState,
@@ -104,14 +102,12 @@ function revealWhenShown(to: URL) {
 	window.setTimeout(look, REVEAL_STEP_MS);
 }
 
-export type SearchHandle = { show: () => void };
-
 export function SearchPalette({
 	signedIn,
-	ref,
+	openTick = 0,
 }: {
 	signedIn: boolean;
-	ref?: Ref<SearchHandle>;
+	openTick?: number;
 }) {
 	const { m, locale } = useI18n();
 	const t = m.search;
@@ -135,11 +131,13 @@ export function SearchPalette({
 		setOpen(true);
 		setQ("");
 		setActive(0);
-		dialog.current?.showModal();
+		if (!dialog.current?.open) dialog.current?.showModal();
 		requestAnimationFrame(() => input.current?.focus());
 	}, []);
 
-	useImperativeHandle(ref, () => ({ show }), [show]);
+	useEffect(() => {
+		if (openTick > 0) show();
+	}, [openTick, show]);
 
 	useEffect(() => {
 		const onKey = (e: globalThis.KeyboardEvent) => {
@@ -474,44 +472,5 @@ export function SearchPalette({
 				</div>
 			) : null}
 		</dialog>
-	);
-}
-
-export function SearchTrigger({
-	onOpen,
-	className,
-}: {
-	onOpen: () => void;
-	className?: string;
-}) {
-	const t = useI18n().m.search;
-	const [mac, setMac] = useState(false);
-
-	useEffect(() => {
-		setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
-	}, []);
-
-	return (
-		<span className={className ? `sp-slot ${className}` : "sp-slot"}>
-			<button
-				type="button"
-				className="btn btn-quiet sp-trigger"
-				onClick={onOpen}
-				aria-haspopup="dialog"
-				aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
-			>
-				<span className="sp-icon">
-					<MagnifyingGlass size={18} weight="bold" aria-hidden />
-				</span>
-				<span className="sp-reveal">
-					<span className="sp-reveal-in">
-						<span className="sp-trigger-text">{t.open}</span>
-						<span className="sp-kbd" aria-hidden="true">
-							{mac ? "⌘ K" : "Ctrl K"}
-						</span>
-					</span>
-				</span>
-			</button>
-		</span>
 	);
 }

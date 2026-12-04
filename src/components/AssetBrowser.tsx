@@ -43,6 +43,7 @@ import {
 	type ChartSummary,
 	type PackLevelName,
 } from "@/lib/chart-catalog";
+import { corsUrl } from "@/lib/chart-player/base";
 import { looseFold, rankSongs } from "@/lib/song-search";
 
 const PAGE = 48;
@@ -181,9 +182,11 @@ function Thumb({ src, ext }: { src: string | undefined; ext: string }) {
 
 export function AssetBrowser({
 	sides = [],
+	indexUrl,
 	t,
 }: {
 	sides?: readonly AssetTab[];
+	indexUrl?: string;
 	t: Messages["files"];
 }) {
 	const { m } = useI18n();
@@ -211,17 +214,33 @@ export function AssetBrowser({
 		const ac = new AbortController();
 		setFailed(false);
 		if (retried.current) stateRef.current?.focus();
-		fetch("/api/assets", {
-			signal: ac.signal,
-			cache: attempt ? "reload" : "default",
-		})
-			.then(async (res) => {
-				if (!res.ok) throw new Error(String(res.status));
-				return (await res.json()) as { base?: string; files: AssetFile[] };
-			})
+		const loadJson = async (url: string) => {
+			const res = await fetch(url, {
+				signal: ac.signal,
+				cache: attempt ? "reload" : "default",
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			const body = (await res.json()) as { base?: string; files?: AssetFile[] };
+			if (!body.base || !Array.isArray(body.files) || !body.files.length) {
+				throw new Error("empty asset index");
+			}
+			return { base: body.base, files: body.files };
+		};
+		const load = async () => {
+			if (indexUrl) {
+				try {
+					return await loadJson(corsUrl(indexUrl));
+				} catch (err) {
+					if (err instanceof DOMException && err.name === "AbortError") {
+						throw err;
+					}
+				}
+			}
+			return loadJson("/api/assets");
+		};
+		load()
 			.then((body) => {
 				if (ac.signal.aborted) return;
-				if (!body.base) throw new Error("no public base");
 				setBase(body.base);
 				setFiles(body.files);
 			})
@@ -230,7 +249,7 @@ export function AssetBrowser({
 				if (!ac.signal.aborted) setFailed(true);
 			});
 		return () => ac.abort();
-	}, [attempt]);
+	}, [attempt, indexUrl]);
 
 	const [refreshToken, setRefreshToken] = useState<string | undefined>();
 	useEffect(() => setRefreshToken(readRefreshToken()), []);

@@ -7,6 +7,7 @@ import { localePath } from "@/lib/locale-path";
 
 export default function Link({
 	href,
+	prefetch = false,
 	...props
 }: ComponentProps<typeof NextLink>) {
 	const { locale } = useI18n();
@@ -17,5 +18,5 @@ export default function Link({
 					...href,
 					pathname: href.pathname && localePath(href.pathname, locale),
 				};
-	return <NextLink {...props} href={to} />;
+	return <NextLink {...props} prefetch={prefetch} href={to} />;
 }

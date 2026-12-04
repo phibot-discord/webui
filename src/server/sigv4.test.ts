@@ -3,6 +3,7 @@ import test from "node:test";
 import {
 	amzDate,
 	canonicalQuery,
+	presignV4,
 	type SigV4Request,
 	sha256Hex,
 	signV4,
@@ -75,5 +76,23 @@ test("the request date has no separators", () => {
 	assert.equal(
 		amzDate(new Date("2015-08-30T12:36:00.000Z")),
 		"20150830T123600Z",
+	);
+});
+
+test("AWS S3 presigned GET signs to its published signature", () => {
+	const query = presignV4({
+		method: "GET",
+		host: "examplebucket.s3.amazonaws.com",
+		path: "/test.txt",
+		region: "us-east-1",
+		service: "s3",
+		accessKeyId: "AKIAIOSFODNN7EXAMPLE",
+		secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+		amzDate: "20130524T000000Z",
+		expiresSec: 86400,
+	});
+	assert.equal(
+		query,
+		"X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20130524T000000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404",
 	);
 });

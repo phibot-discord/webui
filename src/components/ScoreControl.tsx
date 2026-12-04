@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChartSearch, useChartCatalog } from "@/components/ChartSearch";
 import { X } from "@/components/icons";
 import { Announce, useSettled } from "@/components/Tool";
@@ -93,7 +94,7 @@ function useChartRank(chart: ChartRef | undefined, acc: number | undefined) {
 	return [state, () => setAttempt((n) => n + 1)] as const;
 }
 
-export function ScoreControl({ initial }: { initial: ScoreControlInitial }) {
+function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 	const { m } = useI18n();
 	const t = m.score;
 	const catalog = useChartCatalog();
@@ -520,5 +521,28 @@ function ChartRank({ chart, acc }: { chart: ChartRef; acc: number }) {
 				</div>
 			)}
 		</>
+	);
+}
+
+function ScoreControlFromUrl() {
+	const sp = useSearchParams();
+	return (
+		<ScoreControlInner
+			initial={{
+				notes: sp.get("n") ?? undefined,
+				target: sp.get("s") ?? undefined,
+				mode: sp.get("mode") ?? undefined,
+				chart: sp.get("chart") ?? undefined,
+			}}
+		/>
+	);
+}
+
+export function ScoreControl({ initial }: { initial?: ScoreControlInitial }) {
+	if (initial) return <ScoreControlInner initial={initial} />;
+	return (
+		<Suspense fallback={<ScoreControlInner initial={{}} />}>
+			<ScoreControlFromUrl />
+		</Suspense>
 	);
 }

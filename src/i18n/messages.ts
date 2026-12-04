@@ -1015,6 +1015,7 @@ export type ClientMessages = ToolsMessages & {
 		rate_limit: string;
 		share_not_found: string;
 		render_failed: string;
+		reload_needed: string;
 		already_bound: string;
 		invalid_token: string;
 		qr_busy: string;
@@ -2489,6 +2490,8 @@ export const en: ClientMessages = {
 		rate_limit: "Too many requests. Wait a minute.",
 		share_not_found: "This share link does not exist.",
 		render_failed: "Could not render this card.",
+		reload_needed:
+			"This page is out of date. Reload the page to view this card.",
 		already_bound: "An account is already bound. Unbind first.",
 		invalid_token: "That is not a 25-character sessionToken.",
 		qr_busy: "A QR bind is already running.",
