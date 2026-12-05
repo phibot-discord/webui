@@ -45,17 +45,22 @@ test("storage that throws reads as unavailable and a dismissal is dropped", () =
 	}
 });
 
-test("every item reads in both languages and links only inside the site", () => {
+test("every item reads in en, zh and ja and links only inside the site", () => {
 	assert.ok(CHANGELOG.version.trim());
 	assert.match(CHANGELOG.date, /^\d{4}-\d{2}-\d{2}$/);
 	const sections = CHANGELOG_RELEASES.flatMap((r) => r.sections);
 	const items = sections.flatMap((s) => s.items);
 	assert.ok(items.length >= 10);
 	for (const section of sections) {
-		assert.ok(section.heading.en && section.heading.zh);
+		assert.ok(
+			section.heading.en.trim() &&
+				section.heading.zh.trim() &&
+				section.heading.ja.trim(),
+			section.heading.en,
+		);
 	}
 	for (const item of items) {
-		assert.ok(item.en.trim() && item.zh.trim(), item.en);
+		assert.ok(item.en.trim() && item.zh.trim() && item.ja.trim(), item.en);
 		if (item.href) assert.match(item.href, /^\/(?!\/)/, item.href);
 	}
 });

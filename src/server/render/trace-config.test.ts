@@ -93,6 +93,13 @@ test("every other route drops the render fonts and templates", () => {
 	assert.deepEqual(renderOnly, ["phi-assets/html/**", "src/fonts/**"]);
 });
 
+test("metadata sitemap route also drops render fonts and templates", () => {
+	assert.ok(
+		keysMatching(nonCardRoutes, "/sitemap.xml").length > 0,
+		"/sitemap.xml must stay in nonCardRoutes in next.config.ts",
+	);
+});
+
 test("every trace pattern names a path, not a bare file name", () => {
 	for (const patterns of [
 		...Object.values(excludes),
