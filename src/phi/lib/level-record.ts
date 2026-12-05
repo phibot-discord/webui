@@ -33,7 +33,6 @@ export class LevelRecordInfo {
 		this.id = id;
 		this.rank = ALL_LEVEL[rank] || String(rank);
 		this.Rating = fCompute.rate(this.score, this.fc);
-		// Read-only lookup: a save has ~1k records
 		const info = getInfo.raw(id);
 		if (!info) {
 			this.difficulty = 0;

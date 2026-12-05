@@ -199,7 +199,8 @@ export function CollectionUnlocks({
 	}, [hidden, hide]);
 
 	if (view.kind === "missing") return <MissingNote why={view.why} t={t} />;
-	if (!shown) return null;
+	if (!shown)
+		return <div className="unlock-head" data-empty="" aria-hidden="true" />;
 	const { total } = shown;
 	const parts = total.items
 		? [fill(t.total, { n: total.unlocked, total: total.items })]
@@ -259,18 +260,18 @@ export function UnlockMark({
 export function GalleryUnlocks({
 	kind,
 	names,
-	hasSharedTitle = false,
 	t,
 }: {
 	kind: GalleryKind;
 	names: string[];
-	hasSharedTitle?: boolean;
 	t: Copy;
 }) {
 	const view = useWantedView();
 	const [on, setOn] = useStoredSwitch(MISSING_KEYS[kind]);
 	if (view.kind === "missing") return <MissingNote why={view.why} t={t} />;
-	if (view.kind !== "ok") return null;
+	if (view.kind !== "ok") {
+		return <div className="unlock-head" data-empty="" aria-hidden="true" />;
+	}
 	const owned = names.filter((name) => view[kind].has(name.trim())).length;
 	const countText =
 		kind === "avatars"
@@ -292,14 +293,17 @@ export function GalleryUnlocks({
 				</p>
 				<OnlySwitch on={on} set={setOn} label={t.onlyMissing} />
 			</div>
-			{hasSharedTitle ? (
-				<p className="field-hint">{t.sharedTitleNote}</p>
-			) : null}
 			{on && owned === names.length ? (
 				<p className="field-hint">{doneText}</p>
 			) : null}
 		</div>
 	);
+}
+
+export function GallerySharedNote({ show, t }: { show: boolean; t: Copy }) {
+	const { view } = useContext(UnlocksContext);
+	if (!show || view.kind !== "ok") return null;
+	return <p className="field-hint unlock-foot-note">{t.sharedTitleNote}</p>;
 }
 
 export function AvatarUnlocks({ names, t }: { names: string[]; t: Copy }) {

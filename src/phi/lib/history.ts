@@ -54,14 +54,11 @@ function parseSaveHistory(raw: string | undefined) {
 	if (raw) {
 		try {
 			return new SaveHistory(JSON.parse(raw));
-		} catch {
-			/* fall through */
-		}
+		} catch {}
 	}
 	return new SaveHistory(null);
 }
 
-/** For callers that want to start the history read early */
 export function readSaveHistoryRaw(
 	db: Pick<Kv, "get">,
 	token: string,
@@ -70,7 +67,6 @@ export function readSaveHistoryRaw(
 }
 
 export async function loadSaveHistory(_rt: PhiRuntime, db: Kv, token: string) {
-	// Manual ("no account") profiles have no TapTap token and no score history
 	if (!token) return new SaveHistory(null);
 	return parseSaveHistory(await readSaveHistoryRaw(db, token));
 }
@@ -90,7 +86,6 @@ export async function applySaveToHistory(
 	return history;
 }
 
-/** Copies or merges score/RKS history from `fromToken` into `toToken` so token changes keep history */
 export async function carrySaveHistory(
 	db: Kv,
 	fromToken: string | null | undefined,
@@ -213,7 +208,6 @@ export function accRksLines(save: Save) {
 			acc_rksRecord[i]?.acc ?? 0,
 		);
 	}
-	// Single-pass filter (avoids O(N^2) in-place splice across ~1,200 records × 200 steps)
 	let rec = acc_rksRecord;
 	const startAcc = Number(acc_rks_AccRange[0]);
 	const from = Number.isFinite(startAcc)
@@ -360,7 +354,6 @@ function updateGroups(
 		difficulty: number | undefined;
 		rks: number;
 	};
-	// Whole seconds match the Asia/Shanghai date label buckets
 	const bySecond = new Map<
 		number,
 		{ at: Date; time: number; pending: Pending[] }
@@ -491,7 +484,6 @@ export function updateCardImages(
 	const html = (rel: string) => join(rt.getInfo.resources, "html", rel);
 	const out = new Set<string>();
 	if (data.cardStyle === "summary") {
-		// The summary layout's own B30 movement rows, so these are the jackets it draws
 		try {
 			const move = b30Movement(data.hisb30Snaps, rt.getInfo);
 			if (move.state === "changed") {
@@ -499,9 +491,7 @@ export function updateCardImages(
 					if (row.ill) out.add(row.ill);
 				}
 			}
-		} catch {
-			/* a prefetch hint only: the layout reports its own errors */
-		}
+		} catch {}
 	}
 	if (data.background) out.add(data.background);
 	out.add(html(`otherimg/${data.ChallengeMode}.png`));

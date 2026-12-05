@@ -1,5 +1,3 @@
-// The files pages' copy: passed to client parts as props, so the bundle every page loads leaves it out
-
 export type FilesMessages = {
 	files: {
 		title: string;

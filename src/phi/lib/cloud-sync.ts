@@ -37,6 +37,7 @@ export function cloudSyncFetch(
 	const json = init.body !== undefined;
 	return fetch(`${origin()}${path}`, {
 		method: init.method ?? "GET",
+		redirect: "manual",
 		headers: {
 			Authorization: `Bearer ${cloudSyncKey()}`,
 			...(json ? { "Content-Type": "application/json" } : {}),

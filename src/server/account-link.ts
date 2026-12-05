@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isCloudSyncToken } from "@/phi/lib/cloud-sync";
 import { kvKey } from "@/phi/lib/const";
 import { forgetBound, getToken } from "@/phi/lib/saves";
 import {
@@ -16,12 +17,30 @@ import { moveShare } from "./share";
 
 const TAP_LINK = (objectId: string) => kvKey("webTapLink", objectId);
 const DISCORD_TAP = (discordId: string) => kvKey("webDiscordTap", discordId);
-/** Session token → the Discord user that bound it last; the bot writes it too */
 const TOKEN_USER = (token: string) => kvKey("tokenUser", token);
 
 const NOTES = (userId: string) => kvKey("notes", userId);
 const HISB30 = (userId: string) => kvKey("hisb30", userId);
 const MANUAL = (userId: string) => kvKey("manualSave", userId);
+const PHIRA_BIND = (userId: string) => kvKey("phiraBind", userId);
+const PHIRA_SNAPSHOT = (userId: string) => kvKey("phiraSnapshot", userId);
+const PHIRA_HISTORY = (userId: string) => kvKey("phiraHistory", userId);
+const PHIRA_COMM_SNAPSHOT = (userId: string) =>
+	kvKey("phiraCommunitySnapshot", userId);
+const PHIRA_COMM_MANUAL = (userId: string) =>
+	kvKey("phiraCommunityManual", userId);
+
+const linkQueues = new Map<string, Promise<unknown>>();
+
+function serializeLink<T>(key: string, fn: () => Promise<T>): Promise<T> {
+	const prev = linkQueues.get(key) ?? Promise.resolve();
+	const run = prev.catch(() => undefined).then(fn);
+	const tracked = run.finally(() => {
+		if (linkQueues.get(key) === tracked) linkQueues.delete(key);
+	});
+	linkQueues.set(key, tracked);
+	return run;
+}
 
 export type LinkError = "discord_taken" | "link_failed" | "link_expired";
 
@@ -37,7 +56,6 @@ export async function noteTokenUser(userId: string, token: string) {
 	}
 }
 
-/** `holds`: a user already read as holding `token`, so its binding is not read again */
 async function tokenHolder(host: DataHost, token: string, holds?: string) {
 	const userId = await host.db.get(TOKEN_USER(token));
 	if (!userId || isTapUserId(userId)) return undefined;
@@ -72,12 +90,11 @@ export async function tapSignInUser(
 	return tapUserId(objectId);
 }
 
-/** A bound save nobody claims yet (bound before tokenUser existed, or only refreshed here) is claimed now */
 export async function tapSignInOpens(discordId: string): Promise<boolean> {
 	const host = await getDataHost();
 	if (await host.db.get(DISCORD_TAP(discordId))) return true;
 	const token = await getToken(host.rt, discordId);
-	if (!token) return false;
+	if (!token || isCloudSyncToken(token)) return false;
 	const holder = await tokenHolder(host, token, discordId);
 	if (holder) return holder === discordId;
 	await noteTokenUser(discordId, token);
@@ -94,14 +111,23 @@ async function carry(
 	if (value && !(await db.get(key(to)))) await db.set(key(to), value);
 }
 
-/** The bot reads these keys too; all is copied before the TapTap user goes, so a failed link can rerun */
-export async function linkTapToDiscord(
+export function linkTapToDiscord(
 	tapUser: string,
 	discordId: string,
 ): Promise<{ ok: true } | { error: LinkError }> {
 	const objectId = tapObjectId(tapUser);
 	if (!objectId || !/^\d{5,25}$/.test(discordId))
-		return { error: "link_failed" };
+		return Promise.resolve({ error: "link_failed" });
+	return serializeLink(discordId, () =>
+		linkTapToDiscordLocked(tapUser, objectId, discordId),
+	);
+}
+
+async function linkTapToDiscordLocked(
+	tapUser: string,
+	objectId: string,
+	discordId: string,
+): Promise<{ ok: true } | { error: LinkError }> {
 	const host = await getDataHost();
 	const [tapToken, discordToken] = await Promise.all([
 		getToken(host.rt, tapUser),
@@ -111,18 +137,27 @@ export async function linkTapToDiscord(
 		return { error: "discord_taken" };
 
 	if (tapToken && !discordToken) {
-		// A real bind replaces a manual profile, as on the bind page
 		await Promise.all([
 			host.rt.store.setSessionToken(discordId, tapToken),
 			leaveManualMode(discordId),
 		]);
 		forgetBound(discordId);
 	}
+	const discordHasPhira = Boolean(await host.db.get(PHIRA_BIND(discordId)));
 	const [previous] = await Promise.all([
 		host.db.get(DISCORD_TAP(discordId)),
 		carry(host.db, NOTES, tapUser, discordId),
 		carry(host.db, HISB30, tapUser, discordId),
 		carry(host.db, PRACTICE_LIST, tapUser, discordId),
+		!discordHasPhira
+			? Promise.all([
+					carry(host.db, PHIRA_BIND, tapUser, discordId),
+					carry(host.db, PHIRA_SNAPSHOT, tapUser, discordId),
+					carry(host.db, PHIRA_HISTORY, tapUser, discordId),
+					carry(host.db, PHIRA_COMM_SNAPSHOT, tapUser, discordId),
+					carry(host.db, PHIRA_COMM_MANUAL, tapUser, discordId),
+				])
+			: Promise.resolve(),
 		!tapToken && !discordToken
 			? carry(host.db, MANUAL, tapUser, discordId)
 			: Promise.resolve(),
@@ -139,20 +174,23 @@ export async function linkTapToDiscord(
 		host.db.set(DISCORD_TAP(discordId), objectId),
 	]);
 
-	// Only its binding goes: the token-keyed save is Discord's now
 	await Promise.all([
 		host.rt.store.clearLocalCredentials(tapUser),
 		host.db.del(NOTES(tapUser)),
 		host.db.del(HISB30(tapUser)),
 		host.db.del(MANUAL(tapUser)),
 		host.db.del(PRACTICE_LIST(tapUser)),
+		host.db.del(PHIRA_BIND(tapUser)),
+		host.db.del(PHIRA_SNAPSHOT(tapUser)),
+		host.db.del(PHIRA_HISTORY(tapUser)),
+		host.db.del(PHIRA_COMM_SNAPSHOT(tapUser)),
+		host.db.del(PHIRA_COMM_MANUAL(tapUser)),
 	]);
 	forgetBound(tapUser);
 	logger.ok(`linked tap account ${objectId} to discord ${discordId}`);
 	return { ok: true };
 }
 
-/** Auth.js `signIn` callback: `true` starts the Discord session; a path keeps TapTap's and shows the error */
 export async function finishDiscordLink(
 	discordId: string,
 ): Promise<true | string> {

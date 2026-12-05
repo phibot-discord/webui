@@ -12,7 +12,6 @@ import {
 } from "./card-store";
 import type { CardLinkConfig } from "./r2-base";
 
-// Exact cross-repo fixtures shared with ../cards-worker/src/test-sign.ts
 const WORKER_CFG: CardLinkConfig = {
 	base: "https://cards.phibot.dev",
 	keyId: "testkeyid",

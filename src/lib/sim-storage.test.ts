@@ -60,12 +60,9 @@ test("a stored base without a typed accuracy follows the current save", () => {
 	const current = { rev: "r2", records: [] };
 	const old = parseSimStored(JSON.stringify(good));
 	assert.ok(old);
-	// No stored simulation: start from the server's save
 	assert.deepEqual(startFrom(undefined, current), { base: current, edits: [] });
-	// A typed accuracy keeps its own (older) base, so Sync has something to do
 	assert.equal(startFrom(old, current).base.rev, "r1");
 	assert.equal(startFrom(old, current).edits.length, 2);
-	// Only blank rows: nothing to protect, so the base is the current one and the rows stay
 	const blank = {
 		...old,
 		edits: [{ id: "song-b", rank: "AT" as const, acc: "" }],
@@ -73,7 +70,6 @@ test("a stored base without a typed accuracy follows the current save", () => {
 	const out = startFrom(blank, current);
 	assert.equal(out.base.rev, "r2");
 	assert.equal(out.edits.length, 1);
-	// No edits at all
 	assert.equal(startFrom({ ...old, edits: [] }, current).base.rev, "r2");
 });
 

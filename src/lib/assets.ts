@@ -1,29 +1,22 @@
 import { bareId, type PackLevelName, packLevelName } from "./chart-catalog";
 
-/** April Fools specials: a copy of the normal tree (`4-1/original_ill/…`, `4-1/phira/…`) plus `4-1/index.json` */
 export const FOOLS_PREFIX = "4-1";
-/** Songs and charts later versions dropped: the normal layout under `removed/`, plus `removed/index.json` */
 export const REMOVED_PREFIX = "removed";
-/** Older revisions of current charts: `history/<apk>/…` per APK, plus `history/index.json` */
 export const HISTORY_PREFIX = "history";
-/** Trees that scripts write and the ripper never touches, each on a files-page tab; history nests one per APK */
 export const SIDE_TREES = [
 	{ tab: "fools", prefix: FOOLS_PREFIX, perApk: false },
 	{ tab: "removed", prefix: REMOVED_PREFIX, perApk: false },
 	{ tab: "history", prefix: HISTORY_PREFIX, perApk: true },
 ] as const;
 export type SideTab = (typeof SIDE_TREES)[number]["tab"];
-/** The side trees that hold their own jackets, routed by `getill` */
 export const JACKET_TREES = ["fools", "removed"] as const satisfies SideTab[];
 export type JacketTree = (typeof JACKET_TREES)[number];
 
 export function sidePrefix(tab: SideTab): string {
 	return SIDE_TREES.find((tree) => tree.tab === tab)?.prefix ?? tab;
 }
-/** The side trees' jacket directory */
 export const SIDE_ILL_DIR = "original_ill";
 
-/** ponytail: public trees only. Add a prefix when a new public tree lands in the bucket */
 export const PUBLIC_ASSET_PREFIXES = [
 	"original_ill/",
 	"html/avatar/",
@@ -39,12 +32,10 @@ export const PUBLIC_ASSET_PREFIXES = [
 	...SIDE_TREES.map((tree) => `${tree.prefix}/`),
 ];
 
-/** Trees pages link to that the files page does not list; their links get `?v=` too */
 export const LINKED_PREFIXES = ["texts/", "deduction/"];
 
 const IN_PLACE_PREFIXES = ["tips/", "_sync/", "collection/", "web-cards/"];
 
-/** Data that changes in place (Cache Rule 3 in scripts/r2-registry.json): the server reads it through the API */
 export function changesInPlace(key: string): boolean {
 	const k = key.replace(/^\//, "");
 	if (/(^|\/)(index|specials|levels)\.json$/.test(k)) return true;
@@ -69,7 +60,6 @@ const KINDS = {
 } as const;
 
 export type AssetKind = keyof typeof KINDS | "other";
-/** `v` is the short etag a link carries as `?v=`, so it changes exactly when the file does */
 export type AssetFile = { key: string; size: number; v?: string };
 
 const TEXT_EXT = new Set(["txt", "csv", "json", "yaml", "yml", "md"]);
@@ -106,7 +96,6 @@ export function isPublicAssetKey(key: string): boolean {
 	);
 }
 
-/** The files page keeps each side tree on a tab of its own, apart from the game's files */
 export type AssetTab = "files" | SideTab;
 export const ASSET_TABS: readonly AssetTab[] = [
 	"files",
@@ -132,7 +121,6 @@ export function assetTab(key: string): AssetTab {
 	return sideRoot(key)?.tab ?? "files";
 }
 
-/** `4-1/phira/IN/a.pez` → `["4-1/", "phira/IN/a.pez"]`; `history/<apk>/` is one root */
 export function splitTree(key: string): [root: string, rest: string] {
 	const side = sideRoot(key);
 	return side ? [side.root, key.slice(side.root.length)] : ["", key];
@@ -187,7 +175,6 @@ export function publicAssetUrl(
 	return `${root}/${path}${version ? `?v=${encodeURIComponent(version)}` : ""}`;
 }
 
-/** Low-res jacket when one exists, so a result row does not pull the full illustration (music shows its song's) */
 export function assetThumbKey(key: string): string {
 	const [root, rest] = splitTree(key);
 	if (rest.startsWith("original_ill/ill/"))
@@ -246,7 +233,6 @@ export function readAssetPage(
 	return { files, cursor };
 }
 
-/** `phira/EZ_Error/<id>-EZ_Error.pez` → the song stem, its level and the level folder; other files: none */
 export function packOf(
 	key: string,
 ): { stem: string; level: PackLevelName; folder: string } | undefined {
@@ -260,7 +246,6 @@ export function packOf(
 	return stem ? { stem, level: name, folder: level } : undefined;
 }
 
-/** `chart/<id>.0/<LEVEL>.json` → the song id stem and its level; other files have none */
 export function chartJsonOf(
 	key: string,
 ): { stem: string; level: PackLevelName } | undefined {

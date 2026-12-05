@@ -2,6 +2,7 @@ import {
 	existsSync as fsExists,
 	mkdirSync,
 	readFileSync,
+	renameSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +37,7 @@ const INFO_FILES = [
 ] as const;
 
 const CACHE_ROOT = process.env.PHI_INFO_CACHE?.trim() || "/tmp/phi-web-info";
-const CHECK_MS = 60_000;
+const CHECK_MS = 5 * 60_000;
 const BUNDLED = "bundled";
 
 export type InfoSyncState = {
@@ -66,23 +67,19 @@ type HydrateOpts = {
 	cacheRoot: string;
 	files?: readonly string[];
 	prefix?: string;
-	/** Optional gate awaited before fetching an individual info file (e.g. KV read before notesInfo.json) */
 	beforeDownload?: (name: string) => Promise<void>;
 };
 
 let gitRevision = BUNDLED;
 let syncLevelsSha: string | undefined;
 let kvLevelsSha: string | undefined;
-/** KV csv sha the mounted notesInfo.json is at least as new as */
 let notesSha: string | undefined;
 let syncAliasesSha: string | undefined;
-/** Which cached info set is in the VFS, so an unchanged sync state does not re-read /tmp */
 let mountedFor: string | undefined;
 let initedCommit: string | undefined;
 let initedLevels: string | undefined;
 let checkedAt = 0;
 let inflight: Promise<void> | undefined;
-/** Missing files keep the last complete set in use; after MAX_INFO_TRIES the arrived ones mount as partial */
 let staged:
 	| {
 			key: string;
@@ -94,26 +91,18 @@ let staged:
 const MAX_INFO_TRIES = 5;
 const PARTIAL_RETRY_EVERY = 10;
 const PARTIAL = "+partial";
-/** How long a cold start waits for the 4/1 set before the catalog counts as ready */
 const FOOLS_COLD_WAIT_MS = 3_000;
-/** Until the first 4/1 read settles, `getill` falls back to SP or normal jackets; `late`: a cold start gave up */
 let foolsRead: "no" | "reading" | "late" | "yes" = "no";
-/** `performance.now()` when a first 4/1 read that outlasted the cold start's wait landed */
 let foolsLateAt = Number.NEGATIVE_INFINITY;
-/** `loadFools`, or a test's stand-in */
 let foolsLoader: () => Promise<FoolsSong[]> = loadFools;
-/** `loadIllLevels`, or a test's stand-in */
 let illLevelsLoader: () => Promise<IllLevels> = loadIllLevels;
-/** `loadRemoved`, or a test's stand-in */
 let removedLoader: () => Promise<RemovedSong[]> = loadRemoved;
 
-/** Revision of the mounted info files; moves before `getInfo` re-parses them */
 export function catalogRevision(): string {
 	const levels = kvLevelsSha ?? syncLevelsSha;
 	return levels ? `${gitRevision}:${levels}` : gitRevision;
 }
 
-/** Revision getInfo holds; key anything built from getInfo on this */
 export function loadedCatalogRevision(): string {
 	return initedCommit ?? catalogRevision();
 }
@@ -126,7 +115,6 @@ export function aliasesSha(): string | undefined {
 	return syncAliasesSha;
 }
 
-/** Lets a test build saves without the info cache on disk */
 export function markSongInfoReadyForTest() {
 	initedCommit = BUNDLED;
 	checkedAt = Date.now();
@@ -151,7 +139,6 @@ export function resetSongInfoForTest(
 	foolsLateAt = Number.NEGATIVE_INFINITY;
 	foolsLoader = fools;
 	illLevelsLoader = illLevels;
-	// tests never read the live removed/ manifest
 	removedLoader = async () => [];
 }
 
@@ -167,7 +154,6 @@ function applyRevision(
 ): HydrateResult {
 	gitRevision = state.commit || BUNDLED;
 	if (state.levelsSha) syncLevelsSha = state.levelsSha;
-	// A remount replaced the KV overlays; refresh() puts them back
 	if (mounted.includes("info.csv")) kvLevelsSha = undefined;
 	if (mounted.includes("notesInfo.json")) notesSha = undefined;
 	return {
@@ -199,19 +185,18 @@ export function applyLevelsCsv(
 	cacheRoot?: string,
 ) {
 	const buf = Buffer.from(cache.csv);
-	if (cacheRoot) persistFile(cacheRoot, "info.csv", buf);
 	mountInfoFile(assets, "info.csv", buf);
 	kvLevelsSha = cache.sha;
+	if (cacheRoot) persistFileBestEffort(cacheRoot, "info.csv", buf);
 }
 
-/** The bundled notesInfo predates the unpacker's songs */
 export function applyNotesInfo(
 	assets: string,
 	buf: Buffer,
 	cacheRoot?: string,
 ) {
-	if (cacheRoot) persistFile(cacheRoot, "notesInfo.json", buf);
 	mountInfoFile(assets, "notesInfo.json", buf);
+	if (cacheRoot) persistFileBestEffort(cacheRoot, "notesInfo.json", buf);
 }
 
 function parseState(buf: Buffer | undefined): InfoSyncState | undefined {
@@ -240,11 +225,7 @@ function readCacheMeta(cacheRoot: string): InfoSyncState | undefined {
 }
 
 function writeCacheMeta(cacheRoot: string, meta: InfoSyncState) {
-	mkdirSync(/*turbopackIgnore: true*/ cacheRoot, { recursive: true });
-	writeFileSync(
-		/*turbopackIgnore: true*/ metaPath(cacheRoot),
-		JSON.stringify(meta),
-	);
+	persistFile(cacheRoot, "_meta.json", Buffer.from(JSON.stringify(meta)));
 }
 
 function mountInfoFile(assets: string, name: string, buf: Buffer) {
@@ -269,7 +250,20 @@ function mountCached(
 
 function persistFile(cacheRoot: string, name: string, buf: Buffer) {
 	mkdirSync(/*turbopackIgnore: true*/ cacheRoot, { recursive: true });
-	writeFileSync(/*turbopackIgnore: true*/ join(cacheRoot, name), buf);
+	const dest = join(/*turbopackIgnore: true*/ cacheRoot, name);
+	const tmp = `${dest}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+	writeFileSync(/*turbopackIgnore: true*/ tmp, buf);
+	renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ dest);
+}
+
+function persistFileBestEffort(cacheRoot: string, name: string, buf: Buffer) {
+	try {
+		persistFile(cacheRoot, name, buf);
+	} catch (err) {
+		logger.warn(
+			`info cache write skipped (${name}): ${err instanceof Error ? err.message : err}`,
+		);
+	}
 }
 
 export async function hydrateSongInfo(
@@ -278,7 +272,6 @@ export async function hydrateSongInfo(
 	const files = opts.files ?? INFO_FILES;
 	const prefix = (opts.prefix ?? INFO_PREFIX).replace(/\/+$/, "");
 	const state = parseState(await opts.getObject(INFO_STATE_KEY));
-	// Alias sync does not wait for `pending`; an unreadable state keeps the last sha
 	if (state) {
 		syncAliasesSha =
 			typeof state.aliasesSha === "string" && state.aliasesSha
@@ -321,7 +314,6 @@ export async function hydrateSongInfo(
 	const partialKey = `${key}${PARTIAL}`;
 	if (staged?.key !== key) staged = { key, got: new Map(), tries: 0 };
 	const batch = staged;
-	// Something remounted the last complete set over the partial one: mount it again
 	if (batch.partial && mountedFor !== partialKey) batch.partial = undefined;
 	batch.tries += 1;
 	const fetched = new Set<string>();
@@ -359,7 +351,6 @@ export async function hydrateSongInfo(
 		const buf = batch.got.get(name);
 		if (buf) mountInfoFile(opts.assetsDir, name, buf);
 	}
-	// `fresh` means every mounted file is this check's download: one from an earlier check may predate the KV csv
 	const fresh = toMount.every((name) => fetched.has(name));
 	if (missing.length) {
 		logger.warn(
@@ -367,7 +358,6 @@ export async function hydrateSongInfo(
 		);
 		batch.partial = new Set(toMount);
 		mountedFor = partialKey;
-		// Labelled apart so the files that arrive later move the revision and get re-parsed
 		return applyRevision(
 			{ ...ready, commit: ready.commit + PARTIAL },
 			toMount,
@@ -389,7 +379,6 @@ export async function hydrateSongInfo(
 	return applyRevision(ready, toMount, fresh);
 }
 
-/** Info files skip r2's 15 min "known missing" memo, so a retry after a 404 really asks R2 again */
 export function infoFetchOpts(key: string) {
 	return { negative: key === INFO_STATE_KEY } as const;
 }
@@ -407,7 +396,6 @@ async function readKvInfoFile(): Promise<InfoFileCache | undefined> {
 	}
 }
 
-/** ~1.7 MB each: fetched only when the csv sha moves or a remount dropped them */
 export async function applyKvLevels(
 	cache: InfoFileCache,
 	hydrated: Pick<HydrateResult, "mounted" | "fresh"> | undefined,
@@ -422,7 +410,6 @@ export async function applyKvLevels(
 	try {
 		if (cache.sha !== kvLevelsSha) applyLevelsCsv(assets, cache, cacheRoot);
 		if (hydrated?.fresh && hydrated.mounted.includes("notesInfo.json")) {
-			// refresh() read KV before this download, and the unpacker uploads to R2 before KV, so this copy is current
 			notesSha = cache.sha;
 			return;
 		}
@@ -445,7 +432,6 @@ export async function applyKvLevels(
 	}
 }
 
-/** Songs with a jacket per difficulty get `getill` paths for the chart's level; a failed read keeps the last set */
 async function refreshIllLevels(): Promise<void> {
 	try {
 		getInfo.setIllLevels(await illLevelsLoader());
@@ -456,7 +442,6 @@ async function refreshIllLevels(): Promise<void> {
 	}
 }
 
-/** A side tree's songs with jackets get `getill` paths under its prefix; a failed read keeps the last set */
 async function refreshJackets<T extends { id: string; stem: string }>(
 	tree: JacketTree,
 	load: () => Promise<readonly T[]>,
@@ -475,7 +460,6 @@ async function refreshJackets<T extends { id: string; stem: string }>(
 	}
 }
 
-/** The 4/1, removed and per-difficulty jacket sets, settled together */
 async function refreshFools(load: () => Promise<FoolsSong[]>): Promise<void> {
 	await Promise.all([
 		refreshIllLevels(),
@@ -486,7 +470,6 @@ async function refreshFools(load: () => Promise<FoolsSong[]>): Promise<void> {
 	foolsRead = "yes";
 }
 
-/** A cold start waits up to `waitMs` so the first cards get 4/1 jackets; later reads land in the background */
 export async function syncFools(
 	load = foolsLoader,
 	waitMs = FOOLS_COLD_WAIT_MS,
@@ -496,7 +479,6 @@ export async function syncFools(
 	const job = refreshFools(load);
 	runInBackground(job);
 	if (!first) return;
-	// `job` never rejects: only the wait running out lands here
 	await withTimeout(job, waitMs, "4-1 set").catch((err) => {
 		if (foolsRead === "reading") foolsRead = "late";
 		logger.warn(
@@ -505,7 +487,6 @@ export async function syncFools(
 	});
 }
 
-/** The first 4/1 read outlasted the cold start and was pending since `since`: a card resolved then is not cached */
 export function foolsPending(since: number): boolean {
 	return foolsRead === "late" || foolsLateAt > since;
 }
@@ -514,10 +495,7 @@ async function refresh(): Promise<void> {
 	const now = Date.now();
 	const skipRemote = initedCommit != null && now - checkedAt < CHECK_MS;
 	if (!skipRemote) {
-		// Read alongside the catalog files; only the first refresh waits for it
 		const fools = syncFools();
-		// Overlap KV with `_sync/info.json` and non-notes downloads; still gate `notesInfo.json`
-		// on `kvJob` so a fresh `notesInfo.json` download is strictly newer than the KV csv
 		const kvJob = readKvInfoFile();
 		let hydrated: HydrateResult | undefined;
 		let hydrateOk = true;
@@ -554,7 +532,9 @@ async function refresh(): Promise<void> {
 		const kv = await kvJob;
 		if (kv) await applyKvLevels(kv, hydrated);
 		await fools;
+		await reloadCatalog();
 		if (hydrateOk) checkedAt = now;
+		return;
 	}
 	await reloadCatalog();
 }

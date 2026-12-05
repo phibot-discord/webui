@@ -29,7 +29,6 @@ export function pickRequestLocale(
 	return negotiateLocale(undefined, acceptLanguage);
 }
 
-/** The page URL's locale (set by the proxy), else cookie, then Accept-Language; never the notes */
 export async function requestLocale(): Promise<Locale> {
 	if (localeOverride) return localeOverride;
 	const hdrs = await headers();

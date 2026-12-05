@@ -1,11 +1,7 @@
 import type { CardPhase } from "@/phi/lib/external";
 import type { CardStats } from "./card-stats";
 
-// Streamed paint: `phase …` lines, then `done {json}` and the image, or `error {json}`
-
-/** Request header ("1"): the client reads a progress stream */
 export const CARD_PROGRESS_HEADER = "x-phi-progress";
-/** Request header ("1"): the client can fetch a card directly from a signed Worker URL in `done.url` */
 export const CARD_DIRECT_HEADER = "x-phi-direct";
 export const CARD_PROGRESS_TYPE = "application/x-phi-card-progress";
 

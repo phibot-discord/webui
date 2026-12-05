@@ -292,8 +292,9 @@ export function mountStage(stage: HTMLElement, landing: HTMLElement) {
 		for (const t of d.frame.tags) {
 			const tag = l.tags.get(t.id);
 			if (!tag) continue;
-			tag.style.left = `${(((t.at[0] - vx) / vw) * 100).toFixed(2)}%`;
-			tag.style.top = `${(((t.at[1] - vy) / vh) * 100).toFixed(2)}%`;
+			const tx = (t.at[0] - vx) * per;
+			const ty = (t.at[1] - vy) * per;
+			tag.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
 		}
 	}
 

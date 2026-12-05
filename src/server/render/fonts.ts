@@ -4,7 +4,6 @@ import { logger } from "../logger";
 import { appRoot } from "../paths";
 import type { FontEntry } from "../sdk";
 
-/** Values must match the font-family names in common.css */
 export const PHI_FONT_FILES: Record<string, string> = {
 	"phi.woff2": "PHI",
 	"吞弥恰俊.woff2": "吞弥恰俊",
@@ -20,10 +19,8 @@ export const PHI_FONT_FILES: Record<string, string> = {
 	"noto-sans-sc-400.woff2": "NotoSansSC",
 };
 
-/** Faces shipped from src/fonts (traced by next.config.ts) */
 const APP_FONTS = new Set(["noto-sans-sc-400.woff2"]);
 
-/** Default Takumi fallback after CSS `font-family`. NotoSansSC before PHI so CJK never tofus */
 export const PHI_FONT_FAMILIES = [
 	"NotoSansSC",
 	"PHI",
@@ -39,7 +36,6 @@ export const PHI_FONT_FAMILIES = [
 	"NotoSansMath-Regular",
 ] as const;
 
-/** `<app root>/src/fonts`, ignored by the tracer; next.config.ts lists the file */
 export function appFontDir(): string {
 	return join(/*turbopackIgnore: true*/ appRoot(), "src/fonts");
 }
@@ -63,7 +59,6 @@ export async function loadFontsFromDir(
 	appDir = appFontDir(),
 ): Promise<FontEntry[]> {
 	const entries = Object.entries(map);
-	// ~11 MB of woff2, read in parallel off the event loop
 	const data = await Promise.all(
 		entries.map(([name]) =>
 			readFont(APP_FONTS.has(name) ? [appDir, dir] : [dir, appDir], name),

@@ -4,7 +4,6 @@ import test, { afterEach, beforeEach } from "node:test";
 import { setRequestLocaleForTest } from "@/i18n/server";
 import { resetRateLimitForTest } from "@/server/rate-limit";
 
-// No Cloudflare: the catalog check reads KV through this stub, and R2 is a local server
 (globalThis as Record<string, unknown>).__phiDataHost = Promise.resolve({
 	store: { get: async () => undefined },
 });
@@ -34,7 +33,6 @@ test("a pack is piped from R2 with its download name and length", async () => {
 	process.env.CLOUDFLARE_R2_BUCKET = "off";
 	try {
 		const { GET } = await import("./route");
-		// Default request 302s straight to R2, and ?resolve=1 returns the R2 URL + filename for client downloads
 		const redir = await GET(
 			new Request(
 				"http://localhost/api/phira?id=Glaciaxion.SunsetRay.0&level=IN",
@@ -145,7 +143,6 @@ test("a 4/1 special has no constant but its pack is piped from 4-1/", async () =
 			/^attachment; filename="OblivionPHIN\.Daily[^"]*vsEndCat[^"]*-SP\.pez"; filename\*=UTF-8''OblivionPHIN\.Daily%E5%A4%A9/,
 		);
 		assert.deepEqual(Buffer.from(await res.arrayBuffer()), body);
-		// Only the levels the manifest lists
 		assert.equal((await GET(url("IN"))).status, 404);
 	} finally {
 		process.env = env;

@@ -36,7 +36,6 @@ function tile(song: string, over: Record<string, unknown> = {}) {
 	};
 }
 
-/** box_line as packUpdateRows builds it: 5 tiles per row, dates split across rows */
 function boxLine() {
 	const a = Array.from({ length: 7 }, (_, i) => tile(`A${i}`));
 	const b = [tile("B0"), tile("B1")];
@@ -418,7 +417,6 @@ test("splitRichLines breaks at <br> and keeps every line's tags balanced", () =>
 		],
 	);
 	assert.deepEqual(splitRichLines("a<br/>b"), ["a", "b"]);
-	// The space between two tags survives (the CSS keeps the line a block, not flex)
 	const spaced =
 		'Hello <b>World</b> <span style="color:#ff8fa3">Again</span> end';
 	assert.deepEqual(splitRichLines(spaced), [spaced]);
@@ -534,7 +532,6 @@ test("chartOf maps segments into the plot with y measured up from the minimum", 
 	assert.deepEqual(chart.change, { text: "+0.3000", cls: "tl-up" });
 	assert.equal(chart.from, "2026/08/19");
 	assert.equal(chart.to, "2026/09/21");
-	// First point bottom-left, last point top-right of a 640x150 plot (padding 10/12)
 	assert.match(chart.svg, /<path d="M10 138 L320 87.6 L630 12" fill="none"/);
 	assert.match(chart.svg, /width="640" height="150"/);
 });
@@ -554,7 +551,6 @@ test("chartOf keeps times for a single-day range and hides without history", () 
 });
 
 test("chartOf: one record gets no line, a flat history labels only its value", () => {
-	// history.ts: one record → the placeholder segment and a ±0.01 range around it
 	const single = chartOf(
 		[[0, 50, 100, 50]],
 		[16.5514, 16.5714],
@@ -673,7 +669,6 @@ test("the empty-state message is two short lines, each within the panel", async 
 		});
 		const lines = (out.vt as { emptyBody: string[] }).emptyBody;
 		assert.equal(lines.length, 2, locale);
-		// 16px body text in a 632px-wide panel (nowrap lines)
 		for (const line of lines) assert.ok(textEm(line) * 16 < 632, line);
 	}
 });

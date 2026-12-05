@@ -103,7 +103,6 @@ function overlayOf(
 	};
 }
 
-/** A PV's captions now live with their chapter in the Collection; the About us staff roll on Other resources */
 function transcriptOf(at: Transcript | undefined): string | undefined {
 	if (!at) return undefined;
 	if (at.chapter) {
@@ -308,7 +307,6 @@ export async function hiddenSongChapter(
 
 type Param = string | string[] | undefined;
 
-/** The canonical URL and title of a Files page: a chapter, section or timeline tab is a page of its own */
 export async function filesPageMeta(
 	m: Messages,
 	locale: Locale,
@@ -364,7 +362,6 @@ export async function filesPageMeta(
 	return { path: viewHref(view) };
 }
 
-/** Every Files page the sitemap lists: the views, each chapter, section and timeline tab */
 export async function filesSitemapPaths(): Promise<string[]> {
 	const index = await loadCollectionIndex();
 	return [
@@ -467,7 +464,6 @@ const SIDE_LOADERS: Record<SideTab, () => Promise<readonly unknown[]>> = {
 	history: loadHistory,
 };
 
-/** The side trees whose manifest lists anything, each a tab on the files page */
 export async function sideTabsInUse(): Promise<SideTab[]> {
 	const lists = await Promise.all(
 		SIDE_TREES.map((tree) => SIDE_LOADERS[tree.tab]()),

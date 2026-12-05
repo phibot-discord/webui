@@ -92,9 +92,25 @@
 
 .score-inputs {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-4);
 	align-items: start;
+}
+
+@media (min-width: 34rem) {
+	.score-inputs {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 56rem) {
+	.score-inputs {
+		grid-template-columns: minmax(15rem, 1.35fr) repeat(3, minmax(0, 1fr));
+	}
+}
+
+.score-field-note {
+	min-height: calc(var(--text-xs) * var(--leading) * 2);
 }
 
 .score-inputs input {
@@ -109,7 +125,8 @@
 
 .score-inputs .seg button {
 	min-height: calc(var(--control-h) - 6px);
-	padding: 0 var(--space-4);
+	padding: 0 var(--space-3);
+	white-space: nowrap;
 }
 
 @media (pointer: coarse) {
@@ -173,6 +190,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	min-height: 5.5rem;
 	margin: 0 0 var(--space-4);
 	padding: var(--space-3) var(--space-4);
 	border-left: 3px solid var(--accent);

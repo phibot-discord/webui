@@ -4,7 +4,7 @@ import { asSlot, clearMigrateQr } from "@/server/migrate";
 import { rateLimitBy } from "@/server/rate-limit";
 
 export async function POST(
-	_request: Request,
+	request: Request,
 	ctx: { params: Promise<{ slot: string }> },
 ) {
 	const slot = asSlot((await ctx.params).slot);
@@ -16,5 +16,5 @@ export async function POST(
 
 		await clearMigrateQr(userId, slot);
 		return Response.json({ ok: true });
-	});
+	}, request);
 }

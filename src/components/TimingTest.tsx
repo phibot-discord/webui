@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/LocaleLink";
 import { SegRadio } from "@/components/SegRadio";
+import { SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { readLocal, writeLocal } from "@/lib/local-store";
 import {
@@ -263,32 +264,32 @@ export function TimingTest({ densities }: { densities: number[] }) {
 				}))}
 				onChange={chooseMode}
 			/>
-			{mode === "steady" ? (
+			<div
+				className="timing-tempo"
+				data-inactive={mode !== "steady" || undefined}
+				aria-hidden={mode !== "steady" || undefined}
+				inert={mode !== "steady" ? true : undefined}
+			>
 				<SegRadio
 					legend={t.bpm}
 					value={bpm}
 					options={BPM_CHOICES.map((value) => ({
 						value,
 						label: String(value),
-						disabled: running,
+						disabled: running || mode !== "steady",
 					}))}
 					onChange={chooseBpm}
 				/>
-			) : null}
-			<p className="field-hint">{hint}</p>
-			{running ? (
-				<button type="button" className="btn btn-ghost" onClick={stop}>
-					{t.stop}
-				</button>
-			) : (
-				<button
-					type="button"
-					className="btn btn-primary"
-					onClick={() => void start()}
-				>
-					{shown ? t.again : t.start}
-				</button>
-			)}
+			</div>
+			<p className="field-hint timing-hint">{hint}</p>
+			<SteadyButton
+				type="button"
+				className={running ? "btn-ghost" : "btn-primary"}
+				labels={[t.start, t.stop, t.again]}
+				onClick={() => (running ? stop() : void start())}
+			>
+				{running ? t.stop : shown ? t.again : t.start}
+			</SteadyButton>
 			<button
 				ref={pad}
 				type="button"
@@ -300,7 +301,7 @@ export function TimingTest({ densities }: { densities: number[] }) {
 			>
 				{t.pad}
 			</button>
-			<div role="status">
+			<div className="timing-result" role="status">
 				{shown && "spread" in shown ? (
 					shown.taps < MIN_HITS ? (
 						<p className="callout">{t.tooFew}</p>

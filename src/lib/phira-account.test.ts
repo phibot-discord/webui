@@ -34,7 +34,6 @@ test("parsePhiraUserInput accepts IDs, #IDs, Phira profile URLs, and name querie
 	assert.deepEqual(parsePhiraUserInput("phira.moe/user/9"), { id: 9 });
 	assert.deepEqual(parsePhiraUserInput("Mivik"), { query: "Mivik" });
 	assert.equal(parsePhiraUserInput("   "), null);
-	// 0 or out-of-int32 IDs fall back to query text
 	assert.deepEqual(parsePhiraUserInput("0"), { query: "0" });
 	assert.deepEqual(parsePhiraUserInput("9999999999"), {
 		query: "9999999999",

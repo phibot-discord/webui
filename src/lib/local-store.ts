@@ -1,4 +1,3 @@
-/** The stored value, or undefined where storage is blocked or missing */
 export function readLocal(key: string): string | null | undefined {
 	try {
 		return window.localStorage.getItem(key);

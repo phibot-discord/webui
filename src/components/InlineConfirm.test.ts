@@ -175,7 +175,6 @@ test("UnbindButton uses InlineConfirm across all scopes, layouts, and locales", 
 			assert.doesNotMatch(html, /data-full-width="true"/);
 			assert.match(html, /class="unbind-wrap"/);
 		}
-		// Never renders the old ToolPop or menu-confirm fieldset
 		assert.doesNotMatch(html, /menu-confirm/);
 		assert.doesNotMatch(html, /tool-pop/);
 	}

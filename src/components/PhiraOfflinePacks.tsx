@@ -241,15 +241,19 @@ export function PhiraOfflinePacks({
 		onSay(text);
 	}
 
-	if (state.status === "ready" && !state.version && state.charts.length === 0) {
-		return null;
-	}
-
 	return (
 		<section className="callout phira-offline" aria-labelledby={titleId}>
 			<div className="phira-offline-head">
 				<div className="phira-offline-title-row">
 					<h2 id={titleId}>{t.offlineTitle}</h2>
+				</div>
+				<div className="phira-offline-pills">
+					{state.status === "loading" ? (
+						<span className="phira-offline-loading-note" role="status">
+							<span className="phira-spinner" aria-hidden="true" />
+							{t.offlineLoading}
+						</span>
+					) : null}
 					{state.status === "ready" && state.version ? (
 						<span className="phira-offline-pill">Suonasi {state.version}</span>
 					) : null}
@@ -269,158 +273,185 @@ export function PhiraOfflinePacks({
 				</Link>
 			</div>
 
-			{state.status === "loading" ? (
-				<p className="phira-more" role="status">
-					<span className="phira-spinner" aria-hidden="true" />
-					{t.offlineLoading}
-				</p>
-			) : state.status === "failed" ? (
-				<div className="phira-failed" role="alert">
-					<p>
-						<WarningCircle size={18} weight="fill" aria-hidden />
-						{t.offlineFailed}
-					</p>
-				</div>
-			) : state.charts.length === 0 ? (
-				<p className="phira-offline-empty">{t.offlineEmpty}</p>
-			) : (
-				<>
-					{state.charts.length >= 6 ? (
-						<div className="phira-offline-search">
-							<MagnifyingGlass
-								className="phira-offline-search-icon"
-								size={16}
-								aria-hidden="true"
-							/>
-							<label className="sr-only" htmlFor={searchId}>
-								{t.offlineSearchLabel}
-							</label>
-							<input
-								id={searchId}
-								className="input phira-offline-search-input"
-								type="search"
-								value={query}
-								onChange={(e) => setQuery(e.target.value)}
-								placeholder={t.offlineSearchPlaceholder}
-								autoComplete="off"
-								spellCheck={false}
-							/>
-						</div>
-					) : null}
+			<div className="phira-offline-body">
+				{state.status === "loading" ? (
+					<div
+						className="phira-offline-skel-list"
+						aria-busy="true"
+						aria-hidden="true"
+					>
+						{[0, 1, 2, 3, 4].map((n) => (
+							<div key={n} className="phira-offline-skel">
+								<span className="phira-offline-skel-thumb" />
+								<span className="phira-offline-skel-lines">
+									<b />
+									<b />
+								</span>
+								<span className="phira-offline-skel-action" />
+							</div>
+						))}
+					</div>
+				) : state.status === "failed" ? (
+					<div className="phira-failed" role="alert">
+						<p>
+							<WarningCircle size={18} weight="fill" aria-hidden />
+							{t.offlineFailed}
+						</p>
+					</div>
+				) : state.charts.length === 0 ? (
+					<p className="phira-offline-empty">{t.offlineEmpty}</p>
+				) : (
+					<>
+						{state.charts.length >= 6 ? (
+							<div className="phira-offline-search">
+								<MagnifyingGlass
+									className="phira-offline-search-icon"
+									size={16}
+									aria-hidden="true"
+								/>
+								<label className="sr-only" htmlFor={searchId}>
+									{t.offlineSearchLabel}
+								</label>
+								<input
+									id={searchId}
+									className="input phira-offline-search-input"
+									type="search"
+									value={query}
+									onChange={(e) => setQuery(e.target.value)}
+									placeholder={t.offlineSearchPlaceholder}
+									autoComplete="off"
+									spellCheck={false}
+								/>
+							</div>
+						) : null}
 
-					{visible.length === 0 ? (
-						<p className="phira-offline-empty">{t.offlineNoMatch}</p>
-					) : (
-						<ul className="phira-offline-list">
-							{visible.map((item) => {
-								const dl = downloads[item.id];
-								const preparing = dl?.status === "preparing";
-								const busy = dl?.status === "busy";
-								const active = preparing || busy;
-								const pct =
-									busy && dl.total
-										? Math.min(100, Math.round((dl.loaded / dl.total) * 100))
-										: undefined;
-								const missing = dl?.status === "failed" && dl.missing;
-								const statusId = `${ids}-${item.id}-status`;
-								const sizeText = formatSize(item.size);
+						{visible.length === 0 ? (
+							<p className="phira-offline-empty">{t.offlineNoMatch}</p>
+						) : (
+							<ul className="phira-offline-list">
+								{visible.map((item) => {
+									const dl = downloads[item.id];
+									const preparing = dl?.status === "preparing";
+									const busy = dl?.status === "busy";
+									const active = preparing || busy;
+									const pct =
+										busy && dl.total
+											? Math.min(100, Math.round((dl.loaded / dl.total) * 100))
+											: undefined;
+									const missing = dl?.status === "failed" && dl.missing;
+									const statusId = `${ids}-${item.id}-status`;
+									const sizeText = formatSize(item.size);
 
-								return (
-									<li key={item.id} className="phira-offline-row">
-										<OfflineThumb id={item.id} hasCover={item.hasCover} />
-										<div className="phira-offline-meta">
-											<div className="phira-offline-name-row">
-												<span
-													className={`chart-level chart-level-${item.rank}`}
-												>
-													<span>{item.rank}</span>
-													{item.difficulty != null ? (
-														<span>{item.difficulty.toFixed(1)}</span>
-													) : null}
-												</span>
-												<span className="phira-offline-name" title={item.name}>
-													{item.name}
-												</span>
+									return (
+										<li key={item.id} className="phira-offline-row">
+											<OfflineThumb id={item.id} hasCover={item.hasCover} />
+											<div className="phira-offline-meta">
+												<div className="phira-offline-name-row">
+													<span
+														className={`chart-level chart-level-${item.rank}`}
+													>
+														<span>{item.rank}</span>
+														{item.difficulty != null ? (
+															<span>{item.difficulty.toFixed(1)}</span>
+														) : null}
+													</span>
+													<span
+														className="phira-offline-name"
+														title={item.name}
+													>
+														{item.name}
+													</span>
+												</div>
+												<div className="phira-offline-sub">
+													<span>#{item.id}</span>
+													{item.badge ? <span>{item.badge}</span> : null}
+													{sizeText ? <span>{sizeText}</span> : null}
+												</div>
 											</div>
-											<div className="phira-offline-sub">
-												<span>#{item.id}</span>
-												{item.badge ? <span>{item.badge}</span> : null}
-												{sizeText ? <span>{sizeText}</span> : null}
-											</div>
-										</div>
-										<SteadyButton
-											type="button"
-											className="btn-ghost phira-download"
-											labels={[
-												t.offlineDownload,
-												t.offlinePreparing,
-												t.downloading,
-												t.downloadingPct.replaceAll("{pct}", "100"),
-											]}
-											aria-describedby={dl && !active ? statusId : undefined}
-											aria-busy={active || undefined}
-											aria-disabled={active || missing || undefined}
-											onClick={() => {
-												if (!active && !missing) void download(item);
-											}}
-										>
-											{preparing
-												? t.offlinePreparing
-												: busy
-													? pct != null
-														? t.downloadingPct.replaceAll("{pct}", String(pct))
-														: t.downloading
-													: t.offlineDownload}
-											<span className="sr-only">{` · ${item.name}`}</span>
-										</SteadyButton>
-										{active ? (
-											<progress
-												className="phira-progress"
-												max={busy && dl.total ? dl.total : undefined}
-												value={busy && dl.total ? dl.loaded : undefined}
-												aria-hidden="true"
-											/>
-										) : null}
-										{dl && !active ? (
-											<p className={`phira-status phira-status-${dl.status}`}>
-												{dl.status === "done" ? (
-													<>
-														<CheckCircle size={16} weight="fill" aria-hidden />
-														<span className="phira-status-text" id={statusId}>
-															{t.downloaded.replaceAll("{file}", dl.file)}
-														</span>
-													</>
-												) : (
-													<>
-														<WarningCircle
-															size={16}
-															weight="fill"
-															aria-hidden
-														/>
-														<span className="phira-status-text" id={statusId}>
-															{dl.missing ? t.missing : t.failed}
-														</span>
-														{dl.missing ? null : (
-															<button
-																type="button"
-																className="btn btn-quiet btn-sm"
-																onClick={() => void download(item)}
-															>
-																<ArrowCounterClockwise size={16} aria-hidden />
-																{m.error.retry}
-															</button>
-														)}
-													</>
-												)}
-											</p>
-										) : null}
-									</li>
-								);
-							})}
-						</ul>
-					)}
-				</>
-			)}
+											<SteadyButton
+												type="button"
+												className="btn-ghost phira-download"
+												labels={[
+													t.offlineDownload,
+													t.offlinePreparing,
+													t.downloading,
+													t.downloadingPct.replaceAll("{pct}", "100"),
+												]}
+												aria-describedby={dl && !active ? statusId : undefined}
+												aria-busy={active || undefined}
+												aria-disabled={active || missing || undefined}
+												onClick={() => {
+													if (!active && !missing) void download(item);
+												}}
+											>
+												{preparing
+													? t.offlinePreparing
+													: busy
+														? pct != null
+															? t.downloadingPct.replaceAll(
+																	"{pct}",
+																	String(pct),
+																)
+															: t.downloading
+														: t.offlineDownload}
+												<span className="sr-only">{` · ${item.name}`}</span>
+											</SteadyButton>
+											{active ? (
+												<progress
+													className="phira-progress"
+													max={busy && dl.total ? dl.total : undefined}
+													value={busy && dl.total ? dl.loaded : undefined}
+													aria-hidden="true"
+												/>
+											) : null}
+											{dl && !active ? (
+												<p className={`phira-status phira-status-${dl.status}`}>
+													{dl.status === "done" ? (
+														<>
+															<CheckCircle
+																size={16}
+																weight="fill"
+																aria-hidden
+															/>
+															<span className="phira-status-text" id={statusId}>
+																{t.downloaded.replaceAll("{file}", dl.file)}
+															</span>
+														</>
+													) : (
+														<>
+															<WarningCircle
+																size={16}
+																weight="fill"
+																aria-hidden
+															/>
+															<span className="phira-status-text" id={statusId}>
+																{dl.missing ? t.missing : t.failed}
+															</span>
+															{dl.missing ? null : (
+																<button
+																	type="button"
+																	className="btn btn-quiet btn-sm"
+																	onClick={() => void download(item)}
+																>
+																	<ArrowCounterClockwise
+																		size={16}
+																		aria-hidden
+																	/>
+																	{m.error.retry}
+																</button>
+															)}
+														</>
+													)}
+												</p>
+											) : null}
+										</li>
+									);
+								})}
+							</ul>
+						)}
+					</>
+				)}
+			</div>
 		</section>
 	);
 }

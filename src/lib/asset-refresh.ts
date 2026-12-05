@@ -1,8 +1,6 @@
-/** A token added to every R2 link's `v` so cached files are fetched again; a cookie, so the server adds it too */
 export const REFRESH_COOKIE = "phi-asset-refresh";
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** The token for the time the button was pressed, while that is under 30 days ago */
 export function refreshToken(
 	stamp: string | null | undefined,
 	now = Date.now(),
@@ -40,7 +38,6 @@ export function markRefresh(now = Date.now()): void {
 	writeStamp(now, now);
 }
 
-/** `v` with the token on it; an unversioned link gets `v=0-<token>` */
 export function refreshedVersion(
 	version: string | undefined,
 	token: string | undefined,

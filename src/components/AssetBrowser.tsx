@@ -282,7 +282,8 @@ export function AssetBrowser({
 			ASSET_TABS.filter(
 				(id) =>
 					id === "files" ||
-					(files ? rows.some((row) => row.tab === id) : sides.includes(id)),
+					sides.includes(id) ||
+					(files ? rows.some((row) => row.tab === id) : false),
 			),
 		[files, rows, sides],
 	);
@@ -418,9 +419,13 @@ export function AssetBrowser({
 								onClick={() => pickTab(id)}
 							>
 								{t.tabs[id]}
-								{files ? (
-									<span className="asset-kind-count"> {tabCounts[id]}</span>
-								) : null}
+								<span
+									className="asset-kind-count"
+									data-pending={!files || undefined}
+									aria-hidden={!files || undefined}
+								>
+									{files ? tabCounts[id] : "0000"}
+								</span>
 							</button>
 						))}
 					</div>
@@ -454,32 +459,42 @@ export function AssetBrowser({
 							}}
 						/>
 					</div>
-					{files?.length ? (
-						<fieldset className="asset-kinds">
-							<legend>{t.kindLabel}</legend>
-							{ASSET_KINDS.filter(
-								(id) => id === "all" || id === kind || present.has(id),
-							).map((id) => (
+					<fieldset className="asset-kinds" disabled={!files?.length}>
+						<legend>{t.kindLabel}</legend>
+						{ASSET_KINDS.map((id) => {
+							const empty =
+								Boolean(files?.length) &&
+								id !== "all" &&
+								id !== kind &&
+								!present.has(id);
+							return (
 								<button
 									key={id}
 									type="button"
 									aria-pressed={kind === id}
+									disabled={!files?.length || empty}
 									onClick={() => {
 										setKind(id);
 										resetPage();
 									}}
 								>
 									{t.kinds[id]}
-									<span className="asset-kind-count"> {counts[id] ?? 0}</span>
+									<span
+										className="asset-kind-count"
+										data-pending={!files?.length || undefined}
+										aria-hidden={!files?.length || undefined}
+									>
+										{files?.length ? (counts[id] ?? 0) : "0000"}
+									</span>
 								</button>
-							))}
-						</fieldset>
-					) : null}
+							);
+						})}
+					</fieldset>
 
 					{failed || !files ? (
 						<div className="asset-state" ref={stateRef} tabIndex={-1}>
 							{failed ? (
-								<div className="asset-failed" role="alert">
+								<div key="failed" className="asset-failed" role="alert">
 									<p>
 										<WarningCircle size={18} weight="fill" aria-hidden />
 										{t.failed}
@@ -497,7 +512,7 @@ export function AssetBrowser({
 									</button>
 								</div>
 							) : (
-								<div className="asset-loading" aria-busy="true">
+								<div key="loading" className="asset-loading" aria-busy="true">
 									<p className="asset-note">{t.loading}</p>
 									{[0, 1, 2].map((n) => (
 										<div key={n} className="asset-skeleton" aria-hidden="true">

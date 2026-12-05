@@ -1,4 +1,3 @@
-/** Runs `fn` over `items` with at most `limit` in flight; items are taken in index order */
 export async function poolAll<T>(
 	items: T[],
 	limit: number,

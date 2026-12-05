@@ -15,6 +15,8 @@ const APP = join(process.cwd(), "src/app");
 const CARD_ROUTES = [
 	"/api/card/[kind]",
 	"/api/public/[slug]/card/[kind]",
+	"/api/phira/card/[kind]",
+	"/api/phira-community/card/[kind]",
 	"/api/og/[id]",
 	"/api/og/share/[slug]/[kind]",
 	"/api/snapshot",
@@ -43,7 +45,6 @@ function appRoutes() {
 	return out;
 }
 
-/** Same matching as Next's tracer */
 function keysMatching(keys: string[], name: string) {
 	return keys.filter((key) =>
 		picomatch(key, { dot: true, contains: true })(name),
@@ -93,7 +94,6 @@ test("every other route drops the render fonts and templates", () => {
 });
 
 test("every trace pattern names a path, not a bare file name", () => {
-	// Under Turbopack a pattern without "/" matches that name at any depth
 	for (const patterns of [
 		...Object.values(excludes),
 		...Object.values(includes),

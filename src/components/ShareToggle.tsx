@@ -111,7 +111,13 @@ export function ShareToggle({ slug }: { slug?: string | null }) {
 				aria-haspopup={liveSlug ? "dialog" : undefined}
 				aria-disabled={pending || undefined}
 				aria-busy={pending || undefined}
-				labels={[m.share.menu, m.share.creating]}
+				labels={[
+					<>
+						<GlobeSimple aria-hidden="true" size={18} weight="bold" />
+						{m.share.menu}
+					</>,
+					m.share.creating,
+				]}
 				onClick={() => {
 					if (pending) return;
 					setError(undefined);

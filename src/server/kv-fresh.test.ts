@@ -442,7 +442,7 @@ test("no hooks, or keys outside the list, write no copies", async () => {
 		const me = browser();
 		await me.request(async () => {
 			await plain.store.set("phi:notes:u13", "x");
-			await fresh.store.set("phi:cardHeight:abc", "123");
+			await fresh.store.set("phi:suonasiBotToken:v1", "{}");
 			await fresh.store.set("phi:infoFile", "{}");
 		});
 		assert.equal(

@@ -11,5 +11,5 @@ export async function POST(request: Request) {
 
 		await resetMigrate(userId);
 		return Response.json({ ok: true });
-	});
+	}, request);
 }

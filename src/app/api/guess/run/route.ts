@@ -4,6 +4,7 @@ import { runStep } from "@/lib/guess-board";
 import { answerView } from "@/server/guess";
 import { isRanked, peekRun, startRun } from "@/server/guess-board";
 import { answerOf, clueOf } from "@/server/guess-game";
+import { assertSameOrigin } from "@/server/http";
 import { localizedRetryAfter } from "@/server/i18n-http";
 import { clientIp, rateLimit, rateLimitBy } from "@/server/rate-limit";
 
@@ -56,6 +57,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+	const denied = assertSameOrigin(request);
+	if (denied) return denied;
 	const limited = rateLimit({ ip: `guess:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const { p, game: rawGame } = (await request.json().catch(() => ({}))) as {

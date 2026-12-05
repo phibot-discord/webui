@@ -17,11 +17,15 @@ import {
 } from "@/server/auth-tickets";
 
 export async function signOutAction() {
+	const jar = await cookies();
+	jar.delete(DISCORD_LINK_COOKIE);
 	const redirectTo = await requestLocaleHref("/");
 	await withBoundAuthUrl(await headers(), () => signOut({ redirectTo }));
 }
 
 export async function signInDiscord(formData: FormData) {
+	const jar = await cookies();
+	jar.delete(DISCORD_LINK_COOKIE);
 	await withBoundAuthUrl(await headers(), () =>
 		signIn("discord", {
 			redirectTo: safeNext(String(formData.get("next") || "")),
@@ -48,11 +52,11 @@ export async function signInTaptap(
 		return { failed: true };
 	} finally {
 		jar.delete(TAP_LOGIN_COOKIE);
+		jar.delete(DISCORD_LINK_COOKIE);
 	}
 	return { failed: false };
 }
 
-/** A TapTap account links Discord: Discord OAuth comes back to the `signIn` callback, which merges */
 export async function linkDiscord() {
 	const userId = await sessionUserId();
 	if (!userId) redirect(await requestSignInHref("/account"));

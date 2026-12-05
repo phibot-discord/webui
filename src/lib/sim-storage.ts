@@ -8,7 +8,6 @@ import {
 	type SimEdit,
 } from "@/phi/lib/simulation";
 
-/** The whole simulation, kept per account in this browser: the save it is based on, and the edits */
 export type SimStored = { v: 1; base: SimBase; edits: SimEdit[] };
 
 const MAX_RECORDS = 5000;
@@ -58,7 +57,6 @@ function asEdit(v: unknown): SimEdit | undefined {
 	return edit;
 }
 
-/** A save snapshot from storage or from `/api/sim`; anything off reads as no snapshot */
 export function parseSimBase(v: unknown): SimBase | undefined {
 	if (!v || typeof v !== "object") return;
 	const base = v as Record<string, unknown>;
@@ -73,7 +71,6 @@ export function parseSimBase(v: unknown): SimBase | undefined {
 	};
 }
 
-/** Anything unreadable reads as nothing stored: the page then starts from the server's save */
 export function parseSimStored(
 	raw: string | null | undefined,
 ): SimStored | undefined {
@@ -106,7 +103,6 @@ export function startFrom(
 	initial: SimBase,
 ): { base: SimBase; edits: SimEdit[] } {
 	if (!saved) return { base: initial, edits: [] };
-	// An edit that only repeats what the stored save has (a chart added from search starts so) changes nothing
 	const changes = saved.edits.some((e) => {
 		const acc = parseAcc(e.acc);
 		if (acc == null) return false;
@@ -122,7 +118,6 @@ export function readSim(userId: string): SimStored | undefined {
 	return parseSimStored(readLocal(storageKey(userId)));
 }
 
-/** False when the browser refuses (private mode, quota): the simulation then only lives until the page closes */
 export function writeSim(userId: string, stored: SimStored): boolean {
 	try {
 		localStorage.setItem(storageKey(userId), JSON.stringify(stored));

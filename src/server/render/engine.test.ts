@@ -13,7 +13,9 @@ import { pathToFileURL } from "node:url";
 import { Renderer } from "@takumi-rs/core";
 import sharp from "sharp";
 import { renderLock } from "../render-lock";
-import { MEASURE_SLACK_PX, RenderEngine } from "./engine";
+import { isOpaqueRgba, MEASURE_SLACK_PX, RenderEngine } from "./engine";
+import { rewriteLocalUrls } from "./html";
+import { registerMemImage, resetMemImagesForTest } from "./mem-images";
 import { fitPaint, PIXEL_RATIO } from "./paint-budget";
 import { clearRemoteImageCache, remoteImageBytes } from "./remote-images";
 
@@ -407,7 +409,6 @@ test("an emoji Takumi cannot decode is dropped and not tried again", async () =>
 	const engine = new RenderEngine();
 	const html = `<html><body style="margin:0;background:#ffffff"><p style="margin:0;font-size:40px;line-height:40px">😀</p></body></html>`;
 	clearRemoteImageCache();
-	// Passes the byte sniff (a PNG signature) but is cut off; Takumi 2.19 skips malformed SVGs instead of failing
 	await remoteImageBytes(
 		GRIN,
 		async () =>
@@ -622,4 +623,116 @@ test("an image path the HTML escapes is found", async (t) => {
 	assert.deepEqual(px.at(20, 20), [255, 0, 0]);
 	assert.deepEqual(px.at(20, 120), [255, 0, 0]);
 	await engine.close();
+});
+
+test("isOpaqueRgba detects opaque and transparent buffers accurately", () => {
+	const opaque = Buffer.alloc(16 * 4, 255);
+	assert.equal(isOpaqueRgba(opaque), true);
+	const transparent = Buffer.from(opaque);
+	transparent[transparent.length - 1] = 254;
+	assert.equal(isOpaqueRgba(transparent), false);
+	const unaligned = Buffer.alloc(16 * 4 + 2, 255).subarray(1, 16 * 4 + 1);
+	assert.equal(isOpaqueRgba(unaligned), true);
+	unaligned[3] = 0;
+	assert.equal(isOpaqueRgba(unaligned), false);
+	const largeOpaque = Buffer.alloc(5000 * 4, 255);
+	assert.equal(isOpaqueRgba(largeOpaque), true);
+	largeOpaque[4095 * 4 + 3] = 250;
+	assert.equal(isOpaqueRgba(largeOpaque), false);
+});
+
+test("WebP rendering drops unused alpha on opaque cards and preserves alpha when transparent", async () => {
+	const engine = new RenderEngine();
+	for (const extra of [
+		{},
+		{ alternates: [{ format: "jpeg" as const, quality: 85 }] },
+	]) {
+		const opaqueImg = await engine.renderHtml(
+			`<html><body style="margin:0;background:#112233"><div style="width:40px;height:40px;background:#ff0000"></div></body></html>`,
+			{
+				width: 40,
+				height: 40,
+				format: "webp",
+				quality: 80,
+				effort: 0,
+				...extra,
+			},
+		);
+		const opaqueMeta = await sharp(opaqueImg.bytes).metadata();
+		assert.equal(opaqueMeta.format, "webp");
+		assert.equal(opaqueMeta.hasAlpha, false);
+		assert.equal(opaqueMeta.width, 80);
+		assert.equal(opaqueMeta.height, 80);
+
+		const alphaImg = await engine.renderHtml(
+			`<html><body style="margin:0;background:transparent"><div style="width:20px;height:20px;background:#00ff00"></div></body></html>`,
+			{
+				width: 40,
+				height: 40,
+				format: "webp",
+				quality: 80,
+				effort: 0,
+				...extra,
+			},
+		);
+		const alphaMeta = await sharp(alphaImg.bytes).metadata();
+		assert.equal(alphaMeta.format, "webp");
+		assert.equal(alphaMeta.hasAlpha, true);
+		const { data, info } = await sharp(alphaImg.bytes)
+			.ensureAlpha()
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		const cornerAlpha =
+			data[(info.height - 1) * info.width * 4 + (info.width - 1) * 4 + 3];
+		assert.equal(cornerAlpha, 0);
+	}
+	await engine.close();
+});
+
+test("phi-mem:// images and large raster data URIs render via compact cacheable keys", async () => {
+	resetMemImagesForTest();
+	const png = await sharp({
+		create: {
+			width: 64,
+			height: 64,
+			channels: 3,
+			background: { r: 20, g: 180, b: 240 },
+		},
+	})
+		.png()
+		.toBuffer();
+	const memUrl = registerMemImage("test-cover", png, ".png");
+	assert.ok(memUrl?.startsWith("phi-mem://"));
+
+	const largePng = await sharp({
+		create: {
+			width: 128,
+			height: 128,
+			channels: 3,
+			background: { r: 220, g: 40, b: 80 },
+		},
+	})
+		.png({ compressionLevel: 0 })
+		.toBuffer();
+	const dataUri = `data:image/png;base64,${largePng.toString("base64")}`;
+	assert.ok(dataUri.length > 512);
+	const rewritten = rewriteLocalUrls(
+		`<img src="${dataUri}" style="width:16px;height:16px">`,
+		process.cwd(),
+	);
+	assert.equal(rewritten.images.length, 1);
+	assert.match(rewritten.images[0]!.src, /^phi-data:\/\/[0-9a-f]{24}\.png$/);
+	assert.ok(!rewritten.html.includes("data:image/png;base64,"));
+
+	const engine = new RenderEngine();
+	const img = await engine.renderHtml(
+		`<html><body style="margin:0;display:flex"><img src="${memUrl}" style="width:20px;height:20px"><img src="${dataUri}" style="width:20px;height:20px"></body></html>`,
+		{ width: 40, height: 20, format: "png" },
+	);
+	assert.equal(img.missingImages, undefined);
+	const px = await painted(img.bytes);
+	assert.deepEqual(px.at(10, 10), [20, 180, 240]);
+	assert.deepEqual(px.at(60, 10), [220, 40, 80]);
+	await engine.close();
+	resetMemImagesForTest();
 });

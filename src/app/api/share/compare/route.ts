@@ -11,12 +11,15 @@ import { getCompareOptIn, setCompareOptIn } from "@/server/share";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-	return authed(async (userId) =>
-		Response.json(
+	return authed(async (userId) => {
+		const limited = rateLimitBy(`compare-get:${userId}`, 60);
+		if (!limited.ok)
+			return localizedRetryAfter(limited.retryAfter, "rate_limit");
+		return Response.json(
 			{ on: await getCompareOptIn(userId) },
 			{ headers: { "Cache-Control": "private, no-store" } },
-		),
-	);
+		);
+	});
 }
 
 export async function POST(request: Request) {
@@ -33,5 +36,5 @@ export async function POST(request: Request) {
 			return localizedError(409, "share_not_found");
 		}
 		return privateJson({ on: body.on });
-	});
+	}, request);
 }

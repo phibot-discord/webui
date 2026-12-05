@@ -25,7 +25,6 @@ test("jackets, avatars and icons map to R2 keys; css and fonts do not", () => {
 		"html/avatar/Drop it.png",
 	);
 	assert.equal(assetKeyOf(`${res}/html/otherimg/S.png`), "html/otherimg/S.png");
-	// Templates HTML-escape src values; the key must use the real filename
 	assert.equal(
 		assetKeyOf(`${res}/original_ill/illLow/Song.A&#38;B.png`),
 		"original_ill/illLow/Song.A&B.png",
@@ -34,7 +33,6 @@ test("jackets, avatars and icons map to R2 keys; css and fonts do not", () => {
 		assetKeyOf(`${res}/original_ill/SP/Revisit(2024 April Fools&#39; Day).png`),
 		"original_ill/SP/Revisit(2024 April Fools' Day).png",
 	);
-	// 4/1 specials: the jacket tree is mirrored under 4-1/
 	assert.equal(
 		assetKeyOf(`${res}/original_ill/4-1/illBlur/Song.A.png`),
 		"4-1/original_ill/illBlur/Song.A.png",
@@ -78,7 +76,6 @@ test("songIllPath points at the R2 tree without looking on disk", () => {
 		songIllPath(root, "Introduction", "blur", "sp"),
 		"/no/local/original_ill/SP/Introduction.png",
 	);
-	// A song with a jacket per difficulty keeps each chart's in a directory of the level
 	assert.equal(
 		songIllPath(root, "Happy.Apollo", "common", "normal", "IN"),
 		"/no/local/original_ill/ill/IN/Happy.Apollo.png",
@@ -91,7 +88,6 @@ test("songIllPath points at the R2 tree without looking on disk", () => {
 		songIllPath(root, "Happy.Apollo", "blur", "normal", "EZ"),
 		"/no/local/original_ill/illBlur/EZ/Happy.Apollo.png",
 	);
-	// Only the normal tree has them
 	assert.equal(
 		songIllPath(root, "Introduction", "blur", "sp", "IN"),
 		"/no/local/original_ill/SP/Introduction.png",
@@ -100,7 +96,6 @@ test("songIllPath points at the R2 tree without looking on disk", () => {
 		songIllPath(root, "Oblivion.Daily", "low", "fools", "IN"),
 		"/no/local/original_ill/4-1/illLow/Oblivion.Daily.png",
 	);
-	// A 4/1 special has all three sizes, where SP only ever had the full one
 	assert.equal(
 		songIllPath(root, "Oblivion.Daily", "low", "fools"),
 		"/no/local/original_ill/4-1/illLow/Oblivion.Daily.png",

@@ -36,5 +36,5 @@ export async function POST(request: Request) {
 		return privateJson({
 			path: `${songPath(id)}?${new URLSearchParams({ [DARE_PARAM]: token })}`,
 		});
-	});
+	}, request);
 }

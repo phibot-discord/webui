@@ -132,7 +132,6 @@ test("expired envelopes are dropped and left to Cloudflare's TTL", async () => {
 	assert.equal(calls.del, 0);
 });
 
-/** Holds the next remote read until `release()`, so a write can land while it is in flight */
 function gateNextRead(remote: RemoteKv) {
 	let release!: () => void;
 	const gate = new Promise<void>((r) => {
@@ -420,7 +419,6 @@ test("workerKvRemote uses Worker gateway when marked with x-phi-kv: 1 and falls 
 			{ base: `http://127.0.0.1:${port}`, key: "k" },
 			fallback.remote,
 		);
-		// Worker handles full round-trip with 0 fallback calls
 		assert.equal(await proxy.getRaw("phi:a"), undefined);
 		await proxy.putRaw("phi:a", '{"d":"edge"}', 120, {
 			metadata: JSON.stringify({ n: 1 }),
@@ -433,10 +431,85 @@ test("workerKvRemote uses Worker gateway when marked with x-phi-kv: 1 and falls 
 		assert.equal(await proxy.getRaw("phi:a"), undefined);
 		assert.equal(fallback.calls.get, 0);
 
-		// Unmarked 404 (older Worker before /kv/* deploy) falls back to REST instead of returning undefined
 		mode = "unmarked404";
 		assert.equal(await proxy.getRaw("phi:fb"), '{"d":"from-rest"}');
 		assert.equal(fallback.calls.get, 1);
+	} finally {
+		server.closeAllConnections();
+		server.close();
+	}
+});
+
+test("createKv coalesces concurrent same-tick reads into POST /kv/mget and passes cacheTtl for lagging keys", async () => {
+	const requests: Array<{ method: string; url: string; body?: unknown }> = [];
+	const data = new Map<string, string>([
+		["phi:notes:u1", JSON.stringify({ d: '{"locale":"en"}' })],
+		["phi:infoFile", JSON.stringify({ d: "info-json" })],
+	]);
+	const server = createServer((req, res) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			const raw = Buffer.concat(chunks).toString("utf8");
+			const url = new URL(req.url ?? "/", "http://127.0.0.1");
+			requests.push({
+				method: req.method ?? "GET",
+				url: `${url.pathname}${url.search}`,
+				...(raw ? { body: JSON.parse(raw) } : {}),
+			});
+			res.setHeader("x-phi-kv", "1");
+			if (req.method === "GET" && url.pathname === "/kv/get") {
+				const k = url.searchParams.get("k") ?? "";
+				const v = data.get(k);
+				if (v === undefined) {
+					res.statusCode = 404;
+					res.end();
+				} else {
+					res.end(v);
+				}
+				return;
+			}
+			if (req.method === "POST" && url.pathname === "/kv/mget") {
+				const parsed = JSON.parse(raw) as { keys: string[] };
+				const values: Record<string, string | null> = {};
+				for (const k of parsed.keys) values[k] = data.get(k) ?? null;
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ values }));
+				return;
+			}
+			res.statusCode = 404;
+			res.end();
+		});
+	});
+	await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+	const { port } = server.address() as { port: number };
+	const fallback = fakeRemote();
+	try {
+		const proxy = workerKvRemote(
+			{ base: `http://127.0.0.1:${port}`, key: "sec" },
+			fallback.remote,
+		);
+		const { store } = createKv(proxy);
+		const [notes, epoch, share, info] = await Promise.all([
+			store.get("phi:notes:u1"),
+			store.get("phi:webCardEpoch:u1"),
+			store.get("phi:webShareUser:u1"),
+			store.get("phi:infoFile"),
+		]);
+		assert.equal(notes, '{"locale":"en"}');
+		assert.equal(epoch, null);
+		assert.equal(share, null);
+		assert.equal(info, "info-json");
+		const mgetReqs = requests.filter((r) => r.url === "/kv/mget");
+		assert.equal(mgetReqs.length, 1);
+		const mgetBody = mgetReqs[0]?.body as { keys?: string[] } | undefined;
+		assert.deepEqual([...(mgetBody?.keys ?? [])].sort(), [
+			"phi:notes:u1",
+			"phi:webCardEpoch:u1",
+			"phi:webShareUser:u1",
+		]);
+		const infoReq = requests.find((r) => r.url.includes("phi%3AinfoFile"));
+		assert.ok(infoReq?.url.includes("cacheTtl=300"), infoReq?.url);
 	} finally {
 		server.closeAllConnections();
 		server.close();

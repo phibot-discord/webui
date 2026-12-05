@@ -6,7 +6,6 @@ import { loadSimBase } from "@/server/simulation";
 
 export const dynamic = "force-dynamic";
 
-/** The save the site holds right now, for the simulation's "Sync to latest save" */
 export async function GET(request: Request) {
 	return authed(async (userId) => {
 		const limited = rateLimit({ userId, ip: clientIp(request.headers) });

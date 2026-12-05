@@ -65,9 +65,9 @@ import {
 	type PhiraCommunityErr,
 	resolveCommunityCardEpoch,
 } from "./phira-community-bound";
-import { r2ErrorSince } from "./r2";
+import { r2ErrorSince, withR2ErrorScope } from "./r2";
 import { cardLinksReady } from "./r2-base";
-import { withTimeout } from "./render-lock";
+import { SharedInflight, withTimeout } from "./render-lock";
 import { formatExt, formatMime } from "./sdk";
 
 const DISPLAY_MIME = formatMime(CARD_DISPLAY.format);
@@ -190,6 +190,7 @@ async function prepareCommunityCardCache(
 		style,
 		extra,
 		source: "phira-community",
+		includeAvg: false,
 	});
 	const etag = cardEtag(
 		cardCacheParts(cacheInput, cardEncodingPart(CARD_DISPLAY)),
@@ -271,9 +272,8 @@ function hitResult(
 	};
 }
 
-const inflight = new Map<
-	string,
-	Promise<PhiraCommunityRenderOk | PhiraCommunityErr>
+const inflight = new SharedInflight<
+	PhiraCommunityRenderOk | PhiraCommunityErr
 >();
 const HELD_MS = 60_000;
 const HELD_MAX_BYTES = 4 * 1024 * 1024;
@@ -360,14 +360,12 @@ async function sharedCommunityCard(
 			},
 		};
 	}
-	let job = inflight.get(prep.key);
-	const joined = job != null;
-	if (!job) {
-		job = lookupOrPaint(prep, hooks).finally(() => inflight.delete(prep.key));
-		inflight.set(prep.key, job);
-	}
 	const tWait = performance.now();
-	const out = await job;
+	const { value: out, joined } = await inflight.run(
+		prep.key,
+		prep.signal,
+		(sharedSignal) => lookupOrPaint({ ...prep, signal: sharedSignal }, hooks),
+	);
 	if (!joined || "error" in out) return out;
 	const stats: CardStats = {
 		cache: out.stats.cache,
@@ -387,6 +385,12 @@ async function sharedCommunityCard(
 				bytes: filled.bytes,
 				stats,
 			};
+		}
+	}
+	if (!out.link && prep.direct && out.stats.cache === "hit" && !out.transient) {
+		if ((await isCardStored(prep.slot)) === "stored") {
+			const linked = linkResult(prep, out.stats.store ?? "r2", stats.cacheMs);
+			if (linked) return { ...linked, stats };
 		}
 	}
 	return { ...out, stats };
@@ -450,11 +454,13 @@ async function lookupOrPaint(
 		readCachedHeight(prep.data.store, prep.heightId),
 	);
 	await warmHost;
-	return paintFreshCommunityCard(
-		prep,
-		Math.round(performance.now() - tCache),
-		cachedHeight,
-		hooks,
+	return withR2ErrorScope(() =>
+		paintFreshCommunityCard(
+			prep,
+			Math.round(performance.now() - tCache),
+			cachedHeight,
+			hooks,
+		),
 	);
 }
 

@@ -26,7 +26,7 @@ export async function PUT(request: Request) {
 		if ("error" in result)
 			return codeError(result.status, result.error, { detail: result.detail });
 		return Response.json(result);
-	});
+	}, request);
 }
 
 export async function DELETE(request: Request) {
@@ -36,5 +36,5 @@ export async function DELETE(request: Request) {
 			return localizedRetryAfter(limited.retryAfter, "rate_limit");
 		const had = await clearManual(userId);
 		return Response.json({ ok: true, had });
-	});
+	}, request);
 }

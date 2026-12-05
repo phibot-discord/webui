@@ -32,21 +32,18 @@ const nextAuth = NextAuth({
 	callbacks: {
 		async signIn({ account, user }) {
 			if (account?.provider !== "discord") return true;
-			// Loaded here only: the link reaches KV and the Phigros runtime
 			const [{ finishDiscordLink }, { rememberDiscordAvatar }] =
 				await Promise.all([
 					import("@/server/account-link"),
 					import("@/server/avatar"),
 				]);
-			// Independent KV writes; rememberDiscordAvatar never throws
 			const [result] = await Promise.all([
 				finishDiscordLink(account.providerAccountId),
 				rememberDiscordAvatar(account.providerAccountId, user.image),
 			]);
 			return result;
 		},
-		jwt({ token, user, account, profile }) {
-			// A Discord snowflake, or the user a TapTap ticket names (`tap:…` or a linked snowflake)
+		async jwt({ token, user, account, profile }) {
 			const id =
 				account?.providerAccountId ||
 				(profile && "id" in profile ? String(profile.id) : "");
@@ -54,7 +51,26 @@ const nextAuth = NextAuth({
 			if (account?.provider === "taptap") {
 				if (user && "proof" in user && typeof user.proof === "string")
 					token.tp = user.proof;
-			} else if (account?.provider === "discord") delete token.tp;
+			} else if (account?.provider === "discord") {
+				delete token.tp;
+			} else if (typeof token.tp === "string" && token.id) {
+				try {
+					const [{ proofHolds }, { getDataHost }] = await Promise.all([
+						import("@/server/session-proof"),
+						import("@/server/data-host"),
+					]);
+					const host = await getDataHost();
+					const ok = await proofHolds(String(token.id), token.tp, (u) =>
+						host.lib.getBoundToken(host.rt, u),
+					);
+					if (!ok) return null;
+				} catch (err) {
+					const { logger } = await import("@/server/logger");
+					logger.warn(
+						`jwt proof check failed: ${err instanceof Error ? err.message : err}`,
+					);
+				}
+			}
 			return token;
 		},
 		async session({ session, token }) {
@@ -70,7 +86,12 @@ const nextAuth = NextAuth({
 						host.lib.getBoundToken(host.rt, u),
 					);
 					if (!ok) id = "";
-				} catch {}
+				} catch (err) {
+					const { logger } = await import("@/server/logger");
+					logger.warn(
+						`session proof check failed: ${err instanceof Error ? err.message : err}`,
+					);
+				}
 			}
 			if (session.user) session.user.id = id;
 			return session;

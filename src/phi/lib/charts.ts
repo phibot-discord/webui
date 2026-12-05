@@ -58,7 +58,6 @@ function radarNameAlign(anchor: "start" | "middle" | "end") {
 	return "center";
 }
 
-/** Keep the hyphen on the first line so "Multi-Finger" stacks as Multi- / Finger */
 function splitRadarName(name: string): string[] {
 	const cut = name.indexOf("-");
 	if (cut <= 0 || cut >= name.length - 1) return [name];
@@ -126,7 +125,6 @@ export async function tagRadarPlotPng(radar: TagRadar) {
 		.toBuffer();
 }
 
-/** Plot is a compact inline SVG data URL rasterized natively by Takumi with zero disk I/O */
 export async function tagRadarHtml(radar: TagRadar) {
 	const svg = tagRadarPlotSvg(radar, 2);
 	const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;

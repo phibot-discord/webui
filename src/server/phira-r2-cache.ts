@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PhiraChart } from "@/lib/phira-account";
+import { evictToBudget } from "@/phi/lib/lru";
 import { runInBackground } from "./background";
 import { cfFetch } from "./cf-fetch";
 import { logger } from "./logger";
@@ -24,6 +25,52 @@ const inflightReads = new Map<string, Promise<Buffer | undefined>>();
 const inflightWrites = new Map<string, Promise<void>>();
 const pendingWrites = new Set<Promise<void>>();
 
+const IMAGE_MEM_MAX_BYTES = 16 * 1024 * 1024;
+const IMAGE_MEM_SINGLE_MAX = 4 * 1024 * 1024;
+const imageMemCache = new Map<string, Buffer>();
+let imageMemBytes = 0;
+
+function isCacheableImageKey(key: string): boolean {
+	return (
+		key.startsWith(`${PHIRA_R2_PREFIX}/img/`) ||
+		key.startsWith(`${PHIRA_R2_PREFIX}/suonasi-legacy/`)
+	);
+}
+
+function readImageMem(key: string): Buffer | undefined {
+	const hit = imageMemCache.get(key);
+	if (!hit) return undefined;
+	imageMemCache.delete(key);
+	imageMemCache.set(key, hit);
+	return hit;
+}
+
+function rememberImageMem(key: string, body: Buffer) {
+	if (
+		!isCacheableImageKey(key) ||
+		!body.byteLength ||
+		body.byteLength > IMAGE_MEM_SINGLE_MAX
+	) {
+		return;
+	}
+	const prev = imageMemCache.get(key);
+	if (prev) imageMemBytes -= prev.byteLength;
+	imageMemCache.delete(key);
+	imageMemCache.set(key, body);
+	imageMemBytes += body.byteLength;
+	imageMemBytes = evictToBudget(
+		imageMemCache,
+		imageMemBytes,
+		IMAGE_MEM_MAX_BYTES,
+		(buf) => buf.byteLength,
+	);
+}
+
+export function resetPhiraR2MemCacheForTest() {
+	imageMemCache.clear();
+	imageMemBytes = 0;
+}
+
 export function phiraChartR2Key(chartId: number): string {
 	return `${PHIRA_R2_PREFIX}/chart/${chartId}.json`;
 }
@@ -42,7 +89,6 @@ async function readViaPublic(
 	key: string,
 ): Promise<Buffer | false | undefined> {
 	if (!cfg.publicBase) return undefined;
-	// `?v=1` hits Cache Rule 6 (1y edge TTL for 200; 4xx still expires in 60s)
 	const url = `${cfg.publicBase}/${encodeKeyPath(key)}?v=1`;
 	try {
 		const res = await cfFetch(url, { timeoutMs: READ_TIMEOUT_MS });
@@ -60,6 +106,10 @@ async function readViaPublic(
 }
 
 async function defaultRead(key: string): Promise<Buffer | undefined> {
+	if (isCacheableImageKey(key)) {
+		const hot = readImageMem(key);
+		if (hot) return hot;
+	}
 	const cfg = r2Config();
 	if (!cfg.bucket && !cfg.publicBase) return undefined;
 	const existing = inflightReads.get(key);
@@ -68,11 +118,16 @@ async function defaultRead(key: string): Promise<Buffer | undefined> {
 	const job = (async () => {
 		if (cfg.publicBase) {
 			const pub = await readViaPublic(cfg, key);
-			if (Buffer.isBuffer(pub)) return pub;
-			if (pub === false) return undefined;
+			if (Buffer.isBuffer(pub)) {
+				rememberImageMem(key, pub);
+				return pub;
+			}
+			if (pub === false && !r2WriteReady(cfg)) return undefined;
 		}
 		if (r2WriteReady(cfg)) {
-			return readPrivateR2Object(key, cfg);
+			const priv = await readPrivateR2Object(key, cfg);
+			if (priv?.byteLength) rememberImageMem(key, priv);
+			return priv;
 		}
 		return undefined;
 	})().finally(() => {
@@ -87,6 +142,7 @@ function defaultWrite(
 	body: Buffer,
 	contentType: string,
 ): Promise<void> {
+	rememberImageMem(key, body);
 	const cfg = r2Config();
 	if (!r2WriteReady(cfg)) return Promise.resolve();
 	const existing = inflightWrites.get(key);
@@ -159,9 +215,7 @@ export async function readPhiraChartCache(
 		) {
 			return parsed as PhiraChart;
 		}
-	} catch {
-		/* corrupt json, refetch */
-	}
+	} catch {}
 	return null;
 }
 

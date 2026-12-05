@@ -77,7 +77,6 @@ function makeFixture(): {
 		};
 	}
 
-	// Offline chart included in Suonasi catalog
 	charts.push({
 		id: "-1",
 		name: "SuddeИDeath",
@@ -89,7 +88,6 @@ function makeFixture(): {
 		updatedAt: "2026-12-05T00:00:00Z",
 	});
 
-	// Extra record NOT in Suonasi catalog (must never appear in cards)
 	onlineRecords["999999"] = {
 		id: 999999,
 		player: 44,
@@ -173,15 +171,12 @@ test("buildPhiraCommunityB19Card builds P3+B27 b30, fc30, x30 strictly from Suon
 	assert.equal(b30.phira, true);
 	assert.ok(Array.isArray(b30.phi));
 	assert.equal(b30.phi.length, 3);
-	// Offline manual AP (18.8) is P1!
 	assert.equal(b30.phi[0]?.id, "suonasi:-1");
 	assert.equal(b30.phi[0]?.difficulty, 18.8);
-	// Non-Suonasi chart 999999 must not appear anywhere
 	assert.ok(!b30.b19_list.some((r) => r.id.includes("999999")));
 	assert.ok(b30.chips.includes("Suonasi v1.10.1"));
 	assert.ok(b30.b30Analysis?.histogram);
 
-	// Table and Portrait views prepare cleanly with P3+B27 structure
 	const table = prepareTable(b30, { kind: "b30", locale: "zh" });
 	assert.ok(table.items.length > 0);
 	assert.ok(

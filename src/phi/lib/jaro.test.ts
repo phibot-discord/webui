@@ -6,7 +6,6 @@ test("jaroWinkler keeps phi-plugin's scores", () => {
 	assert.equal(jaroWinkler("MARTHA", "MARHTA").toFixed(4), "0.9611");
 	assert.equal(jaroWinkler("DIXON", "DICKSONX").toFixed(4), "0.8133");
 	assert.equal(jaroWinkler("abc", "xyz"), 0);
-	// Short strings clear the 0.85 cut on one shared prefix character, so song search needs 3+ characters
 	assert.ok(jaroWinkler("7", "70") >= 0.85);
 });
 

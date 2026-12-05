@@ -279,19 +279,21 @@ export function CollectionChapter({
 							const anchor = itemAnchor(item.key);
 							return (
 								<section key={item.key} className="coll-item">
-									<h2 id={anchor}>
-										<a href={`#${anchor}`}>
-											{first.title}
-											<span className="coll-anchor" aria-hidden="true">
-												#
-											</span>
-										</a>
-									</h2>
-									<UnlockMark
-										itemKey={item.key}
-										entries={item.entries.length}
-										t={unlocks}
-									/>
+									<div className="coll-item-head">
+										<h2 id={anchor}>
+											<a href={`#${anchor}`}>
+												{first.title}
+												<span className="coll-anchor" aria-hidden="true">
+													#
+												</span>
+											</a>
+										</h2>
+										<UnlockMark
+											itemKey={item.key}
+											entries={item.entries.length}
+											t={unlocks}
+										/>
+									</div>
 									<FirstEntry entry={first} eager={first.art === lead} t={t} />
 									{clues.length ? (
 										<div className="coll-clues">

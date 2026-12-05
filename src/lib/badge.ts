@@ -58,8 +58,25 @@ export function textWidth(text: string, size = 11): number {
 	return Math.ceil((w * size) / 11);
 }
 
+function stripXmlControls(raw: string): string {
+	let out = "";
+	for (let i = 0; i < raw.length; i++) {
+		const code = raw.charCodeAt(i);
+		if (
+			code === 0x09 ||
+			code === 0x0a ||
+			code === 0x0d ||
+			(code >= 0x20 && code !== 0x7f)
+		) {
+			out += raw[i];
+		}
+	}
+	return out;
+}
+
 export function clipName(raw: string, max = NAME_MAX): string {
-	const chars = [...raw.replace(/\s+/g, " ").trim()];
+	const clean = stripXmlControls(raw);
+	const chars = [...clean.replace(/\s+/g, " ").trim()];
 	if (!chars.length) return "player";
 	return chars.length > max
 		? `${chars.slice(0, max - 1).join("")}…`

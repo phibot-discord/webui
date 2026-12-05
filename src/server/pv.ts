@@ -34,7 +34,6 @@ let merged:
 	| { list: readonly PvClip[]; extra: readonly PvSpecial[]; clips: PvClip[] }
 	| undefined;
 
-/** The same array while neither manifest changes, so memos keyed on it stay warm */
 export async function loadPv() {
 	const [list, extra] = await Promise.all([clips.load(), specials.load()]);
 	if (merged?.list !== list || merged.extra !== extra) {
@@ -54,7 +53,6 @@ const HEAD_TIMEOUT_MS = 3000;
 const FIRST_WAIT_MS = 4000;
 const NONE: ReadonlySet<string> = new Set();
 
-// only a 404 or 410 means the file is gone; a timeout or a 5xx says nothing
 export function isGone(status: number): boolean {
 	return status === 404 || status === 410;
 }
@@ -96,7 +94,6 @@ function recheck(list: readonly PvClip[], key: string) {
 	return checking;
 }
 
-/** With the API, the bucket listing says which clips exist; without it, HEAD requests on the public domain */
 export async function missingClips(
 	list: readonly PvClip[],
 	waitMs = FIRST_WAIT_MS,

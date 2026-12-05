@@ -158,6 +158,16 @@ export function ChartBrowser({
 		status,
 		sort,
 	});
+	const resultKey = chartQuery({
+		q: query,
+		levels: [...levels],
+		cMin,
+		cMax,
+		tag,
+		chapter,
+		status,
+		sort,
+	});
 	const written = useRef(search);
 	const [urlSearch, setUrlSearch] = useState(search);
 
@@ -489,30 +499,28 @@ export function ChartBrowser({
 						))}
 					</select>
 				</div>
-				{mine ? (
-					<div className="field field-col">
-						<label className="field-label" htmlFor={`${ids}-st`}>
-							{t.status}
-						</label>
-						<select
-							id={`${ids}-st`}
-							className="input"
-							value={status}
-							onChange={(e) => {
-								setStatus(e.target.value as StatusFilter);
-								reset();
-							}}
-						>
-							{STATUS_FILTERS.map((s) => (
-								<option key={s} value={s}>
-									{t.statuses[s]}
-								</option>
-							))}
-						</select>
-					</div>
-				) : null}
+				<div className="field field-col">
+					<label className="field-label" htmlFor={`${ids}-st`}>
+						{t.status}
+					</label>
+					<select
+						id={`${ids}-st`}
+						className="input"
+						value={mine ? status : "all"}
+						disabled={!mine}
+						onChange={(e) => {
+							setStatus(e.target.value as StatusFilter);
+							reset();
+						}}
+					>
+						{STATUS_FILTERS.map((s) => (
+							<option key={s} value={s}>
+								{t.statuses[s]}
+							</option>
+						))}
+					</select>
+				</div>
 			</div>
-			{!mine ? <p className="field-hint">{t.signInHint}</p> : null}
 			{juke ? (
 				<ChartJukebox
 					key={juke.id}
@@ -530,7 +538,7 @@ export function ChartBrowser({
 				<div className="cb-actions" id="pick">
 					<button
 						type="button"
-						className="btn btn-ghost"
+						className="btn btn-ghost cb-pick"
 						disabled={!list.length}
 						title={t.pickHint}
 						onClick={pickOne}
@@ -569,6 +577,18 @@ export function ChartBrowser({
 				<>
 					<div className="data-scroll">
 						<table className="data-table cb-table">
+							<colgroup>
+								<col className="cb-col-song" />
+								<col className="cb-col-level" />
+								<col className="cb-col-num" />
+								<col className="cb-col-num" />
+								{activeNote ? <col className="cb-col-note" /> : null}
+								<col className="cb-col-num" />
+								<col className="cb-col-num" />
+								<col className="cb-col-num" />
+								<col className="cb-col-tags" />
+								{mine ? <col className="cb-col-mine" /> : null}
+							</colgroup>
 							<thead>
 								<tr>
 									{head("title", t.song, false)}
@@ -585,7 +605,7 @@ export function ChartBrowser({
 									{mine ? head("acc", t.yours) : null}
 								</tr>
 							</thead>
-							<tbody>
+							<tbody key={resultKey}>
 								{list.slice(0, shown).map((r) => (
 									<tr key={r.key}>
 										<th scope="row" className="data-song">
@@ -642,32 +662,6 @@ export function ChartBrowser({
 												<span className="muted">—</span>
 											)}
 										</td>
-										<div className="field field-col">
-											<label className="field-label" htmlFor={`${ids}-nm`}>
-												{t.noteMix}
-											</label>
-											<select
-												id={`${ids}-nm`}
-												className="input"
-												value={activeNote}
-												onChange={(e) => {
-													const next = e.target.value as NoteSortKey | "";
-													setSort(
-														next
-															? { key: next, desc: true }
-															: { key: "c", desc: true },
-													);
-													reset();
-												}}
-											>
-												<option value="">{t.noteMixNone}</option>
-												{NOTE_SORT_KEYS.map((k) => (
-													<option key={k} value={k}>
-														{t.noteKinds[k]}
-													</option>
-												))}
-											</select>
-										</div>
 										{mine ? (
 											<td className="num">
 												{r.mine ? (
@@ -707,6 +701,7 @@ export function ChartBrowser({
 			) : (
 				<p className="callout">{t.none}</p>
 			)}
+			{!mine ? <p className="field-hint">{t.signInHint}</p> : null}
 		</>
 	);
 }

@@ -1,4 +1,3 @@
-// Order is the tab order in CardNav, DeskSkeleton and Lookups
 export const CARD_KINDS = [
 	"b30",
 	"hisb30",
@@ -10,7 +9,6 @@ export const CARD_KINDS = [
 ] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
-/** The Cards page's other tabs, after the card kinds: pages of their own that work from the same bound save */
 export const CARD_PAGES = [
 	{ id: "profile", href: "/profile" },
 	{ id: "progress", href: "/progress" },

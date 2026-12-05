@@ -1,19 +1,23 @@
 import { tapLoginIdFrom } from "@/server/auth-tickets";
 import { isQrResume } from "@/server/bind";
+import { assertSameOrigin } from "@/server/http";
 import {
 	localizedBindError,
 	localizedError,
 	localizedErrorBody,
 	localizedRetryAfter,
 } from "@/server/i18n-http";
-import { rateLimitBy } from "@/server/rate-limit";
+import { clientIp, rateLimitBy } from "@/server/rate-limit";
 import { finishTapLogin, peekTapLogin } from "@/server/tap-login";
 import { tapWaitNdjson } from "@/server/tap-stream";
 
 export const maxDuration = 180;
 
-/** `ready` carries the ticket the sign-in form posts; the save is already bound */
 export async function POST(request: Request) {
+	const denied = assertSameOrigin(request);
+	if (denied) return denied;
+	const ipLimit = rateLimitBy(`poll-ip:${clientIp(request.headers)}`, 60);
+	if (!ipLimit.ok) return localizedRetryAfter(ipLimit.retryAfter, "rate_limit");
 	const loginId = tapLoginIdFrom(request.headers);
 	if (!loginId) return localizedError(404, "qr_missing");
 	const limited = rateLimitBy(`poll:${loginId}`, 60);

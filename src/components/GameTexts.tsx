@@ -21,6 +21,7 @@ import {
 	AvatarMark,
 	AvatarUnlocks,
 	GalleryMark,
+	GallerySharedNote,
 	GalleryUnlocks,
 } from "./Unlocks";
 
@@ -198,7 +199,6 @@ export function GameTexts({
 						<GalleryUnlocks
 							kind={body.galleryKind}
 							names={body.items.map((item) => item.key)}
-							hasSharedTitle={body.items.some((item) => item.sharedTitle)}
 							t={unlocks}
 						/>
 						<ul className="texts-jackets">
@@ -228,6 +228,10 @@ export function GameTexts({
 								</li>
 							))}
 						</ul>
+						<GallerySharedNote
+							show={body.items.some((item) => item.sharedTitle)}
+							t={unlocks}
+						/>
 					</>
 				) : (
 					<>

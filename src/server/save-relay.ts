@@ -7,7 +7,7 @@ import {
 } from "@/phi/lib/cloud-sync";
 import { getInfo } from "@/phi/lib/get-info";
 import { readSaveRecordsFromZip, Summary } from "@/phi/lib/phigros";
-import { getToken } from "@/phi/lib/saves";
+import { clearUser, getToken } from "@/phi/lib/saves";
 import { isTapUserId } from "./auth-tickets";
 import { bindCloudSync, leftCloudSync } from "./bind";
 import { getDataHost } from "./data-host";
@@ -339,6 +339,47 @@ export async function changeBackups(
 	);
 }
 
+const BACKUP_FILE_MAX_BYTES = 8 * 1024 * 1024;
+
+async function readArrayBufferCapped(
+	res: Response,
+	maxBytes: number,
+): Promise<ArrayBuffer | null> {
+	const contentLength = Number(res.headers.get("content-length") ?? "");
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		await res.body?.cancel().catch(() => undefined);
+		return null;
+	}
+	if (!res.body) {
+		const buf = await res.arrayBuffer();
+		return buf.byteLength > maxBytes ? null : buf;
+	}
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => undefined);
+				return null;
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const out = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		out.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return out.buffer;
+}
+
 export async function backupFile(
 	discordId: string,
 	id: string,
@@ -353,8 +394,13 @@ export async function backupFile(
 			logger.warn(`save backup file ${res.status}`);
 			return { error: "relay_unavailable", status: 502 };
 		}
+		const bytes = await readArrayBufferCapped(res, BACKUP_FILE_MAX_BYTES);
+		if (!bytes) {
+			logger.warn("save backup file exceeded size cap");
+			return { error: "relay_unavailable", status: 502 };
+		}
 		return {
-			bytes: await res.arrayBuffer(),
+			bytes,
 			at: res.headers.get("last-modified"),
 		};
 	} catch (err) {
@@ -460,7 +506,10 @@ export async function claimSaveOnVisit(userId: string): Promise<boolean> {
 	if (await leftCloudSync(userId)) return false;
 	const found = await cloudSyncSession(userId);
 	if ("error" in found) return false;
-	return !("error" in (await bindCloudSync(userId, found.token)));
+	return !(
+		"error" in
+		(await bindCloudSync(userId, found.token, { onlyIfUnbound: true }))
+	);
 }
 
 export async function saveWaiting(userId: string): Promise<boolean> {
@@ -514,6 +563,12 @@ export async function revokeCloudSync(
 			if (!isCloudSyncToken(await getToken(host.rt, discordId)))
 				return { status: "revoked", rebound: null };
 			const bound = await bindCloudSync(discordId, body.sessionToken);
+			if (
+				"error" in bound &&
+				typeof host.rt.store.clearLocalCredentials === "function"
+			) {
+				await clearUser(host.rt, discordId).catch(() => undefined);
+			}
 			return { status: "revoked", rebound: !("error" in bound) };
 		}
 		if (res.status === 404 && body.code === "no_account")

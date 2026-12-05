@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { PHIRA_COMMUNITY_KINDS } from "@/lib/phira-community";
 import { kvKey } from "@/phi/lib/const";
 import { evictOldest, evictToBudget } from "@/phi/lib/lru";
 import { listAssetPrefix } from "./assets";
@@ -26,7 +27,6 @@ import { cardLinksReady } from "./r2-base";
 import { formatExt, formatMime, type RenderFormat } from "./sdk";
 
 const CARD_TTL_MS = 6 * 60 * 60 * 1000;
-/** In the private cache bucket (r2CacheConfig), which expires everything 7 days after it is written */
 const CARD_R2_PREFIX = "cards";
 
 const pngBufferCache = new Map<string, Buffer>();
@@ -55,54 +55,21 @@ function rememberHeightMem(id: string, height: number) {
 	evictOldest(heightMem, HEIGHT_MEM_MAX);
 }
 
-function heightCacheKey(id: string) {
-	return kvKey("cardHeight", id);
-}
-
 export async function readCachedHeight(
-	store: PngStore["store"],
+	_store: PngStore["store"],
 	id: string,
 ): Promise<number | undefined> {
-	const hot = heightMem.get(id);
-	if (hot) return hot;
-	try {
-		const n = parseCachedHeight(await store.get(heightCacheKey(id)));
-		if (n) rememberHeightMem(id, n);
-		return n;
-	} catch (err) {
-		logger.warn(
-			`height cache read skipped: ${err instanceof Error ? err.message : err}`,
-		);
-		return undefined;
-	}
-}
-
-async function persistHeight(
-	store: PngStore["store"],
-	id: string,
-	height: number,
-) {
-	try {
-		await store.set(heightCacheKey(id), String(height), {
-			ttlMs: CARD_TTL_MS,
-			background: true,
-		});
-	} catch (err) {
-		logger.warn(
-			`height cache write skipped: ${err instanceof Error ? err.message : err}`,
-		);
-	}
+	return heightMem.get(id);
 }
 
 export async function writeCachedHeight(
-	store: PngStore["store"],
+	_store: PngStore["store"],
 	id: string,
 	height: number,
 ): Promise<void> {
 	const n = parseCachedHeight(height);
 	if (!n) return;
 	rememberHeightMem(id, n);
-	runInBackground(persistHeight(store, id, n));
 }
 
 export function cardEtag(parts: string[]): string {
@@ -118,7 +85,6 @@ export function cacheKey(kind: string, userId: string, etag: string): string {
 
 type PngStore = { store: KvStore };
 
-/** One card as R2 files it: `version` changes when it goes stale, `variant` covers what a user picks */
 export type CardSlot = {
 	userId: string;
 	kind: string;
@@ -135,7 +101,6 @@ function userCardDir(userId: string): string {
 	return `${CARD_R2_PREFIX}/${userId.replace(/[^\w-]/g, "_")}/`;
 }
 
-/** `cards/<user>/<kind>/<version>-<variant>.<ext>`: a user's cards share a folder, a kind's current files a prefix */
 export function cardR2Keys(slot: CardSlot) {
 	const dir = `${userCardDir(slot.userId)}${slot.kind}/`;
 	const version = digest(slot.version, 16);
@@ -168,7 +133,6 @@ function isKnownStored(r2Key: string): boolean {
 	return false;
 }
 
-/** Checks whether a card is stored in R2 via memory memo or `cards-worker` HEAD without transferring image bytes */
 export async function isCardStored(
 	slot: CardSlot,
 	opts: { fresh?: boolean } = {},
@@ -198,7 +162,6 @@ export function cardFilenameFromCacheKey(key: string, ext = "jpg"): string {
 
 export type CachedCard = { bytes: Buffer; store: "mem" | "r2" };
 
-/** `slot` places the card in R2; without one, or without R2, only memory holds it */
 export type CardCacheOpts = { durable?: boolean; slot?: CardSlot };
 
 export async function readCachedPng(
@@ -221,9 +184,6 @@ export async function readCachedPng(
 	return { bytes: buf, store: "r2" };
 }
 
-const cleanedDirs = new Map<string, string>();
-const CLEANED_MAX = 4_000;
-
 async function deleteCardKeys(prefix: string, keep?: string) {
 	if (cardLinksReady()) return purgeCardPrefix(prefix, keep);
 	const cfg = r2CacheConfig();
@@ -232,16 +192,6 @@ async function deleteCardKeys(prefix: string, keep?: string) {
 		.filter((k) => !keep || !k.startsWith(keep));
 	await poolAll(keys, 8, (k) => deleteR2Object(k, cfg));
 	return keys.length;
-}
-
-/** Every file in the kind's folder that is not of the current version: the new card replaces them */
-async function dropStaleCards(dir: string, current: string) {
-	if (cleanedDirs.get(dir) === current) return;
-	const removed = await deleteCardKeys(dir, current);
-	cleanedDirs.delete(dir);
-	cleanedDirs.set(dir, current);
-	evictOldest(cleanedDirs, CLEANED_MAX);
-	if (removed) logger.info(`card cache: ${removed} stale removed`);
 }
 
 async function persistPng(
@@ -264,13 +214,6 @@ async function persistPng(
 			});
 		}
 		rememberStored(at.key);
-		runInBackground(
-			dropStaleCards(at.dir, at.current).catch((err) => {
-				logger.warn(
-					`card cache sweep skipped: ${err instanceof Error ? err.message : err}`,
-				);
-			}),
-		);
 		return true;
 	} catch (err) {
 		logger.warn(
@@ -299,23 +242,24 @@ export function resetCardCacheForTest() {
 	pngBufferCache.clear();
 	pngBufferBytes = 0;
 	heightMem.clear();
-	cleanedDirs.clear();
 	knownStored.clear();
 	pendingWrites.clear();
 }
 
-/** After a cache bypass the new epoch keys every card apart, in memory too; this frees the old ones in R2 early */
 export async function dropUserCards(userId: string): Promise<void> {
 	const dir = userCardDir(userId);
+	const phiraPrefix = `${dir}phira-`;
 	for (const k of knownStored.keys()) {
-		if (k.startsWith(dir)) knownStored.delete(k);
-	}
-	for (const k of cleanedDirs.keys()) {
-		if (k.startsWith(dir)) cleanedDirs.delete(k);
+		if (k.startsWith(dir) && !k.startsWith(phiraPrefix)) knownStored.delete(k);
 	}
 	if (!cacheReady()) return;
 	try {
-		await deleteCardKeys(dir);
+		const dirs = [
+			...new Set(CARD_KINDS.map((kind) => `${dir}${cardCacheKind(kind)}/`)),
+		];
+		await poolAll(dirs, 4, async (d) => {
+			await deleteCardKeys(d);
+		});
 	} catch (err) {
 		logger.warn(
 			`card cache drop skipped: ${err instanceof Error ? err.message : err}`,
@@ -323,30 +267,24 @@ export async function dropUserCards(userId: string): Promise<void> {
 	}
 }
 
-/** Drops only the user's cached Phira cards (`cards/<user>/phira-*`) without touching Phigros cards */
 export async function dropUserPhiraCards(userId: string): Promise<void> {
 	const dir = userCardDir(userId);
 	const prefix = `${dir}phira-`;
+	const communityPrefix = `${dir}phira-community-`;
 	for (const k of knownStored.keys()) {
-		if (k.startsWith(prefix)) knownStored.delete(k);
-	}
-	for (const k of cleanedDirs.keys()) {
-		if (k.startsWith(prefix)) cleanedDirs.delete(k);
+		if (k.startsWith(prefix) && !k.startsWith(communityPrefix))
+			knownStored.delete(k);
 	}
 	if (!cacheReady()) return;
 	try {
-		if (cardLinksReady()) {
-			const dirs = [
-				...new Set(
-					CARD_KINDS.map((kind) => `${dir}phira-${cardCacheKind(kind)}/`),
-				),
-			];
-			await poolAll(dirs, 4, async (d) => {
-				await purgeCardPrefix(d);
-			});
-		} else {
-			await deleteCardKeys(prefix);
-		}
+		const dirs = [
+			...new Set(
+				CARD_KINDS.map((kind) => `${dir}phira-${cardCacheKind(kind)}/`),
+			),
+		];
+		await poolAll(dirs, 4, async (d) => {
+			await deleteCardKeys(d);
+		});
 	} catch (err) {
 		logger.warn(
 			`phira card cache drop skipped: ${err instanceof Error ? err.message : err}`,
@@ -354,9 +292,6 @@ export async function dropUserPhiraCards(userId: string): Promise<void> {
 	}
 }
 
-const PHIRA_COMMUNITY_CACHE_KINDS = ["b30", "x30", "fc30"] as const;
-
-/** Drops only the user's cached Phira Community cards (`cards/<user>/phira-community-*`) */
 export async function dropUserPhiraCommunityCards(
 	userId: string,
 ): Promise<void> {
@@ -365,21 +300,18 @@ export async function dropUserPhiraCommunityCards(
 	for (const k of knownStored.keys()) {
 		if (k.startsWith(prefix)) knownStored.delete(k);
 	}
-	for (const k of cleanedDirs.keys()) {
-		if (k.startsWith(prefix)) cleanedDirs.delete(k);
-	}
 	if (!cacheReady()) return;
 	try {
-		if (cardLinksReady()) {
-			const dirs = PHIRA_COMMUNITY_CACHE_KINDS.map(
-				(kind) => `${dir}phira-community-${cardCacheKind(kind)}/`,
-			);
-			await poolAll(dirs, 4, async (d) => {
-				await purgeCardPrefix(d);
-			});
-		} else {
-			await deleteCardKeys(prefix);
-		}
+		const dirs = [
+			...new Set(
+				PHIRA_COMMUNITY_KINDS.map(
+					(kind) => `${dir}phira-community-${cardCacheKind(kind)}/`,
+				),
+			),
+		];
+		await poolAll(dirs, 4, async (d) => {
+			await deleteCardKeys(d);
+		});
 	} catch (err) {
 		logger.warn(
 			`phira community card cache drop skipped: ${err instanceof Error ? err.message : err}`,

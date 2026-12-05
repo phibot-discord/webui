@@ -1,5 +1,6 @@
 import "@/app/styles/songs.css";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import {
 	SongLookup,
 	type SongLookupExample,
@@ -10,7 +11,7 @@ import type { ChartSummary } from "@/lib/chart-catalog";
 import { rankSongs } from "@/lib/song-search";
 import { ALIAS_MAX_LEN } from "@/server/aliases";
 import { songCatalog } from "@/server/charts";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const revalidate = 1800;
 
@@ -54,8 +55,13 @@ export default async function SongsPage() {
 	} catch {
 		initial = { q: "", total: 0, hits: [], failed: true };
 	}
+	const structured = await pageJsonLd("songs", {
+		path: "/songs",
+		type: "CollectionPage",
+	});
 	return (
 		<main id="content" className="page songs-page">
+			<JsonLd data={structured} />
 			<SongLookup
 				initial={initial}
 				examples={examples}

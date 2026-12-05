@@ -37,7 +37,6 @@ test("ranking score is three best APs plus best 27 over 30", () => {
 		{ acc: 100, rks: 14 },
 		{ acc: 100, rks: 13 },
 	];
-	// phi: 16 + 15 + 14 = 45; best 27 (all 5): 72.5
 	assert.equal(rankingScoreOf(rows), (45 + 72.5) / 30);
 	assert.equal(rankingScoreOf([]), 0);
 });

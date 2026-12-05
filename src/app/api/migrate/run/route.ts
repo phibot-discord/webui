@@ -33,5 +33,5 @@ export async function POST(request: Request) {
 			},
 			"migrate_failed",
 		);
-	});
+	}, request);
 }

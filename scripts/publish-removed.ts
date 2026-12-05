@@ -1,5 +1,3 @@
-// Builds the R2 `removed/` tree from charts taken from older APKs; nothing is uploaded without --upload
-//   node --env-file=.env.local --import tsx scripts/publish-removed.ts <unpack root> <out dir> [--upload [--no-manifest|--manifest-only]]
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -32,7 +30,6 @@ type SpSong = {
 	chart?: Record<string, { combo?: string; charter?: string }>;
 };
 
-// Charts the game's song list never named, so their charter is not with them in the APK
 const CHARTERS: Record<string, string> = {
 	"Wintercube.CtymaxfeatNceS.0/BND": "小鹏",
 	"Wavetapper.Frums.0/SP": "百九十八、NerSAN",
@@ -69,7 +66,6 @@ const infoCsv = (await readFile(join("phi-assets", "info", "info.csv"), "utf8"))
 	.map((line) => line.split("\t"));
 const current = new Map(infoCsv.map((row) => [`${row[0]}.0`, row]));
 
-/** The spinfo.json key that already stands for this song in the catalog, when its name and every note count agree */
 function spinfoKey(s: Source): string | undefined {
 	for (const [key, sp] of Object.entries(spinfo)) {
 		if (sp.song?.trim() !== s.name.trim() || !sp.chart) continue;
@@ -81,7 +77,6 @@ function spinfoKey(s: Source): string | undefined {
 	return undefined;
 }
 
-/** The current low-res jacket, the picture the ripper puts in its packs; kept under <out>/.cache */
 async function currentPicture(stem: string): Promise<Buffer> {
 	const cache = join(out, ".cache", "illLow", `${stem}.png`);
 	if (existsSync(cache)) return readFile(cache);
@@ -105,7 +100,6 @@ const manifest: unknown[] = [];
 for (const s of sources) {
 	const key = s.gone ? spinfoKey(s) : undefined;
 	const id = key ? `${key}.0` : s.id;
-	// Files go by the game's track folder whatever the catalog calls the song
 	const stem = s.folder.replace(/\.0$/, "");
 	const row = current.get(s.id);
 	if (!s.gone && !row) throw new Error(`${s.id} is not in info.csv`);

@@ -22,7 +22,6 @@ function pathKeyFor(secret: string): Buffer {
 	return key;
 }
 
-/** Deterministic AES-256-GCM token matching cards-worker's `openCardToken` */
 export function sealCardKey(key: string, secret: string): string {
 	const aesKey = pathKeyFor(secret);
 	const nonce = createHmac("sha256", aesKey)
@@ -128,7 +127,6 @@ export function cardWorkerOpUrl(
 
 export type CardLookupState = "stored" | "absent" | "unknown";
 
-/** Cheap metadata check on `cards-worker` (`/l/<token>`) without transferring card bytes */
 export async function lookupCardObject(
 	key: string,
 	cfg = cardLinkConfig(),
@@ -151,7 +149,6 @@ export async function lookupCardObject(
 	}
 }
 
-/** Reads card bytes through `cards-worker` (used when server itself needs bytes, e.g. OG crop) */
 export async function readCardObject(
 	key: string,
 	cfg = cardLinkConfig(),

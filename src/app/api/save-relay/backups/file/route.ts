@@ -1,5 +1,7 @@
 import { authed } from "@/server/authed";
 import { jsonError } from "@/server/http";
+import { localizedRetryAfter } from "@/server/i18n-http";
+import { rateLimitBy } from "@/server/rate-limit";
 import { backupFile } from "@/server/save-relay";
 import { relayRefused } from "@/server/save-relay-http";
 
@@ -9,6 +11,9 @@ export async function GET(request: Request) {
 	return authed(async (userId) => {
 		const no = relayRefused(userId);
 		if (no) return no;
+		const limited = rateLimitBy(`backup-file:${userId}`, 30);
+		if (!limited.ok)
+			return localizedRetryAfter(limited.retryAfter, "rate_limit");
 		const id = new URL(request.url).searchParams.get("id") ?? "";
 		if (!FILE_ID.test(id)) return jsonError(400, "bad_request", "bad_request");
 		const file = await backupFile(userId, id);

@@ -28,7 +28,6 @@ import { clientIp, rateLimit } from "@/server/rate-limit";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
-/** Stored by the browser but revalidated every time: a revisit is a 304 against the ETag */
 const PRIVATE_CACHE = "private, no-cache";
 
 export async function GET(
@@ -77,6 +76,7 @@ export async function GET(
 			chart: url.searchParams.get("chart") ?? undefined,
 			level: url.searchParams.get("level") ?? undefined,
 			fresh: wantsReload(request.headers),
+			signal: request.signal,
 		};
 		const withLocaleCookie = (res: Response, uiLocale?: string) => {
 			if (
@@ -140,7 +140,6 @@ export async function GET(
 					: undefined,
 				renderVersion: RENDER_VERSION,
 			});
-			// Pages pick the chrome locale from this cookie only; seed it from the notes we just read
 			return withLocaleCookie(res, result.uiLocale);
 		};
 		if (!wantsProgress) {

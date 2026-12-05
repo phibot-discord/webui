@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import sharp from "sharp";
 import { bareId } from "@/lib/chart-catalog";
-import { GUESS_STEPS } from "@/lib/guess";
+import { GUESS_STEPS, puzzleKind } from "@/lib/guess";
 import { songPath } from "@/lib/song-path";
 import { getInfo } from "@/phi/lib/get-info";
 import { evictOldest } from "@/phi/lib/lru";
@@ -9,6 +9,8 @@ import { type ChartSummary, chartCatalog } from "./charts";
 import { illKey } from "./ill";
 import { logger } from "./logger";
 import { fetchR2Object, publicObjectUrl } from "./r2";
+import { sniffImageSize } from "./render/paint-images";
+import { Semaphore } from "./render-lock";
 
 const GUESS_W = 640;
 const GUESS_H = 360;
@@ -197,25 +199,31 @@ function jacket(stem: string): Promise<Buffer | undefined> {
 	return job;
 }
 
-const images = new Map<string, Promise<Buffer | undefined>>();
-const IMAGES_MAX = 48;
+const dailyImages = new Map<string, Promise<Buffer | undefined>>();
+const practiceImages = new Map<string, Promise<Buffer | undefined>>();
+const DAILY_IMAGES_MAX = 48;
+const PRACTICE_IMAGES_MAX = 24;
+const guessRenderLock = new Semaphore(2);
 
 export function puzzleImage(
 	puzzle: string,
 	step: number,
 ): Promise<Buffer | undefined> {
+	const isDaily = puzzleKind(puzzle) === "daily";
+	const store = isDaily ? dailyImages : practiceImages;
+	const max = isDaily ? DAILY_IMAGES_MAX : PRACTICE_IMAGES_MAX;
 	const key = `${puzzle}:${step}`;
-	const hit = images.get(key);
+	const hit = store.get(key);
 	if (hit) {
-		images.delete(key);
-		images.set(key, hit);
+		store.delete(key);
+		store.set(key, hit);
 		return hit;
 	}
-	const job = renderPuzzle(puzzle, step);
-	images.set(key, job);
-	evictOldest(images, IMAGES_MAX);
+	const job = guessRenderLock.run(() => renderPuzzle(puzzle, step));
+	store.set(key, job);
+	evictOldest(store, max);
 	const forget = () => {
-		if (images.get(key) === job) images.delete(key);
+		if (store.get(key) === job) store.delete(key);
 	};
 	job.then((buf) => {
 		if (!buf) forget();
@@ -235,7 +243,8 @@ async function renderPuzzle(
 		return undefined;
 	}
 	const place = rngFrom(seedBytes(`place:${puzzle}`));
-	const meta = await sharp(full).metadata();
+	const fast = sniffImageSize(full);
+	const meta = fast ?? (await sharp(full).metadata());
 	const jw = meta.width ?? GUESS_W;
 	const jh = meta.height ?? GUESS_H;
 	const s = Math.max(0, Math.min(GUESS_STEPS - 1, step));
@@ -250,6 +259,7 @@ async function renderPuzzle(
 
 	let base = sharp(full)
 		.extract({ left, top, width: cw, height: ch })
+		.removeAlpha()
 		.resize(GUESS_W, GUESS_H, { fit: "fill" });
 	if (s < 3 && mirror) base = base.flop();
 	if (at(HUE, s) || at(SATURATION, s) < 1) {

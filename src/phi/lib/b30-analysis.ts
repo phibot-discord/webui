@@ -42,7 +42,6 @@ export function getB30AnalysisRecords(b30: {
 	});
 }
 
-/** Population SD: by default the P3 + B27 slots are the whole set that defines RKS */
 export function equivRksStddev(
 	values: number[],
 	average = values.reduce((sum, value) => sum + value, 0) / values.length,
@@ -54,7 +53,6 @@ export function equivRksStddev(
 	);
 }
 
-/** The ± SD of a card; `excludePhi` drops P1–P3 only, so a chart in P3 and B27 keeps its B27 value */
 export function slotsStddev(
 	records: readonly Pick<B30Record, "kind" | "rks">[],
 	opts: { excludePhi?: boolean } = {},
@@ -72,7 +70,6 @@ function niceAxisStep(value: number) {
 	return candidates.find((candidate) => candidate >= value) || Math.ceil(value);
 }
 
-/** `excludePhi` drops the P slots from the SD only: the bars and the average still cover all of them */
 export function buildRksHistogram(
 	records: B30Record[],
 	targetTickCount = 4,
@@ -120,7 +117,6 @@ export function buildRksHistogram(
 	}));
 
 	const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-	// Without P3 the spread is about the mean of the remaining slots, not about `average`
 	const stddev = slotsStddev(valid, opts);
 	return {
 		slots,

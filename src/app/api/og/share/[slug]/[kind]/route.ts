@@ -21,7 +21,6 @@ export async function GET(
 	if (!isPublicKind(kind)) return localizedError(404, "unknown_card");
 	const raw = new URL(request.url).searchParams.get("lang");
 	const locale = isLocale(raw) ? raw : "en";
-	// Chat crawlers share a few addresses: past the limit they get the generic image, not an error
 	const limited = rateLimit({ ip: clientIp(request.headers) });
 	if (!limited.ok) return ogRedirect(ogPageUrl("cards", locale));
 	const userId = await userIdForSlug(slug);

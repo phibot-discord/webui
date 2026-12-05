@@ -11,7 +11,6 @@ export type JsonLoader<T> = {
 	reset(): void;
 };
 
-// serves the old value while one read refreshes it, and keeps the last good value when a read fails
 export function jsonLoader<T>(
 	key: string | (() => string),
 	parse: (raw: unknown) => T | undefined,
@@ -22,11 +21,9 @@ export function jsonLoader<T>(
 	let last: { hash: string; value: T } | undefined;
 
 	async function read(at: string): Promise<T | undefined> {
-		// manifests change in place whatever they are called: always the API's current copy
 		const buf = await fetchR2Object(at, { negative: false, fresh: true });
 		if (!buf?.byteLength) return undefined;
 		const hash = createHash("sha1").update(buf).digest("hex");
-		// an unchanged body keeps its parsed value, so memos keyed on it stay warm
 		if (last?.hash === hash) return last.value;
 		try {
 			const value = parse(JSON.parse(buf.toString("utf8")));

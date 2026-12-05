@@ -69,7 +69,6 @@ function probe(key: string): Promise<void> {
 	return run;
 }
 
-// from the bucket listing with the API; else HEAD requests: a first visit waits a little, later ones use cached sizes
 export async function objectSizes(
 	keys: readonly string[],
 	waitMs = FIRST_WAIT_MS,

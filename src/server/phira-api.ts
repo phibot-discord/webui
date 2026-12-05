@@ -30,7 +30,6 @@ const DEFAULT_PHIRA_API = "https://phira.5wyxi.com";
 const DEFAULT_PHIRA_PROXY = `${PHI_SYNC_ORIGIN}/phira-proxy`;
 const PHIRA_PROXY_HOST =
 	/(?:^|\.)5wyxi\.com$|(?:^|\.)phira\.cn$|(?:^|\.)phira\.moe$|(?:^|\.)mivik\.cn$/i;
-/** Above ill-sync's ~20s hedged budget so 504s arrive cleanly before aborting */
 const FETCH_TIMEOUT_MS = 25_000;
 const API_MAX_ATTEMPTS = 3;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
@@ -69,7 +68,6 @@ export function phiraApiBase(
 	return (env.PHIRA_API_URL?.trim() || DEFAULT_PHIRA_API).replace(/\/+$/, "");
 }
 
-/** Routes Phira calls through ill-sync (/phira-proxy) since Vercel cannot reliably SYN to CN IPs */
 export function phiraProxyConfig(
 	env: Record<string, string | undefined> = process.env,
 ): { url: string; key: string } | undefined {
@@ -281,7 +279,12 @@ function delay(ms: number): Promise<void> {
 
 async function phiraGet<T>(
 	path: string,
-	opts: { allow404?: boolean; fetchFn?: FetchLike; base?: string } = {},
+	opts: {
+		allow404?: boolean;
+		fetchFn?: FetchLike;
+		base?: string;
+		signal?: AbortSignal;
+	} = {},
 ): Promise<T | null> {
 	const base = opts.base ?? phiraApiBase();
 	const url = `${base}${path}`;
@@ -293,7 +296,11 @@ async function phiraGet<T>(
 
 	let lastErr: PhiraApiError | undefined;
 	for (let attempt = 1; attempt <= API_MAX_ATTEMPTS; attempt++) {
-		const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+		opts.signal?.throwIfAborted();
+		const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+		const signal = opts.signal
+			? AbortSignal.any([opts.signal, timeout])
+			: timeout;
 		let res: Response;
 		try {
 			if (opts.fetchFn) {
@@ -302,6 +309,7 @@ async function phiraGet<T>(
 				const proxy = shouldProxyPhiraUrl(url);
 				if (proxy) {
 					res = await outgoingFetch(proxy.url, {
+						redirect: "manual",
 						headers: {
 							...headers,
 							[PROXY_KEY_HEADER]: proxy.key,
@@ -312,6 +320,7 @@ async function phiraGet<T>(
 					});
 				} else {
 					res = await outgoingFetch(url, {
+						redirect: "manual",
 						headers,
 						signal,
 						dispatcher: phiraApiAgent,
@@ -319,6 +328,7 @@ async function phiraGet<T>(
 				}
 			}
 		} catch (err) {
+			if (opts.signal?.aborted) throw err;
 			const detail = errChain(err);
 			logger.warn(
 				`phira api ${path} attempt ${attempt}/${API_MAX_ATTEMPTS} failed: ${detail}`,
@@ -333,6 +343,14 @@ async function phiraGet<T>(
 				continue;
 			}
 			throw lastErr;
+		}
+		if (res.status >= 300 && res.status < 400) {
+			await res.body?.cancel().catch(() => {});
+			throw new PhiraApiError(
+				"unavailable",
+				502,
+				`Phira API redirected (${res.status})`,
+			);
 		}
 		if (res.status === 404 && opts.allow404) return null;
 		if (res.status === 404) {
@@ -432,13 +450,13 @@ export async function fetchPhiraRecordsByIds(
 	];
 	if (!unique.length) return [];
 	const groups = chunks(unique, BATCH_CHUNK);
-	const pages = await Promise.all(
-		groups.map((group) =>
-			phiraGet<RawRecord[]>(`/record/multi-get?ids=${group.join(",")}`, {
-				fetchFn,
-			}),
-		),
-	);
+	const pages: (RawRecord[] | null)[] = new Array(groups.length);
+	await poolAll(groups, 4, async (group, idx) => {
+		pages[idx] = await phiraGet<RawRecord[]>(
+			`/record/multi-get?ids=${group.join(",")}`,
+			{ fetchFn },
+		);
+	});
 	const out: PhiraRecord[] = [];
 	for (const page of pages) {
 		if (!Array.isArray(page)) continue;
@@ -462,10 +480,11 @@ export async function fetchPhiraPlayerChartRecords(
 	playerId: number,
 	chartId: number,
 	fetchFn?: FetchLike,
+	signal?: AbortSignal,
 ): Promise<PhiraRecord[]> {
 	const raw = await phiraGet<RawRecord[]>(
 		`/record?player=${playerId}&chart=${chartId}`,
-		{ allow404: true, fetchFn },
+		{ allow404: true, fetchFn, signal },
 	);
 	return Array.isArray(raw) ? raw.map(normRecord) : [];
 }
@@ -634,7 +653,6 @@ export function computePhiraRev(input: {
 		.slice(0, 20);
 }
 
-/** Retains all pool + recent records plus the strongest historical best per chart up to MAX_STORED_CHARTS */
 function pruneSnapshotMaps(
 	records: Map<number, PhiraRecord>,
 	charts: Map<number, PhiraChart>,
@@ -656,7 +674,6 @@ function pruneSnapshotMaps(
 		if (rec) mustKeepCharts.add(rec.chart);
 	}
 
-	// Best record per chart among remaining historical plays
 	const bestExtraByChart = new Map<number, PhiraRecord>();
 	for (const rec of records.values()) {
 		if (mustKeepRecs.has(rec.id)) continue;
@@ -708,10 +725,6 @@ function pruneSnapshotMaps(
 	return { records: outRecords, charts: outCharts };
 }
 
-/**
- * Fetches fresh Phira user profile, RKS pool (B20 + R10), latest 20 plays,
- * and all referenced records & chart metadata in two parallel round-trips.
- */
 export async function syncPhiraPlayer(
 	phiraId: number,
 	opts: {
@@ -793,7 +806,6 @@ export async function syncPhiraPlayer(
 		chartMap.set(chart.id, chart);
 	}
 
-	// If any fetched pool record referenced a chart we didn't already fetch, fill it in
 	const leftoverCharts = [...recordMap.values()]
 		.map((r) => r.chart)
 		.filter((id) => !chartMap.has(id));
@@ -804,7 +816,6 @@ export async function syncPhiraPlayer(
 		for (const chart of more) chartMap.set(chart.id, chart);
 	}
 
-	// Prefer pool.rks if non-zero (exact B20+R10 average); fall back to user.rks
 	const effectivePool: PhiraRecordPool = {
 		rks: pool.rks > 0 ? pool.rks : user.rks,
 		best: pool.best,

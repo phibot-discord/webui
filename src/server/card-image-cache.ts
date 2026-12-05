@@ -14,7 +14,7 @@ export const RENDER_VERSION = "v59";
 export const CARD_DISPLAY = {
 	format: "webp",
 	quality: 80,
-	effort: 2,
+	effort: 0,
 } as const satisfies RenderEncoding;
 
 const PAINT_QUALITY: PaintQuality = "fast";
@@ -65,6 +65,7 @@ export function cardCacheInput(args: {
 	extra?: string;
 	levels?: string;
 	source?: string;
+	includeAvg?: boolean;
 }): CardImageCacheInput {
 	const { notes } = args;
 	return {
@@ -80,7 +81,7 @@ export function cardCacheInput(args: {
 		tagFlag: args.tagOn ? "t1" : "t0",
 		statsFlag: args.statsOn ? "s1" : "s0",
 		sdFlag: args.sdExcludeP3 ? "sd:xp3:2" : undefined,
-		avgFlag: avgFlag(notes),
+		avgFlag: args.includeAvg === false ? "avg:none" : avgFlag(notes),
 		background: notes.cardBackground?.trim() || "random",
 		style: args.style || "classic",
 		extra: args.extra,
@@ -142,7 +143,6 @@ export function cardCacheParts(
 	];
 }
 
-/** Where R2 files the card: what makes it stale (save, epoch, renderer) apart from what a user picks */
 export function cardSlot(
 	input: CardImageCacheInput,
 	encoding: RenderEncoding,

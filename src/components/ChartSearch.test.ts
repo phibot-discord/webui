@@ -73,7 +73,6 @@ test("the listbox is not a Tab stop and is wired to the input", () => {
 		placeholder: "Song",
 		onPick: () => {},
 	});
-	// children come in as the third argument
 	const provider: ComponentProps<typeof CatalogProvider> = {
 		locale: "en",
 		messages: en,

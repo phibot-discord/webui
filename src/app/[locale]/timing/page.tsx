@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { TimingTest } from "@/components/TimingTest";
 import { getMessages } from "@/i18n/server";
 import { browseView } from "@/server/chart-browse";
 import { chartCatalog } from "@/server/charts";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const revalidate = 3600;
 
@@ -12,9 +13,10 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TimingPage() {
-	const [{ m, locale }, catalog] = await Promise.all([
+	const [{ m, locale }, catalog, structured] = await Promise.all([
 		getMessages(),
 		chartCatalog().catch(() => undefined),
+		pageJsonLd("timing", { path: "/timing", type: "WebApplication" }),
 	]);
 	const t = m.timing;
 	const densities: number[] = [];
@@ -29,6 +31,7 @@ export default async function TimingPage() {
 	}
 	return (
 		<main id="content" className="page timing-page">
+			<JsonLd data={structured} />
 			<h1>{t.title}</h1>
 			<p className="lede">{t.lede}</p>
 			<TimingTest densities={densities} />

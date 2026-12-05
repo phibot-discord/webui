@@ -61,9 +61,7 @@ function hydrateFromSession() {
 			communityBustEpoch =
 				sessionStorage.getItem(COMMUNITY_BUST_EPOCH_KEY) || "";
 		}
-	} catch {
-		/* private mode */
-	}
+	} catch {}
 }
 
 function emit() {
@@ -76,9 +74,7 @@ function emit() {
 function writeSession(key: string, value: string) {
 	try {
 		sessionStorage.setItem(key, value);
-	} catch {
-		/* private mode */
-	}
+	} catch {}
 }
 
 export function subscribeSaveRefresh(onStoreChange: Listener) {

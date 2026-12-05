@@ -43,26 +43,32 @@ import {
 	withRemoteImages,
 } from "./remote-images";
 
-/** Two rasters in flight: 160 MB of decoded images, 32 MB of glyphs and a pixmap each; ~1 GB with the other caches */
 const RENDERER_CACHE_BYTES = 160 * 1024 * 1024;
 const GLYPH_CACHE_BYTES = 32 * 1024 * 1024;
 setGlyphCacheMaxBytes(GLYPH_CACHE_BYTES);
 
 const MEASURE_VIEWPORT_H = 16_000;
-/** Slack added to a measured height for a random tip's extra line */
 export const MEASURE_SLACK_PX = 24;
+const NATIVE_WEBP_MAX_PIXELS = 2_000_000;
 const heightCache = new Map<string, number>();
 const HEIGHT_CACHE_MAX = 200;
 
-/** Root wrapper and canvas filler; both passes style them, so they share one parsed tree */
 function wrapPixelRoot(html: string, badge?: BadgeSpec) {
 	const root = `<div class="phi-pixel-fill"></div><div class="phi-pixel-root">`;
 	const end = `${badge ? `<div class="phi-source-badge is-${badge.side}">${badge.label}</div>` : ""}</div>`;
-	if (/<body\b/i.test(html)) {
-		const opened = html.replace(/<body\b([^>]*)>/i, `<body$1>${root}`);
-		return /<\/body>/i.test(opened)
-			? opened.replace(/<\/body>/i, `${end}</body>`)
-			: `${opened}${end}`;
+	const open = /<body\b[^>]*>/i.exec(html);
+	if (open && open.index !== undefined) {
+		const afterOpen = open.index + open[0].length;
+		const closeIdx = html.lastIndexOf("</body>");
+		if (closeIdx >= afterOpen) {
+			return `${html.slice(0, afterOpen)}${root}${html.slice(afterOpen, closeIdx)}${end}${html.slice(closeIdx)}`;
+		}
+		const closeRe = /<\/body>/i.exec(html.slice(afterOpen));
+		if (closeRe && closeRe.index !== undefined) {
+			const at = afterOpen + closeRe.index;
+			return `${html.slice(0, afterOpen)}${root}${html.slice(afterOpen, at)}${end}${html.slice(at)}`;
+		}
+		return `${html.slice(0, afterOpen)}${root}${html.slice(afterOpen)}${end}`;
 	}
 	return `${root}${html}${end}`;
 }
@@ -87,7 +93,6 @@ function measureRootCss(cssWidth: number) {
 .phi-pixel-root { position: relative !important; z-index: 0 !important; width: ${cssWidth}px !important; overflow: visible !important; }`;
 }
 
-/** Fill every device pixel: a filler behind the root, and a min-height so `.background` covers the card */
 function paintRootCss(cssWidth: number, paint: PaintSize) {
 	const fill = Math.ceil(paint.width / paint.ratio);
 	const cover = Math.ceil(paint.height / paint.ratio);
@@ -126,8 +131,19 @@ function withHtmlMs(img: RenderedImage, htmlMs: number): RenderedImage {
 	return { ...img, timings: { ...img.timings, htmlMs } };
 }
 
-function collectCssImages(css: string, missing: Set<string>): ImageAsset[] {
-	const out: ImageAsset[] = [];
+type CssImageRef = { src: string; file: string };
+const cssImageRefCache = new Map<string, CssImageRef[]>();
+const CSS_IMAGE_REF_CACHE_MAX = 256;
+
+function extractCssImageRefs(css: string): CssImageRef[] {
+	if (!css.includes("url(") && !css.includes("URL(")) return [];
+	const hit = cssImageRefCache.get(css);
+	if (hit) {
+		cssImageRefCache.delete(css);
+		cssImageRefCache.set(css, hit);
+		return hit;
+	}
+	const refs: CssImageRef[] = [];
 	const re = /url\("?(file:[^")]+|phi-css:[^")]+)"?\)/gi;
 	const seen = new Set<string>();
 	let m = re.exec(css);
@@ -138,12 +154,34 @@ function collectCssImages(css: string, missing: Set<string>): ImageAsset[] {
 			continue;
 		}
 		seen.add(src);
-		const file = src.startsWith("file:")
-			? decodeURIComponent(src.replace(/^file:\/\//, ""))
-			: src;
-		const data = readLocalImage(file, missing);
-		if (data) out.push({ src, data });
+		let file = src;
+		if (src.startsWith("file:")) {
+			try {
+				file = decodeURIComponent(src.replace(/^file:\/\//, ""));
+			} catch {
+				m = re.exec(css);
+				continue;
+			}
+		}
+		refs.push({ src, file });
 		m = re.exec(css);
+	}
+	cssImageRefCache.set(css, refs);
+	evictOldest(cssImageRefCache, CSS_IMAGE_REF_CACHE_MAX);
+	return refs;
+}
+
+function collectCssImages(
+	css: string,
+	missing: Set<string>,
+	baseDir?: string,
+): ImageAsset[] {
+	const refs = extractCssImageRefs(css);
+	if (!refs.length) return [];
+	const out: ImageAsset[] = [];
+	for (const { src, file } of refs) {
+		const data = readLocalImage(file, missing, baseDir);
+		if (data) out.push({ src, data });
 	}
 	return out;
 }
@@ -198,7 +236,6 @@ export class RenderEngine {
 		return this.renderer;
 	}
 
-	/** Registers queued fonts once per process; started at boot to overlap data loading */
 	warmFonts(): Promise<Renderer> {
 		if (this.fontsReady && !this.fontQueue.length) return this.fontsReady;
 		const batch = this.fontQueue.splice(0);
@@ -253,20 +290,21 @@ export class RenderEngine {
 		const baseDir = opts.baseDir ?? process.cwd();
 		const id = opts.id || "html";
 
-		// Jackets were already hydrated by the template's html() step
 		let html = stripScripts(rawHtml);
 		const sheets = collectStylesheets(html, baseDir);
 		html = sheets.html;
 		const rewritten = rewriteLocalUrls(html, baseDir);
 		html = rewritten.html;
 		const inline: string[] = [];
-		html = html.replace(
-			/<style\b[^>]*>([\s\S]*?)<\/style>/gi,
-			(_m, css: string) => {
-				inline.push(css);
-				return "";
-			},
-		);
+		if (html.includes("<style") || html.includes("<STYLE")) {
+			html = html.replace(
+				/<style\b[^>]*>([\s\S]*?)<\/style>/gi,
+				(_m, css: string) => {
+					inline.push(css);
+					return "";
+				},
+			);
+		}
 
 		const ja = isJapaneseDocument(rawHtml);
 		const prepared = ja ? preferJapaneseFonts(html) : html;
@@ -279,7 +317,9 @@ export class RenderEngine {
 		].map((sheet) => transformSheet(ja ? preferJapaneseFonts(sheet) : sheet));
 		const tAssets = performance.now();
 		const missing = new Set(rewritten.missingImages);
-		const cssImages = sharedSheets.flatMap((s) => collectCssImages(s, missing));
+		const cssImages = sharedSheets.flatMap((s) =>
+			collectCssImages(s, missing, baseDir),
+		);
 		const missingImages = [...missing];
 		if (missingImages.length) {
 			const names = missingImages.slice(0, 5).map((f) => basename(f));
@@ -297,9 +337,11 @@ export class RenderEngine {
 					cache: "auto" as const,
 				})),
 			),
-			// Skip JS HTML parsing + tree building when there are no emoji; Takumi parses HTML natively in Rust
 			hasEmoji
-				? withRemoteImages(fromHtml(wrappedHtml).node, { emoji: true })
+				? withRemoteImages(fromHtml(wrappedHtml).node, {
+						emoji: true,
+						signal,
+					})
 				: Promise.resolve<{ source: string | Node; images: ImageSource[] }>({
 						source: wrappedHtml,
 						images: [],
@@ -333,8 +375,7 @@ export class RenderEngine {
 			? ["NotoSansJP", ...PHI_FONT_FAMILIES.filter((f) => f !== "NotoSansJP")]
 			: [...PHI_FONT_FAMILIES];
 		const lang = ja ? "ja" : "zh-CN";
-		const useNative =
-			!opts.alternates?.length && (format === "webp" || format === "png");
+		const hasAlternates = Boolean(opts.alternates?.length);
 		const paintLocked = (source: Node | string, images: ImageSource[]) =>
 			renderLock.run(async () => {
 				const measureHeight = async (ratio: number) => {
@@ -402,6 +443,11 @@ export class RenderEngine {
 						`paint ${id} ${width}x${height} ratio ${paint.ratio.toFixed(3)} (Takumi ${paint.width}x${paint.height})`,
 					);
 				}
+				const useNative =
+					!hasAlternates &&
+					(format === "png" ||
+						(format === "webp" &&
+							paint.width * paint.height < NATIVE_WEBP_MAX_PIXELS));
 				signal?.throwIfAborted();
 				const t0 = performance.now();
 				const buf = await renderer.render(source, {
@@ -409,7 +455,7 @@ export class RenderEngine {
 					height: paint.height,
 					devicePixelRatio: paint.ratio,
 					format: useNative ? format : "raw",
-					...(useNative && format === "webp" ? { quality } : {}),
+					quality: useNative && format === "webp" ? quality : undefined,
 					css: [...sharedSheets, rootBoxCss(width), paintRootCss(width, paint)],
 					images,
 					fontFamilies,
@@ -424,6 +470,7 @@ export class RenderEngine {
 					ratio: paint.ratio,
 					rasterMs,
 					measureMs,
+					useNative,
 				};
 			}, signal);
 
@@ -431,10 +478,12 @@ export class RenderEngine {
 		try {
 			painted = await paintLocked(renderSource, [...local, ...remote.images]);
 		} catch (err) {
-			// A remote image that passed the byte sniff but Takumi cannot decode must not fail the card
 			if (signal?.aborted || !remote.images.length || !("node" in remote))
 				throw err;
-			const broken = await undecodableImages(renderer, remote.images);
+			const broken = await renderLock.run(
+				() => undecodableImages(renderer, remote.images, signal),
+				signal,
+			);
 			if (!broken.length) throw err;
 			logger.warn(
 				`card ${id}: dropped undecodable remote images ${broken.join(", ")}`,
@@ -447,9 +496,8 @@ export class RenderEngine {
 			]);
 		}
 		signal?.throwIfAborted();
-		const { ratio, measureMs, rasterMs } = painted;
+		const { ratio, measureMs, rasterMs, useNative } = painted;
 		height = painted.height;
-		// Sharp encoding runs outside renderLock so the raster slot is free immediately
 		const encoded = useNative
 			? {
 					main: {
@@ -559,9 +607,11 @@ export class RenderEngine {
 async function undecodableImages(
 	renderer: Renderer,
 	images: ImageSource[],
+	signal?: AbortSignal,
 ): Promise<string[]> {
 	const out: string[] = [];
 	for (const image of images) {
+		signal?.throwIfAborted();
 		try {
 			await renderer.render(
 				{ type: "image", src: image.src, width: 1, height: 1 },
@@ -570,6 +620,7 @@ async function undecodableImages(
 					height: 1,
 					format: "raw",
 					images: [{ ...image, cache: "none" }],
+					signal,
 				},
 			);
 		} catch {
@@ -581,7 +632,56 @@ async function undecodableImages(
 
 type PixmapSize = { width: number; height: number };
 
-/** The pixmap is passed as-is (no copy) */
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const ALPHA_MASK = LITTLE_ENDIAN ? 0xff000000 | 0 : 0x000000ff;
+
+export function isOpaqueRgba(raw: Buffer): boolean {
+	const len = raw.byteLength;
+	if ((len & 3) !== 0) return false;
+	if ((raw.byteOffset & 3) === 0) {
+		const u32 = new Uint32Array(raw.buffer, raw.byteOffset, len >>> 2);
+		const n = u32.length;
+		let i = 0;
+		while (i + 4096 <= n) {
+			let acc = -1;
+			const end = i + 4096;
+			for (; i < end; i += 8) {
+				acc &=
+					u32[i]! &
+					u32[i + 1]! &
+					u32[i + 2]! &
+					u32[i + 3]! &
+					u32[i + 4]! &
+					u32[i + 5]! &
+					u32[i + 6]! &
+					u32[i + 7]!;
+			}
+			if ((acc & ALPHA_MASK) !== ALPHA_MASK) return false;
+		}
+		const n8 = n & ~7;
+		for (; i < n8; i += 8) {
+			const combined =
+				u32[i]! &
+				u32[i + 1]! &
+				u32[i + 2]! &
+				u32[i + 3]! &
+				u32[i + 4]! &
+				u32[i + 5]! &
+				u32[i + 6]! &
+				u32[i + 7]!;
+			if ((combined & ALPHA_MASK) !== ALPHA_MASK) return false;
+		}
+		for (; i < n; i++) {
+			if ((u32[i]! & ALPHA_MASK) !== ALPHA_MASK) return false;
+		}
+		return true;
+	}
+	for (let i = 3; i < len; i += 4) {
+		if (raw[i] !== 255) return false;
+	}
+	return true;
+}
+
 async function encodeRaw(
 	raw: Buffer,
 	size: PixmapSize,
@@ -599,9 +699,12 @@ async function encodeRaw(
 		);
 	}
 	const t1 = performance.now();
+	const needsAlphaCheck =
+		main.format !== "jpeg" || alternates.some((e) => e.format !== "jpeg");
+	const opaque = needsAlphaCheck ? isOpaqueRgba(raw) : false;
 	const [first, rest] = await Promise.all([
-		encodeOne(raw, size, main),
-		Promise.all(alternates.map((e) => encodeOne(raw, size, e))),
+		encodeOne(raw, size, main, opaque),
+		Promise.all(alternates.map((e) => encodeOne(raw, size, e, opaque))),
 	]);
 	return {
 		main: first,
@@ -614,17 +717,25 @@ async function encodeOne(
 	raw: Buffer,
 	size: PixmapSize,
 	encoding: RenderEncoding,
+	opaque: boolean,
 ): Promise<EncodedImage> {
-	const pipeline = sharp(raw, {
+	let pipeline = sharp(raw, {
 		raw: { width: size.width, height: size.height, channels: 4 },
 	});
 	const quality = encoding.quality ?? 90;
-	const bytes =
-		encoding.format === "jpeg"
-			? await pipeline.jpeg({ quality }).toBuffer()
-			: encoding.format === "webp"
-				? await pipeline.webp({ quality, effort: encoding.effort }).toBuffer()
-				: await pipeline.png({ compressionLevel: 1 }).toBuffer();
+	let bytes: Buffer;
+	if (encoding.format === "jpeg") {
+		bytes = await pipeline.jpeg({ quality }).toBuffer();
+	} else if (encoding.format === "webp") {
+		if (opaque) pipeline = pipeline.removeAlpha();
+		const effort = encoding.effort ?? 0;
+		const webpQuality =
+			effort === 0 && quality < 100 ? Math.min(100, quality + 1) : quality;
+		bytes = await pipeline.webp({ quality: webpQuality, effort }).toBuffer();
+	} else {
+		if (opaque) pipeline = pipeline.removeAlpha();
+		bytes = await pipeline.png({ compressionLevel: 1 }).toBuffer();
+	}
 	return {
 		bytes,
 		mime: formatMime(encoding.format),

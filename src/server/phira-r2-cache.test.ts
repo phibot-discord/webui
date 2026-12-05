@@ -71,7 +71,6 @@ test("readPhiraChartCache and writePhiraChartCache round-trip valid charts and i
 	);
 	assert.deepEqual(await readPhiraChartCache(48, store), chart);
 
-	// Mismatched id or invalid JSON is treated as a miss
 	map.set("phira-cache/chart/99.json", {
 		body: Buffer.from(JSON.stringify({ id: 48, name: "Wrong ID" })),
 		contentType: "application/json",

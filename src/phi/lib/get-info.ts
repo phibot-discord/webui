@@ -63,7 +63,6 @@ type Notes = Record<
 	>
 >;
 
-/** Catalog id form (`Song.Composer.0`); idempotent, unlike phi-plugin's helper */
 export function withDotZero(id: string) {
 	return id.endsWith(".0") ? id : `${id}.0`;
 }
@@ -81,47 +80,41 @@ class GetInfo {
 	MAX_DIFFICULTY = 0;
 	avatarid: string[] = [];
 	private avatarSet = new Set<string>();
-	/** Display name → file stem under `html/avatar/`, from the ripper's `avatars.json` */
 	avatarFiles: ReadonlyMap<string, string> = new Map();
-	/** Catalog id → the file stem its jackets have in the side tree; set from the manifests, not by `init` */
 	private side: Record<JacketTree, Map<string, string>> = {
 		fools: new Map(),
 		removed: new Map(),
 	};
-	/** Catalog id → the levels with their own jacket (`original_ill/ill/<level>/<id>.png`) */
 	private illLevels = new Map<string, ReadonlySet<string>>();
 	private totals: [number, number, number, number] | undefined;
 	resources = "";
 	originalIll = "";
 
 	async init(resources: string) {
-		this.resources = resources;
-		this.originalIll = illDir();
+		const originalIll = illDir();
 		const infoPath = join(resources, "info");
 
-		this.tips = [];
-		this.ori_info = {};
-		this.sp_info = {};
-		this.songsid = {};
-		this.idssong = {};
-		this.illlist = [];
-		this.illSet = new Set();
-		this.idList = [];
-		this.MAX_DIFFICULTY = 0;
-		this.totals = undefined;
-
-		this.avatarid = readText(join(infoPath, "avatar.txt"))
+		const avatarid = readText(join(infoPath, "avatar.txt"))
 			.split("\n")
 			.map((s) => s.trim())
 			.filter(Boolean);
-		this.avatarSet = new Set(this.avatarid);
-		this.avatarFiles =
+		const avatarSet = new Set(avatarid);
+		const avatarFiles =
 			parseAvatarFiles(readJson<unknown>(join(infoPath, "avatars.json"), [])) ??
-			new Map();
-		this.tips = readText(join(infoPath, "tips.txt"))
+			new Map<string, string>();
+		const tips = readText(join(infoPath, "tips.txt"))
 			.split("\n")
 			.map((s) => s.trim())
 			.filter(Boolean);
+
+		const ori_info: Record<string, SongInfo> = {};
+		const sp_info: Record<string, SongInfo> = {};
+		const songsid: Record<string, string> = {};
+		const idssong: Record<string, string> = {};
+		const illlist: string[] = [];
+		const illSet = new Set<string>();
+		const idList: string[] = [];
+		let maxDifficulty = 0;
 
 		const spJson = readJson<Record<string, Partial<SongInfo>>>(
 			join(infoPath, "spinfo.json"),
@@ -136,12 +129,12 @@ class GetInfo {
 				song: data.song || raw,
 				chart: data.chart || {},
 			};
-			this.sp_info[id] = song;
-			this.idssong[raw] = id;
-			if (song.song) this.idssong[song.song] = id;
-			if (song.illustration && !this.illSet.has(id)) {
-				this.illSet.add(id);
-				this.illlist.push(id);
+			sp_info[id] = song;
+			idssong[raw] = id;
+			if (song.song) idssong[song.song] = id;
+			if (song.illustration && !illSet.has(id)) {
+				illSet.add(id);
+				illlist.push(id);
 			}
 		}
 
@@ -158,9 +151,9 @@ class GetInfo {
 			if (idWithout0 === "AnotherMe.DAAN") row.song = "Another Me (KALPA)";
 			if (idWithout0 === "AnotherMe.NeutralMoon")
 				row.song = "Another Me (Rising Sun Traxx)";
-			this.songsid[id] = row.song;
-			this.idssong[row.song] = id;
-			this.ori_info[id] = {
+			songsid[id] = row.song;
+			idssong[row.song] = id;
+			ori_info[id] = {
 				...(jsonInfo[idWithout0] || { chapter: "", bpm: "", length: "" }),
 				id,
 				song: row.song,
@@ -186,28 +179,44 @@ class GetInfo {
 					combo,
 					maxTime: notes?.m,
 				};
-				this.ori_info[id]!.chart![level] = chart;
+				ori_info[id]!.chart![level] = chart;
 				if (Number.isFinite(chart.difficulty)) {
-					this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, chart.difficulty);
+					maxDifficulty = Math.max(maxDifficulty, chart.difficulty);
 				}
 			}
 			if (jsonInfo[idWithout0]?.chart) {
-				this.ori_info[id]!.chart = {
-					...this.ori_info[id]!.chart,
+				ori_info[id]!.chart = {
+					...ori_info[id]!.chart,
 					...jsonInfo[idWithout0]!.chart,
 				};
 				for (const c of Object.values(jsonInfo[idWithout0]!.chart)) {
 					if (Number.isFinite(c?.difficulty)) {
-						this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, c.difficulty);
+						maxDifficulty = Math.max(maxDifficulty, c.difficulty);
 					}
 				}
 			}
-			if (!this.illSet.has(id)) {
-				this.illSet.add(id);
-				this.illlist.push(id);
+			if (!illSet.has(id)) {
+				illSet.add(id);
+				illlist.push(id);
 			}
-			this.idList.push(id);
+			idList.push(id);
 		}
+
+		this.resources = resources;
+		this.originalIll = originalIll;
+		this.avatarid = avatarid;
+		this.avatarSet = avatarSet;
+		this.avatarFiles = avatarFiles;
+		this.tips = tips;
+		this.ori_info = ori_info;
+		this.sp_info = sp_info;
+		this.songsid = songsid;
+		this.idssong = idssong;
+		this.illlist = illlist;
+		this.illSet = illSet;
+		this.idList = idList;
+		this.MAX_DIFFICULTY = maxDifficulty;
+		this.totals = undefined;
 
 		bindBackground((name) => this.getBackground(name) || "");
 		logger.ok(
@@ -215,7 +224,6 @@ class GetInfo {
 		);
 	}
 
-	/** Stored row without copying; callers must not mutate it */
 	raw(id: string): SongInfo | undefined {
 		return (
 			this.ori_info[id] ||
@@ -225,7 +233,6 @@ class GetInfo {
 		);
 	}
 
-	/** Only charts with a real constant; fixed per catalog load */
 	chartTotals(): [number, number, number, number] {
 		if (this.totals) return this.totals;
 		const tot: [number, number, number, number] = [0, 0, 0, 0];
@@ -240,7 +247,6 @@ class GetInfo {
 		return tot;
 	}
 
-	/** `[id, stem]`: a catalog id and its jacket stem in that tree; only jackets are routed, never song tables */
 	setSide(tree: JacketTree, songs: Iterable<readonly [string, string]>) {
 		this.side[tree] = new Map(
 			[...songs].map(([id, stem]) => [withDotZero(id), stem]),
@@ -253,7 +259,6 @@ class GetInfo {
 		);
 	}
 
-	/** A song in info.csv keeps its normal jacket, even when it is also a 4/1 special or in spinfo.json */
 	private illTree(key: string): IllTree {
 		if (this.ori_info[key]) return "normal";
 		const side = JACKET_TREES.find((tree) => this.side[tree].has(key));
@@ -261,7 +266,6 @@ class GetInfo {
 		return this.sp_info[key] ? "sp" : "normal";
 	}
 
-	/** `id` with or without `.0`; a `level` gets that chart's jacket when the song has one per difficulty */
 	getill(
 		id: string,
 		kind: "common" | "blur" | "low" = "common",
@@ -315,7 +319,10 @@ class GetInfo {
 			default:
 				break;
 		}
-		return this.getill(this.SongGetId(name) || name);
+		const resolved = this.SongGetId(name);
+		if (resolved) return this.getill(resolved);
+		if (/[\\/\0]/.test(name) || name === "." || name === "..") return "";
+		return this.getill(name);
 	}
 }
 

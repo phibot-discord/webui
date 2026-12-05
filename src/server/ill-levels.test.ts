@@ -64,7 +64,6 @@ test("the manifest is read from R2 once per TTL; a missing one means no per-diff
 		);
 		assert.equal((await loadIllLevels()).size, 1);
 		assert.equal(hits, 1);
-		// A read that fails later keeps the last good set
 		published = false;
 		Date.now = () => realNow() + 6 * 60_000;
 		assert.equal((await loadIllLevels()).size, 1, "served while it refreshes");

@@ -1,10 +1,11 @@
 import "@/app/styles/phira.css";
 import type { Metadata } from "next";
 import { Figure } from "@/components/Figure";
+import { JsonLd } from "@/components/JsonLd";
 import { PhiraPack } from "@/components/PhiraPack";
 import { getMessages } from "@/i18n/server";
 import { fill } from "@/phi/lib/card-i18n";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const dynamic = "error";
 
@@ -13,10 +14,14 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PhiraPage() {
-	const { m } = await getMessages();
+	const [{ m }, structured] = await Promise.all([
+		getMessages(),
+		pageJsonLd("phira", { path: "/phira", type: "WebApplication" }),
+	]);
 	const f = m.figures;
 	return (
 		<main id="content" className="page page-split">
+			<JsonLd data={structured} />
 			<div className="page-main">
 				<PhiraPack />
 			</div>

@@ -52,7 +52,6 @@ test("getill sends a listed 4/1 special to its own jackets, and only while it is
 			getInfo.getill("Special.One.0", "common"),
 			`${root}/4-1/ill/Special.One.png`,
 		);
-		// In info.csv: the normal jacket wins
 		assert.equal(
 			getInfo.getill("Igallta.SeURa.0", "low"),
 			`${root}/illLow/Igallta.SeURa.png`,
@@ -73,7 +72,6 @@ test("getill gives a chart its own jacket only for a song the manifest lists wit
 	const root = getInfo.originalIll;
 	const plain = `${root}/ill/Igallta.SeURa.png`;
 	try {
-		// No manifest: every level gets the song's jacket
 		assert.equal(getInfo.getill("Igallta.SeURa.0", "common", "IN"), plain);
 		getInfo.setIllLevels(new Map([["Igallta.SeURa", ["EZ", "IN"]]]));
 		assert.equal(
@@ -88,11 +86,9 @@ test("getill gives a chart its own jacket only for a song the manifest lists wit
 			getInfo.getill("Igallta.SeURa.0", "blur", "EZ"),
 			`${root}/illBlur/EZ/Igallta.SeURa.png`,
 		);
-		// A level the song lacks, no level, or a level that is not a chart falls back to the song's
 		assert.equal(getInfo.getill("Igallta.SeURa.0", "common", "AT"), plain);
 		assert.equal(getInfo.getill("Igallta.SeURa.0", "common"), plain);
 		assert.equal(getInfo.getill("Igallta.SeURa.0", "common", "SP"), plain);
-		// Another song, and a special in the SP or 4/1 tree, never get one
 		assert.equal(
 			getInfo.getill("Special.One.0", "low", "IN"),
 			`${root}/SP/Special.One.png`,
@@ -130,7 +126,6 @@ test("getill gives an id without .0 the same path as the catalog id, in every tr
 		getInfo.getill("Special.One", "common"),
 		`${root}/SP/Special.One.png`,
 	);
-	// A special the manifest lists that spinfo.json no longer has
 	getInfo.setSide("fools", [
 		["Special.One", "Special.One"],
 		[
@@ -147,7 +142,6 @@ test("getill gives an id without .0 the same path as the catalog id, in every tr
 			getInfo.getill("Special.One", "low"),
 			getInfo.getill("Special.One.0", "low"),
 		);
-		// A save background with no catalog id falls back to its name
 		assert.equal(
 			getInfo.getBackground("Retribution ~ Cycle of Redemption ~"),
 			`${root}/4-1/ill/Retribution ~ Cycle of Redemption ~.png`,

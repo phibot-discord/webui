@@ -299,7 +299,6 @@ test("one change per chart over the period, ranked by rks gain", () => {
 	assert.equal(changes.find((c) => c.newest.song === "F")!.hasPrev, false);
 
 	const few = pickTopGains(changes);
-	// A: 97% → 99.5% (+1.60 rks) beats P: 99.8% → φ (+0.13 rks)
 	assert.deepEqual(
 		few.top.map((c) => c.newest.song),
 		["A", "P", "F"],
@@ -427,7 +426,6 @@ test("rks line vertices and sparkline come from the percent segments", () => {
 		/d="M5\.00 25\.00 L71\.50 17\.00 L138\.00 5\.00" fill="none"/,
 	);
 	assert.doesNotMatch(svg, /stroke-dasharray/);
-	// Period from vertex 1: vertex 0 is a dimmed lead-in on the first 20%; y spans only the plotted values
 	const from = sparkline(pts, 1);
 	assert.match(
 		from,
@@ -456,7 +454,6 @@ test("records per sync become bars, oldest first, latest highlighted", () => {
 		),
 	];
 	assert.equal(bars.length, 5);
-	// Oldest (8) on the left, newest (16, full height) on the right at full strength
 	assert.deepEqual(
 		bars.map((b) => b[3]),
 		["0.45", "0.45", "0.45", "0.45", "1"],
@@ -480,7 +477,6 @@ test("RKS at the start of the period is the last record before it", () => {
 	);
 	assert.equal(parseStamp("2026/09/09"), Date.UTC(2026, 8, 9));
 	assert.equal(parseStamp(""), undefined);
-	// Records on 09/01, 09/06, 09/09 and 09/11 at 16.0, 16.4, 16.6 and 17.0
 	const pts = linePoints([
 		[0, 0, 50, 40],
 		[50, 40, 80, 60],
@@ -562,7 +558,6 @@ test("summary view: header, KPIs, gains and the remaining list", () => {
 	assert.equal(v.kpi.rksCls, "accent");
 	assert.equal(v.kpi.rksSub, "16.3414 → 16.5614");
 	assert.ok(v.kpi.spark.startsWith("<svg"));
-	// update_num 7: 4 listed + 3 hidden by the per-sync cap
 	assert.equal(v.kpi.records, "7");
 	assert.equal(v.kpi.recordsSub, "in 1 sync");
 	assert.equal(v.kpi.phi, "1");
@@ -601,7 +596,6 @@ test("summary view: header, KPIs, gains and the remaining list", () => {
 });
 
 test("summary view: the KPI RKS change agrees with the header RKS", () => {
-	// Line ends at 16.6 (e.g. an A→B→A history collapsed upstream) but the save says 16.5
 	const v = summaryView(
 		cardData({
 			Rks: "16.5000",
@@ -680,7 +674,6 @@ test("summary view: fewer than 3 gains, first records and score-only gains", () 
 });
 
 test("summary view: sparse, negative and empty states", () => {
-	// No rks line: the last snapshot before the first sync is the start
 	const neg = summaryView(
 		cardData({
 			Rks: "16.5000",

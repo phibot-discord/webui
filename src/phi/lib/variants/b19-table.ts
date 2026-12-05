@@ -26,31 +26,22 @@ export { paddedScore, richTextLines, truncateEm };
 
 const WIDTH = 1200;
 
-// Song column (326 / 440 px in b19-table.css) with and without the push column, less ~3% text-fit slack
 export const TITLE_W = { push: 316, wide: 428 };
 const TITLE_MAX_PX = 18;
 const TITLE_ONE_LINE_MIN_PX = 14;
 const TITLE_MIN_PX = 12;
-// ~544 px beside the C / FC / Phi table, less slack; without it badges and a long data size can claim 300 px
 const NAME_W = { stats: 520, wide: 580 };
 const NAME_MAX_PX = 40;
 const NAME_MIN_PX = 16;
-// 820 px in b19-table.css, less slack
 const TIP_W = 800;
 const TIP_PX = [15, 14, 13];
-// Under the acc (106 px) and score (96 px) cells and their 14 px gap, less slack
 const RANK_W = 204;
 const RANK_PX = [12, 11, 10];
-// The ±0.05 line beside it: under the RKS (92 px) and push (100 px) cells and their gap, less slack
 const RANK_SIDE_W = 196;
-// The .tbl-rank-tag / -of / -pct margins
 const RANK_GAP = { tag: 5, of: 4, pct: 8 };
-// See .tbl-hist in b19-table.css
 export const HIST = { plotH: 180, gutter: 56, fullW: 1104, tagsW: 640 };
 const TAG_LIST_MAX = 5;
-// 440 px panel, two columns, less slack
 const TAG_NAME_W = 124;
-// 106 px cell, less slack
 const AVG_W = 104;
 const AVG_MAX_PX = 12;
 const AVG_MIN_PX = 10;
@@ -250,7 +241,6 @@ export function fitTitle(title: string, widthPx: number): FittedTitle {
 		};
 	const two = fitEm(Math.max(textEm(a), textEm(b)), widthPx, TITLE_MAX_PX);
 	if (two >= TITLE_MIN_PX) return { lines: [a, b], px: two, clip: false };
-	// Last resort: two wrapped lines at the minimum size, ending in "…"
 	const budget = (widthPx / TITLE_MIN_PX) * 1.85;
 	return { lines: [truncateEm(text, budget)], px: TITLE_MIN_PX, clip: true };
 }
@@ -262,7 +252,6 @@ export function fitName(
 	const lines = richTextLines(html);
 	if (!lines.length) return { px: NAME_MAX_PX, clip: false };
 	const max = lines.length > 1 ? 28 : NAME_MAX_PX;
-	// <b> is synthesized bold, ~10% wider than text-fit's regular widths
 	const bold = /<b>/i.test(html) ? 1.1 : 1;
 	const px = fitEm(Math.max(...lines.map(textEm)) * bold, widthPx, max);
 	return px < NAME_MIN_PX
@@ -336,11 +325,9 @@ export function avgLabel(
 export type TableRank = FittedRank;
 
 export function fitRank(parts: RankParts, widthPx = RANK_W): TableRank {
-	// The position is bold: ~10% wider than text-fit's regular widths
 	return fitRankLine(parts, widthPx, RANK_PX, RANK_GAP, 1.1);
 }
 
-// Coarser than save.ts suggestType
 export function pushTier(push: string): "easy" | "mid" | "hard" | "" {
 	const value = Number.parseFloat(push);
 	if (!Number.isFinite(value)) return "";
@@ -720,9 +707,7 @@ export function analysisView(
 	const showTags = a.showTags === true;
 	const plotW = (showTags ? HIST.tagsW : HIST.fullW) - HIST.gutter;
 	const bestSlots = slots.filter((slot) => slot.kind !== "phi").length;
-	// getB30AnalysisRecords charts at most #1–#27 but x30 / fc30 show 30 main rows: pad only a short list
 	const truncated = !opts.hasPhi && bestSlots < (opts.mainCount ?? 0);
-	// Fixed capacity so a sparse x30 reads as "2 of 30 filled", not two giant bars
 	const cap = truncated ? slots.length : Math.max(slots.length, 30);
 	const slotW = Math.floor((plotW / cap) * 100) / 100;
 	const barW = Math.max(6, Math.min(24, Math.round(slotW * 0.62)));
@@ -797,7 +782,6 @@ export function analysisView(
 	};
 }
 
-// Broken here, not by a CSS line clamp (which puts every emoji on its own line)
 export function tipView(tip: string): FittedTip {
 	return fitTip(tip, TIP_W, TIP_PX, 2);
 }

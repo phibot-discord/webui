@@ -19,7 +19,6 @@ import {
 	songRows,
 } from "./side-tree";
 
-// April Fools (4/1) specials the game shipped for a day, under `4-1/` in the normal layout (scripts/publish-fools.ts)
 export const FOOLS_MANIFEST_KEY = `${FOOLS_PREFIX}/index.json`;
 
 type FoolsChart = {
@@ -49,7 +48,6 @@ export function resetFoolsForTest() {
 	manifest.reset();
 }
 
-/** One bad song or chart is skipped, not the whole manifest. Ids get the catalog's `.0` */
 export function parseFoolsManifest(raw: unknown): FoolsSong[] {
 	const out: FoolsSong[] = [];
 	for (const r of songRows(raw)) {
@@ -75,7 +73,6 @@ export function parseFoolsManifest(raw: unknown): FoolsSong[] {
 	return out;
 }
 
-/** The manifest's songs, from memory for 5 min, then stale-while-revalidate; a failed read keeps the last list */
 export function loadFools(): Promise<FoolsSong[]> {
 	return manifest.load();
 }
@@ -84,7 +81,6 @@ export function foolsPackKey(song: FoolsSong, level: PhiraLevel): string {
 	return phiraPackKey(song.stem, level, FOOLS_PREFIX);
 }
 
-/** Where the Phira pack for `id`'s `level` lives, when the manifest lists that chart */
 export async function foolsPack(
 	id: string,
 	level: PhiraLevel,
@@ -97,7 +93,6 @@ export async function foolsPack(
 	};
 }
 
-/** Catalog rows with difficulty 0 and the label as third cell: findable and downloadable, not scored */
 export function foolsSummaries(
 	songs: readonly FoolsSong[],
 	aliases?: AliasIndex["byId"],

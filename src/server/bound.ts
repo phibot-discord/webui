@@ -224,7 +224,6 @@ async function refreshSaveFor(userId: string): Promise<
 	| BoundErr
 > {
 	const host = await getDataHost();
-	// The catalog (needed to build the Save) loads during the KV checks below
 	const songInfo = ensureSongInfo();
 	songInfo.catch(() => undefined);
 	const token = await host.lib.getToken(host.rt, userId);
@@ -311,7 +310,6 @@ async function bypassCardCacheFor(
 		};
 	}
 	const epoch = await bumpCardEpoch(host.store, userId);
-	// Every cached card is stale now; the new ones take their place as they render
 	runInBackground(dropUserCards(userId));
 	return {
 		ok: true,

@@ -5,7 +5,6 @@ export type ThemeChoice = Theme | "system";
 export const THEME_KEY = "phi-theme";
 export const THEME_COOKIE = THEME_KEY;
 
-/** For <meta name="theme-color">; matches --bg */
 export const THEME_COLORS: Record<Theme, string> = {
 	light: "#f5f8fa",
 	dark: "#080e16",

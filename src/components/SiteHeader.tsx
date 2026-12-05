@@ -288,8 +288,6 @@ export function SiteHeader() {
 					</nav>
 					<SearchTrigger className="sp-slot-wide" onOpen={openSearch} />
 					<div className="topbar-end">
-						<LocaleSwitch />
-						<ThemeSwitch />
 						{signedIn ? (
 							<div className="topbar-account">
 								<Link
@@ -329,6 +327,8 @@ export function SiteHeader() {
 								</form>
 							</div>
 						) : null}
+						<LocaleSwitch />
+						<ThemeSwitch />
 					</div>
 				</div>
 				<SearchTrigger className="sp-slot-bar" onOpen={openSearch} />

@@ -155,7 +155,7 @@ export function TagExample({
 			aria-labelledby="example-h"
 		>
 			<div className="tag-cat-head">
-				<h3 id="example-h">{t.exampleTitle}</h3>
+				<h2 id="example-h">{t.exampleTitle}</h2>
 			</div>
 			<p className="tag-example-lede">{fill(t.exampleLede, { date: voted })}</p>
 			<div className="data-scroll tag-example-scroll">

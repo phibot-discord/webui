@@ -44,21 +44,18 @@ export type SuonasiCatalog = {
 
 export type CommunityManualScore = {
 	score: number;
-	/** 0..100 percentage */
 	accuracy: number;
 	updatedAt: string;
 };
 
 export type CommunityManualStore = {
 	phiraId: number;
-	/** Keyed by Suonasi offline chart id; `null` explicitly hides an imported Suonasi manual score */
 	scores: Record<string, CommunityManualScore | null>;
 	updatedAt: string;
 };
 
 export type CommunitySuonasiManual = {
 	score: number;
-	/** 0..100 percentage */
 	accuracy: number;
 	playedAt?: string | null;
 };
@@ -67,11 +64,8 @@ export type CommunitySnapshot = {
 	user: PhiraUser;
 	catalogRevision: number;
 	catalogVersion: string;
-	/** Best Phira record per online Suonasi chart ID (keyed by String(chartId)) */
 	onlineRecords: Record<string, PhiraRecord>;
-	/** Phira chart metadata for played online Suonasi charts (keyed by String(chartId)) */
 	onlineCharts: Record<string, PhiraChart>;
-	/** Read-only manual scores imported from Suonasi score history (keyed by chart_id) */
 	suonasiManuals: Record<string, CommunitySuonasiManual>;
 	scannedCharts: number;
 	totalOnlineCharts: number;
@@ -90,7 +84,6 @@ export type CommunityOfflineItem = {
 	hasPack: boolean;
 	coverSrc?: string;
 	score?: number;
-	/** 0..100 percentage */
 	accuracy?: number;
 	source?: "local" | "suonasi";
 };
@@ -103,7 +96,6 @@ export type CommunityPlayEntry = {
 	rank: PhiraRank;
 	difficulty: number;
 	score: number;
-	/** 0..100 percentage */
 	acc: number;
 	fullCombo: boolean;
 	isPhi: boolean;
@@ -162,7 +154,6 @@ export function suonasiOfflineDownloadPath(
 
 const LEGACY_IMG_EXT = /\.(?:jpe?g|png|webp|gif)$/i;
 
-/** Extracts the normalized stem from legacy Suonasi relative paths like `charts/SuddeИDeath/94169124.jpg` */
 export function suonasiLegacyCoverStem(
 	coverUrl: string | null | undefined,
 ): string | null {
@@ -176,14 +167,11 @@ export function suonasiLegacyCoverStem(
 	let decoded = file;
 	try {
 		decoded = decodeURIComponent(file);
-	} catch {
-		/* keep raw filename */
-	}
+	} catch {}
 	const stem = decoded.replace(LEGACY_IMG_EXT, "").trim().toLowerCase();
 	return stem || null;
 }
 
-/** Canonical cache key for either a Suonasi API offline cover or a legacy R2-hosted cover */
 export function suonasiOfflineCoverKey(
 	coverUrl: string | null | undefined,
 ): string | null {
@@ -307,10 +295,6 @@ export function buildCommunityOfflineItems(
 		);
 }
 
-/**
- * Resolves all playable entries strictly inside Suonasi's community catalog.
- * Charts not in `catalog.charts` or without a positive difficulty are excluded.
- */
 export function resolveCommunityEntries(
 	catalog: SuonasiCatalog,
 	snapshot: CommunitySnapshot,
@@ -395,10 +379,6 @@ function compareByRks(a: CommunityPlayEntry, b: CommunityPlayEntry): number {
 	return a.chart.id < b.chart.id ? -1 : a.chart.id > b.chart.id ? 1 : 0;
 }
 
-/**
- * Computes Suonasi community RKS using the exact P3 + B27 / 30 formula
- * verified against Suonasi's live leaderboard, plus exact push suggestions.
- */
 export function computeCommunityPool(
 	entries: readonly CommunityPlayEntry[],
 ): CommunityPoolResult {
@@ -453,7 +433,6 @@ export function computeCommunityPool(
 			}
 		}
 
-		// Getting AP (100%) can gain both in B27 and by entering P3
 		if (neededAcc === undefined) {
 			const bestGain = Math.max(0, e.difficulty - baseBest);
 			const phiGain = inPhi.has(e.chart.id)

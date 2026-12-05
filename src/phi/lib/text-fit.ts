@@ -1,5 +1,3 @@
-// Replaces phi-plugin's `pvis` shrinker (Takumi runs no scripts); ASCII widths: the wider of PHI and NotoSansSC
-// Compact LUT for ASCII 32..126 (~60 lines shorter and faster than string-keyed map)
 const ASCII_LUT = new Float64Array(128).fill(1);
 for (const [i, w] of [
 	0.23, 0.33, 0.48, 0.8, 0.56, 0.93, 0.74, 0.28, 0.34, 0.34, 0.47, 0.56, 0.28,
@@ -16,11 +14,9 @@ for (const [i, w] of [
 
 function cpEm(cp: number): number {
 	if (cp < 128) return ASCII_LUT[cp]!;
-	// Accented Latin, Greek and Cyrillic letters (not × or ÷)
 	if (cp >= 0xc0 && cp <= 0x52f && cp !== 0xd7 && cp !== 0xf7) return 0.8;
-	if (cp >= 0xff61 && cp <= 0xff9f) return 0.5; // halfwidth kana
-	if (cp >= 0x2000 && cp <= 0x206f) return 1.06; // general punctuation, e.g. …
-	// Other symbols, CJK, kana, hangul and fullwidth forms fall back to square glyphs
+	if (cp >= 0xff61 && cp <= 0xff9f) return 0.5;
+	if (cp >= 0x2000 && cp <= 0x206f) return 1.06;
 	return 1;
 }
 
@@ -34,7 +30,6 @@ export function textEm(text: string): number {
 	return em;
 }
 
-/** The longest start of `text` within `maxEm`, and whether anything was cut */
 export function clipEm(text: string, maxEm: number) {
 	let em = 0;
 	let i = 0;
@@ -56,7 +51,6 @@ export function fitFontPx(text: string, widthPx: number, maxPx: number) {
 	return fitEm(textEm(text), widthPx, maxPx);
 }
 
-/** O(N) prefix-sum two-line balanced split */
 export function splitTwoLines(text: string): [string, string] {
 	const n = text.length;
 	if (n < 2) return [text, ""];

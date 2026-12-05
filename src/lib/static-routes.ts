@@ -166,7 +166,6 @@ export function decodeFilesStatic(
 	return undefined;
 }
 
-/** Picks an internal static/ISR or dynamic-bypass target path for public pages without changing the browser URL */
 export function publicRouteRewrite(req: {
 	method: string;
 	bare: string;
@@ -177,7 +176,6 @@ export function publicRouteRewrite(req: {
 	const { bare, search, cookies } = req;
 	const refresh = hasRefresh(cookies);
 
-	// /songs/[id]: ISR by default; only dare links (?d=) or Refresh-files visitors need dynamic SSR
 	if (bare.startsWith("/songs/") && !bare.includes("/", "/songs/".length)) {
 		if (search.has(DARE_PARAM) || refresh) {
 			return `/songs-live/${bare.slice("/songs/".length)}`;
@@ -185,7 +183,6 @@ export function publicRouteRewrite(req: {
 		return undefined;
 	}
 
-	// /tiers?l=<level>: rewrite clean level selection to ISR path
 	if (bare === "/tiers") {
 		const level = search.get("l");
 		if (level && INT_PARAM.test(level)) {
@@ -194,7 +191,6 @@ export function publicRouteRewrite(req: {
 		return undefined;
 	}
 
-	// /versions: signed-out default view hits ISR; signed-in or custom ?from=&to= stays dynamic
 	if (bare === "/versions") {
 		const keys = ownSearchKeys(search);
 		if (keys.length === 0 && !hasSessionCookie(cookies.keys())) {
@@ -203,7 +199,6 @@ export function publicRouteRewrite(req: {
 		return undefined;
 	}
 
-	// /files: clean public views (without ?q= or Refresh-files cookie) hit ISR
 	if (bare === "/files" && !refresh) {
 		const segs = encodeFilesStatic(search);
 		if (segs) {
@@ -212,7 +207,6 @@ export function publicRouteRewrite(req: {
 		return undefined;
 	}
 
-	// /guess: signed-out daily landing hits 60s ISR; signed-in or practice stays dynamic
 	if (bare === "/guess" && !hasSessionCookie(cookies.keys())) {
 		const keys = ownSearchKeys(search);
 		if (keys.length === 0) return "/guess-daily/jacket";

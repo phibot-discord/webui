@@ -131,7 +131,6 @@ export function CommunityOfflineAccordion({
 	const [savedMsg, setSavedMsg] = useState<string>();
 	const [announced, setAnnounced] = useState("");
 
-	// Keep baseline synced when server refreshes items and user has no unsaved edits
 	const itemSig = useMemo(
 		() =>
 			items

@@ -1,4 +1,10 @@
 import {
+	createCipheriv,
+	createDecipheriv,
+	createHash,
+	randomBytes,
+} from "node:crypto";
+import {
 	type CloudRow,
 	type CloudSave,
 	CloudSessionError,
@@ -34,6 +40,7 @@ import {
 	type QrShown,
 	type QrWait,
 	requestQr,
+	sanitizeErrorDetail,
 	switchBind,
 } from "./bind";
 import { playerFromSave } from "./bound";
@@ -53,18 +60,65 @@ const QR_KEY = (userId: string, slot: Slot) =>
 	kvKey("webMigrateQr", userId, slot);
 const QR_LOCK = (userId: string, slot: Slot) =>
 	kvKey("webMigrateQrLock", userId, slot);
-/** Both session tokens between sign-in and the copy; never sent to the browser */
 const STATE_KEY = (userId: string) => kvKey("webMigrate", userId);
 const RUN_LOCK = (userId: string) => kvKey("webMigrateLock", userId);
-/** The To session token after a copy, so it can be bound; never sent to the browser */
 const DONE_KEY = (userId: string) => kvKey("webMigrateDone", userId);
-/** The To row as it was before PhiBot first wrote it, for a restore by hand */
 const UNDO_KEY = (userId: string, server: Server, account: string) =>
 	kvKey("webMigrateUndo", userId, server, account);
+const SAVE_LEFT_KEY = (userId: string) => kvKey("webSaveLeft", userId);
 const STATE_TTL_MS = 15 * 60_000;
 const LOCK_MS = 3 * 60_000;
 const UNDO_TTL_MS = 30 * 24 * 60 * 60_000;
 const NO_ROW = "none";
+const ENC_PREFIX = "enc:v1:";
+
+const migrateQueues = new Map<string, Promise<unknown>>();
+
+function serializeMigrate<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+	const prev = migrateQueues.get(userId) ?? Promise.resolve();
+	const run = prev.catch(() => undefined).then(fn);
+	const tracked = run.finally(() => {
+		if (migrateQueues.get(userId) === tracked) migrateQueues.delete(userId);
+	});
+	migrateQueues.set(userId, tracked);
+	return run;
+}
+
+function migrateCipherKey(): Buffer | undefined {
+	const secret = process.env.AUTH_SECRET?.trim();
+	if (!secret) return undefined;
+	return createHash("sha256").update(`phi-migrate-v1:${secret}`).digest();
+}
+
+function sealMigratePayload(json: string): string {
+	const key = migrateCipherKey();
+	if (!key) return json;
+	const iv = randomBytes(12);
+	const cipher = createCipheriv("aes-256-gcm", key, iv);
+	const ct = Buffer.concat([cipher.update(json, "utf8"), cipher.final()]);
+	const tag = cipher.getAuthTag();
+	return `${ENC_PREFIX}${Buffer.concat([iv, tag, ct]).toString("base64url")}`;
+}
+
+function openMigratePayload(raw: string): string | undefined {
+	if (!raw.startsWith(ENC_PREFIX)) return raw;
+	const key = migrateCipherKey();
+	if (!key) return undefined;
+	try {
+		const buf = Buffer.from(raw.slice(ENC_PREFIX.length), "base64url");
+		if (buf.length < 28) return undefined;
+		const iv = buf.subarray(0, 12);
+		const tag = buf.subarray(12, 28);
+		const ct = buf.subarray(28);
+		const decipher = createDecipheriv("aes-256-gcm", key, iv);
+		decipher.setAuthTag(tag);
+		return Buffer.concat([decipher.update(ct), decipher.final()]).toString(
+			"utf8",
+		);
+	} catch {
+		return undefined;
+	}
+}
 
 export type MigrateErr = {
 	error:
@@ -118,7 +172,6 @@ export type BoundAccount = {
 	rks?: number;
 };
 
-/** From the cached blob only, for the page: no TapTap call */
 export async function boundAccount(
 	userId: string,
 ): Promise<BoundAccount | undefined> {
@@ -147,16 +200,14 @@ export async function boundAccount(
 		const rks = blob.saveInfo?.summary?.rankingScore;
 		if (typeof player === "string" && player) out.player = player;
 		if (typeof rks === "number" && Number.isFinite(rks)) out.rks = rks;
-	} catch {
-		/* an unreadable blob still shows the server */
-	}
+	} catch {}
 	return out;
 }
 
 function logDetail(what: string, err: unknown): string | undefined {
 	const msg = err instanceof Error ? err.message : String(err);
 	logger.error(what, err instanceof Error ? err : msg);
-	return msg || undefined;
+	return sanitizeErrorDetail(msg);
 }
 
 function failMigrate(err: unknown): MigrateErr {
@@ -258,8 +309,10 @@ function preview(pair: Pair, bound: string | undefined): MigratePreview {
 async function readState(host: DataHost, userId: string): Promise<State> {
 	const raw = await host.db.get(STATE_KEY(userId));
 	if (!raw) return {};
+	const json = openMigratePayload(raw);
+	if (!json) return {};
 	try {
-		const state = JSON.parse(raw) as State;
+		const state = JSON.parse(json) as State;
 		return state && typeof state === "object" ? state : {};
 	} catch {
 		return {};
@@ -267,7 +320,11 @@ async function readState(host: DataHost, userId: string): Promise<State> {
 }
 
 function writeState(host: DataHost, userId: string, state: State) {
-	return host.db.set(STATE_KEY(userId), JSON.stringify(state), STATE_TTL_MS);
+	return host.db.set(
+		STATE_KEY(userId),
+		sealMigratePayload(JSON.stringify(state)),
+		STATE_TTL_MS,
+	);
 }
 
 async function readDone(
@@ -275,8 +332,11 @@ async function readDone(
 	userId: string,
 ): Promise<Account | undefined> {
 	const raw = await host.db.get(DONE_KEY(userId));
+	if (!raw) return undefined;
+	const json = openMigratePayload(raw);
+	if (!json) return undefined;
 	try {
-		const done = JSON.parse(raw ?? "null") as Partial<Account> | null;
+		const done = JSON.parse(json) as Partial<Account> | null;
 		const token = asSessionToken(done?.token);
 		return token ? { token, global: done?.global === true } : undefined;
 	} catch {
@@ -290,8 +350,18 @@ export type SlotReady = {
 	preview?: MigratePreview;
 };
 
-/** From: its save must exist, and To starts over. To: needs From, then both are read for the preview */
-async function connectSlot(
+function connectSlot(
+	host: DataHost,
+	userId: string,
+	slot: Slot,
+	account: Account,
+): Promise<SlotReady | MigrateErr> {
+	return serializeMigrate(userId, () =>
+		connectSlotLocked(host, userId, slot, account),
+	);
+}
+
+async function connectSlotLocked(
 	host: DataHost,
 	userId: string,
 	slot: Slot,
@@ -326,7 +396,6 @@ async function connectSlot(
 	return { status: "ready", side: view.to, preview: view };
 }
 
-/** The bound account as From; its server comes off the blob, else CN is tried before Global */
 export async function boundAsFrom(
 	userId: string,
 ): Promise<SlotReady | MigrateErr> {
@@ -450,6 +519,11 @@ export async function connectPhibot(
 	return withDiscordUid(userId, async () => {
 		if (!cloudSyncReady() || isTapUserId(userId))
 			return { error: "migrate_rejected", status: 400 };
+		const host = await getDataHost();
+		if (slot === "to") {
+			const state = await readState(host, userId);
+			if (!state.from) return { error: "migrate_expired", status: 410 };
+		}
 		const found =
 			slot === "from"
 				? await cloudSyncSession(userId)
@@ -458,7 +532,6 @@ export async function connectPhibot(
 			return found.error === "no_save"
 				? { error: "migrate_no_source_save", status: 409 }
 				: { error: "migrate_failed", status: 502, detail: found.error };
-		const host = await getDataHost();
 		try {
 			const [, ready] = await Promise.all([
 				host.db.del(QR_KEY(userId, slot)).catch(() => undefined),
@@ -530,8 +603,9 @@ async function runMigrateFor(
 		from.account.global,
 	);
 	const toServer = serverOf(to.account);
-	await host.store.set(
-		UNDO_KEY(userId, toServer, to.save.userId),
+	const undoKey = UNDO_KEY(userId, toServer, to.save.userId);
+	const undoWritten = await host.store.set(
+		undoKey,
 		JSON.stringify({
 			at: new Date().toISOString(),
 			server: toServer,
@@ -557,6 +631,7 @@ async function runMigrateFor(
 		written = await uploadCloudSave(token, global, upload);
 	} catch (err) {
 		if (err instanceof CloudWriteError) return unverified(err);
+		if (undoWritten === "OK") await host.store.del(undoKey).catch(() => 0);
 		throw err;
 	}
 	logger.info(
@@ -583,7 +658,6 @@ async function runMigrateFor(
 	};
 }
 
-/** A TapTap sign-in binds its own account again, so only Discord users are offered the To bind */
 async function offerBind(
 	host: DataHost,
 	userId: string,
@@ -591,7 +665,11 @@ async function offerBind(
 ): Promise<MigrateDone["bindOffer"]> {
 	if (isTapUserId(userId)) return "tap";
 	try {
-		await host.db.set(DONE_KEY(userId), JSON.stringify(account), STATE_TTL_MS);
+		await host.db.set(
+			DONE_KEY(userId),
+			sealMigratePayload(JSON.stringify(account)),
+			STATE_TTL_MS,
+		);
 		return "ask";
 	} catch (err) {
 		logDetail("migrate bind offer not saved", err);
@@ -599,7 +677,6 @@ async function offerBind(
 	}
 }
 
-/** Binds the To account of the last copy in place of the bound one; runs under the copy's lock */
 export async function bindMigrated(
 	userId: string,
 ): Promise<BindOk | BindErr | MigrateErr> {
@@ -637,6 +714,9 @@ async function bindMigratedFor(
 	await Promise.all([
 		noteTokenUser(userId, to.token),
 		host.db.del(DONE_KEY(userId)).catch(() => undefined),
+		isCloudSyncToken(to.token)
+			? host.db.del(SAVE_LEFT_KEY(userId)).catch(() => undefined)
+			: Promise.resolve(),
 	]);
 	return playerFromSave(save);
 }
@@ -646,11 +726,13 @@ export function clearMigrateQr(userId: string, slot: Slot) {
 }
 
 export async function resetMigrate(userId: string) {
-	const host = await getDataHost();
-	await Promise.all([
-		clearMigrateQr(userId, "from"),
-		clearMigrateQr(userId, "to"),
-		host.db.del(STATE_KEY(userId)).catch(() => undefined),
-		host.db.del(DONE_KEY(userId)).catch(() => undefined),
-	]);
+	return serializeMigrate(userId, async () => {
+		const host = await getDataHost();
+		await Promise.all([
+			clearMigrateQr(userId, "from"),
+			clearMigrateQr(userId, "to"),
+			host.db.del(STATE_KEY(userId)).catch(() => undefined),
+			host.db.del(DONE_KEY(userId)).catch(() => undefined),
+		]);
+	});
 }

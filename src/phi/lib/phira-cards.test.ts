@@ -47,7 +47,6 @@ function makeFixture(): { snapshot: PhiraSnapshot; history: PhiraHistory } {
 	const recent = [];
 	const recentIds: number[] = [];
 
-	// 20 Best pool charts (including SP, AT, IN)
 	for (let i = 1; i <= 20; i++) {
 		const chartId = 1000 + i;
 		const recId = 2000 + i;
@@ -115,7 +114,6 @@ function makeFixture(): { snapshot: PhiraSnapshot; history: PhiraHistory } {
 		recentIds.push(recId);
 	}
 
-	// 10 Recent pool entries
 	for (let i = 1; i <= 10; i++) {
 		const chartId = 1000 + i;
 		const recId = 2000 + i;
@@ -126,7 +124,6 @@ function makeFixture(): { snapshot: PhiraSnapshot; history: PhiraHistory } {
 		});
 	}
 
-	// Extra non-pool high-difficulty chart for ct30 and overflow
 	charts["1099"] = {
 		id: 1099,
 		name: "Cross Target 16.8",
@@ -257,7 +254,6 @@ function makeFixture(): { snapshot: PhiraSnapshot; history: PhiraHistory } {
 test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table/portrait views", async () => {
 	const { snapshot } = makeFixture();
 
-	// Main B30 (B20 + R10 + overflow)
 	const b30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "b30",
 		nnum: 33,
@@ -275,7 +271,6 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 	assert.equal(b30.b30Analysis?.histogramBestLabel, "B1-B20");
 	assert.equal(b30.b30Analysis?.histogramPhiLabel, "R1-R10");
 
-	// Table and Portrait views recognize Phira poolMode
 	const tableView = prepareTable(b30, { kind: "b30", locale: "en" });
 	assert.ok(
 		tableView.items.some(
@@ -306,7 +301,6 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 		true,
 	);
 
-	// AP filter
 	const apOnly = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "b30",
 		accMin: 100,
@@ -316,7 +310,6 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 	assert.equal(apOnly.b19_list.length, 3);
 	assert.ok(apOnly.b19_list.every((r) => r.score >= 1_000_000));
 
-	// X30 (exact 1 good, 0 bad, 0 miss)
 	const x30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "x30",
 		locale: "en",
@@ -324,7 +317,6 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 	});
 	assert.equal(x30.b19_list.length, 2);
 
-	// FC30 (fullCombo && score < 1_000_000)
 	const fc30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "fc30",
 		locale: "en",
@@ -333,7 +325,6 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 	assert.equal(fc30.b19_list.length, 7);
 	assert.ok(fc30.b19_list.every((r) => r.Rating === "FC"));
 
-	// CT30 (difficulty > rks && not in Best 20)
 	const ct30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "ct30",
 		locale: "en",
@@ -366,7 +357,6 @@ test("buildPhiraInfoCard and buildPhiraUpdateCard produce clean Phira-specific v
 		data: { w: 496, h: 170 },
 		acc: { w: 1064, h: 170 },
 	});
-	// Phira info hides Phigros-only Data trend
 	assert.equal(view.singleTrend, true);
 	assert.equal(view.trends.length, 1);
 	assert.ok(view.charts.rks);

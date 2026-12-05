@@ -3,7 +3,6 @@ import { v1Body } from "./parse";
 
 export const DEDUCTION_KEY = "deduction/index.json";
 
-/** The game runs the scene at 60 fps on most phones; every timing below is quantised to its frames */
 export const DED_FPS = 60;
 
 export const DED_LAYERS = [
@@ -128,7 +127,6 @@ export function parseDeduction(raw: unknown): Deduction | undefined {
 	};
 }
 
-/** As the game: the phone's language, else English for another set language, else Chinese */
 export function dedText(line: DedLine, lang: CollectionLang): string {
 	const order: CollectionLang[] =
 		lang === "zh-CN"
@@ -204,12 +202,10 @@ export type DedView = {
 	ended: boolean;
 };
 
-/** A white-out of `levels` as the game's post effect does it: brighten by this factor, then lift by `levels` */
 export function levelsGain(levels: number): number {
 	return 1 / (1 - WHITE_POINT * Math.min(1, Math.max(0, levels)));
 }
 
-/** `C9DeductionControl` stepped one 60 fps frame at a time, in Unity's order: input, then coroutines */
 export class DeductionSim {
 	readonly data: Deduction;
 	lang: CollectionLang;
@@ -504,7 +500,6 @@ export class DeductionSim {
 		return t >= 1;
 	}
 
-	/** True when a tap now would do something */
 	get waiting(): boolean {
 		if (this.ended) return false;
 		return this.typing !== null || !this.animating;
@@ -514,12 +509,10 @@ export class DeductionSim {
 		return this.ended;
 	}
 
-	/** A line is typing; a tap completes it */
 	get typingNow(): boolean {
 		return this.typing !== null;
 	}
 
-	/** Nothing is animating; a tap types the next line or turns the page */
 	get idle(): boolean {
 		return !this.animating && !this.ended;
 	}

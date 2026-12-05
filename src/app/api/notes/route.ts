@@ -33,5 +33,5 @@ export async function POST(request: Request) {
 		return Response.json(parsed.reply, {
 			headers: { "Cache-Control": "private, no-store" },
 		});
-	});
+	}, request);
 }

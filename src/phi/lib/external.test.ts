@@ -20,7 +20,6 @@ test("a lookup answered from memory never reports a wait; a slow one does, until
 	await b.catch(() => undefined);
 	await sleep(0);
 	assert.deepEqual(slow, [true, false]);
-	// Side by side: wall time, not the sum
 	const ms = w2.ms() ?? 0;
 	assert.ok(ms >= 590 && ms < 1000, `ms ${ms}`);
 });

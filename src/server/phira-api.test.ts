@@ -235,19 +235,16 @@ test("fetchPhiraChart and fetchPhiraChartsByIds read permanent R2 cache first an
 		return jsonRes({}, 404);
 	};
 
-	// First call misses R2 -> fetches /chart/500 and stores permanently in R2
 	const c1 = await fetchPhiraChart(500, mockFetch, r2);
 	await waitPhiraR2Writes();
 	assert.equal(c1?.name, "Cached Song");
 	assert.ok(map.has(phiraChartR2Key(500)));
 	assert.deepEqual(hits, ["/chart/500"]);
 
-	// Second call hits R2 -> zero Phira API requests
 	const c1Again = await fetchPhiraChart(500, mockFetch, r2);
 	assert.equal(c1Again?.name, "Cached Song");
 	assert.equal(hits.length, 1);
 
-	// Multi-get for [500, 501] only fetches missing 501 from Phira and caches it too
 	const batch = await fetchPhiraChartsByIds([500, 501], mockFetch, r2);
 	await waitPhiraR2Writes();
 	assert.deepEqual(
@@ -257,7 +254,6 @@ test("fetchPhiraChart and fetchPhiraChartsByIds read permanent R2 cache first an
 	assert.ok(map.has(phiraChartR2Key(501)));
 	assert.deepEqual(hits, ["/chart/500", "/chart/multi-get?ids=501"]);
 
-	// Next multi-get for [500, 501] hits R2 for both -> zero Phira API requests
 	const batchAgain = await fetchPhiraChartsByIds([500, 501], mockFetch, r2);
 	assert.equal(batchAgain.length, 2);
 	assert.equal(hits.length, 2);
@@ -323,7 +319,6 @@ test("fetchPhiraChartsByIds preserves succeeded chunks when another chunk fails"
 	): Promise<Response> => {
 		const url = new URL(typeof input === "string" ? input : input.toString());
 		const reqIds = (url.searchParams.get("ids") ?? "").split(",").map(Number);
-		// Second chunk (51..60) fails with 429; first chunk (1..50) succeeds
 		if (reqIds[0] === 51) {
 			return jsonRes({ error: "rate limited" }, 429);
 		}

@@ -134,7 +134,6 @@ function errorState(err: unknown): "failed" | "unavailable" {
 		: "failed";
 }
 
-// `key` undefined asks about the lookup as a whole
 function rowState(
 	res: Settled<RankRowsResult> | null,
 	key?: string,
@@ -145,7 +144,6 @@ function rowState(
 	return errorState(res.value.error);
 }
 
-// A late job keeps running so it still fills the caches
 async function settleBy<T>(
 	job: Promise<T>,
 	deadline: number,
@@ -228,7 +226,6 @@ function noteKinds(chart: {
 	return { tap, drag, hold, flick };
 }
 
-// phib19 gets `budgetMs` in total; anything later keeps the image out of the cache
 export async function buildSongCard(
 	rt: PhiRuntime,
 	save: Save,
@@ -267,14 +264,12 @@ export async function buildSongCard(
 	const mine: RankQuery | null = record
 		? { songId: id, rank: level, acc: record.acc }
 		: null;
-	// Lookups send phib19 only (song, level, acc); a user who turned API use off gets none
 	const online = opts.notes.allowApiUsage !== false;
 	const external = watchExternal(extra.onExternalWait);
 	const ask = <T>(job: () => Promise<T>, label: string) =>
 		online
 			? external.track(settleBy(job(), deadline, label))
 			: Promise.resolve<Settled<T>>({ state: "off" });
-	// The user's ranks stay in memory; the shared board and AP/FC counts go to KV
 	const [ranks, banded, counts, board] = await Promise.all([
 		queries.length ? ask(() => rankRows(queries, {}, deps), "rank") : null,
 		mine ? ask(() => rankRows([mine], { band }, deps), "band") : null,
@@ -336,7 +331,6 @@ export async function buildSongCard(
 		state,
 		asOf: fCompute.formatDate(extra.now ?? new Date(), "YYYY-MM-DD"),
 	};
-	// Also when another level's row is missing: the level table would lack it
 	const late = Object.values(state).some((s) => PARTIAL_STATES.has(s));
 	const rankRes = ranks?.state === "ok" ? ranks.value : undefined;
 	const missing: CardMissing[] = [

@@ -23,36 +23,59 @@ async function write(userId: string, items: readonly PracticeItem[]) {
 	else await host.db.del(PRACTICE_LIST(userId));
 }
 
-export async function keepPracticeItem(
+const practiceQueues = new Map<string, Promise<unknown>>();
+
+function serializePractice<T>(
+	userId: string,
+	fn: () => Promise<T>,
+): Promise<T> {
+	const prev = practiceQueues.get(userId) ?? Promise.resolve();
+	const run = prev.catch(() => undefined).then(fn);
+	const tracked = run.finally(() => {
+		if (practiceQueues.get(userId) === tracked) practiceQueues.delete(userId);
+	});
+	practiceQueues.set(userId, tracked);
+	return run;
+}
+
+export function keepPracticeItem(
 	userId: string,
 	item: PracticeItem,
 ): Promise<"ok" | "full"> {
-	const next = withPracticeItem(await getPracticeList(userId), item);
-	if (next === "full") return "full";
-	await write(userId, next);
-	return "ok";
+	return serializePractice(userId, async () => {
+		const next = withPracticeItem(await getPracticeList(userId), item);
+		if (next === "full") return "full";
+		await write(userId, next);
+		return "ok";
+	});
 }
 
-export async function keepPracticeItems(
+export function keepPracticeItems(
 	userId: string,
 	incoming: readonly PracticeItem[],
 ): Promise<{ added: number; full: boolean }> {
-	const res = withPracticeItems(await getPracticeList(userId), incoming);
-	if (res.added > 0) await write(userId, res.items);
-	return { added: res.added, full: res.full };
+	return serializePractice(userId, async () => {
+		const res = withPracticeItems(await getPracticeList(userId), incoming);
+		if (res.added > 0) await write(userId, res.items);
+		return { added: res.added, full: res.full };
+	});
 }
 
-export async function dropPracticeItem(
+export function dropPracticeItem(
 	userId: string,
 	id: string,
 	rank: string,
 ): Promise<void> {
-	const list = await getPracticeList(userId);
-	const next = withoutPracticeItem(list, id, rank);
-	if (next.length !== list.length) await write(userId, next);
+	return serializePractice(userId, async () => {
+		const list = await getPracticeList(userId);
+		const next = withoutPracticeItem(list, id, rank);
+		if (next.length !== list.length) await write(userId, next);
+	});
 }
 
-export async function clearPracticeList(userId: string): Promise<void> {
-	const host = await getDataHost();
-	await host.db.del(PRACTICE_LIST(userId));
+export function clearPracticeList(userId: string): Promise<void> {
+	return serializePractice(userId, async () => {
+		const host = await getDataHost();
+		await host.db.del(PRACTICE_LIST(userId));
+	});
 }

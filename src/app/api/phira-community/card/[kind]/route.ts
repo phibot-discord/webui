@@ -72,6 +72,7 @@ export async function GET(
 					? parseB30Filter(url.searchParams.get("filter"))
 					: undefined,
 			fresh: wantsReload(request.headers),
+			signal: request.signal,
 		};
 
 		const withLocaleCookie = (res: Response, uiLocale?: string) => {

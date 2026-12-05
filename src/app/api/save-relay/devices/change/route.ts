@@ -8,6 +8,16 @@ import { relayAnswer, relayRefused } from "@/server/save-relay-http";
 const CHANGES: readonly TunnelChange[] = ["renew", "rename", "revoke"];
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
 
+function cleanDeviceName(raw: unknown): string {
+	if (typeof raw !== "string") return "";
+	let out = "";
+	for (let i = 0; i < raw.length; i++) {
+		const code = raw.charCodeAt(i);
+		if (code >= 0x20 && code !== 0x7f) out += raw[i];
+	}
+	return out.trim().slice(0, 32);
+}
+
 export async function POST(request: Request) {
 	return authed(async (userId) => {
 		const no = relayRefused(userId);
@@ -22,8 +32,7 @@ export async function POST(request: Request) {
 		};
 		const change = CHANGES.find((c) => c === body.action);
 		const id = typeof body.id === "string" ? body.id : "";
-		const device =
-			typeof body.device === "string" ? body.device.trim().slice(0, 32) : "";
+		const device = cleanDeviceName(body.device);
 		if (!change || !KEY.test(id) || (change === "rename" && !device))
 			return jsonError(400, "bad_request", "bad_request");
 		return relayAnswer(
@@ -34,5 +43,5 @@ export async function POST(request: Request) {
 				change === "rename" ? device : undefined,
 			),
 		);
-	});
+	}, request);
 }

@@ -40,9 +40,7 @@ async function withFetch<T>(
 						authData?: { taptap?: { openid?: string } };
 					}
 				).authData?.taptap?.openid;
-			} catch {
-				/* not json */
-			}
+			} catch {}
 		}
 		calls.push(cap);
 		return new Response(JSON.stringify(respond(href)), {

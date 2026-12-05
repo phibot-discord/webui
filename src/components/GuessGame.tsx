@@ -344,9 +344,9 @@ export function GuessBoard({
 			<h2 id={`${ids}-t`}>{title}</h2>
 			<p className="field-hint">{t.boardLede}</p>
 			{board === "failed" ? (
-				<p className="callout">{t.boardFailed}</p>
+				<p className="callout guess-board-state">{t.boardFailed}</p>
 			) : !board ? (
-				<p className="field-hint" role="status">
+				<p className="callout guess-board-state" role="status">
 					{m.me.loading}
 				</p>
 			) : board.rows.length ? (

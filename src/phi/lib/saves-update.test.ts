@@ -491,7 +491,6 @@ test("a save blob already in memory picks the TapTap host it was saved under", a
 		},
 	});
 	const db = mockDb({ log, save: cachedSave(true) });
-	// The page view before the refresh read the blob on this instance
 	assert.ok(await readSaveRaw(db, TOKEN));
 	log.length = 0;
 	await assert.rejects(
@@ -819,7 +818,6 @@ test("an unbind between the caller's token read and the refresh writes back neit
 	});
 	liveBinding(rt, log);
 	const db = mockDb({ log, save: cachedSave() });
-	// refreshSaveFor reads the token, then waits on the ban check and cooldown
 	const token = await getToken(rt, "late-unbind");
 	assert.equal(await clearUser(rt, "late-unbind"), true);
 	await updateSave(rt, db, "late-unbind", { bound: token });
@@ -868,7 +866,6 @@ test("a remembered revision skips the KV read for 10 minutes, then a refresh rew
 	try {
 		await updateSave(rt, db, "trust", { bound: TOKEN });
 		assert.match(kv.get(SAVE_KEY) ?? "", /trust\.zip/, "changed save written");
-		// The other Discord account on this save unbinds on another instance
 		kv.delete(SAVE_KEY);
 		clock += 9 * 60_000;
 		log.length = 0;

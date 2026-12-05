@@ -13,10 +13,8 @@ import { isStaleTmp } from "./disk-budget";
 import { evictOldest } from "./lru";
 
 const cacheDir = "/tmp/phi-web-ill-blur";
-/** Blurred backgrounds are ~25 KB JPEGs (450×450); 64 files is ~1.6 MB of /tmp */
 const BLUR_CACHE_FILES = 64;
 const BLUR_SIZE = 450;
-/** A hit bumps the mtime at most this often: the render's asset cache keys on mtime */
 const BLUR_TOUCH_MS = 60 * 60_000;
 const blurInflight = new Map<string, Promise<string>>();
 
@@ -55,7 +53,7 @@ export function pruneBlurCache(
 }
 
 function localFile(src: string): string | undefined {
-	if (!src || /^(https?:|data:|cid:)/i.test(src)) return undefined;
+	if (!src || /^(https?:|data:|cid:|phi-mem:)/i.test(src)) return undefined;
 	const file = src.startsWith("file://")
 		? decodeURIComponent(src.replace(/^file:\/\//, ""))
 		: src;
@@ -69,7 +67,6 @@ async function blurredFile(src: string, fallbackSigma = 10): Promise<string> {
 	if (/[/\\]illBlur[/\\]/.test(file)) return file;
 	if (/Star[12]\.png$/i.test(file)) return file;
 	const sigma = fallbackSigma;
-	mkdirp(cacheDir);
 	const st = stat(file);
 	const key = createHash("sha1")
 		.update(`${file}:${st.mtimeMs}:${st.size}:${sigma}:cover:v2-450-jpg`)
@@ -79,20 +76,30 @@ async function blurredFile(src: string, fallbackSigma = 10): Promise<string> {
 		markBlurUsed(out);
 		return out;
 	}
+	mkdirp(cacheDir);
 	const pending = blurInflight.get(out);
 	if (pending) return pending;
 	const job = (async () => {
-		// Written aside and renamed, so a concurrent render never reads half a file
 		const tmp = `${out}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
 		try {
-			const base = sharp(file)
+			const { data, info } = await sharp(file)
 				.rotate()
 				.resize({ width: BLUR_SIZE, height: BLUR_SIZE, fit: "cover" })
 				.blur(Math.max(0.3, sigma / 4))
-				.modulate({ brightness: 0.62 });
+				.modulate({ brightness: 0.62 })
+				.removeAlpha()
+				.raw()
+				.toBuffer({ resolveWithObject: true });
+			const rawOpts = {
+				raw: {
+					width: info.width,
+					height: info.height,
+					channels: info.channels,
+				},
+			};
 			const [, luma] = await Promise.all([
-				base.clone().jpeg({ quality: 82 }).toFile(tmp),
-				sampleLumaFrom(base.clone()),
+				sharp(data, rawOpts).jpeg({ quality: 82 }).toFile(tmp),
+				sampleLumaFrom(sharp(data, rawOpts)),
 			]);
 			rename(tmp, out);
 			lumaCache.delete(out);
@@ -104,9 +111,11 @@ async function blurredFile(src: string, fallbackSigma = 10): Promise<string> {
 			} catch {}
 			throw err;
 		}
-		try {
-			pruneBlurCache();
-		} catch {}
+		setImmediate(() => {
+			try {
+				pruneBlurCache();
+			} catch {}
+		});
 		return out;
 	})().finally(() => {
 		if (blurInflight.get(out) === job) blurInflight.delete(out);
@@ -116,23 +125,31 @@ async function blurredFile(src: string, fallbackSigma = 10): Promise<string> {
 }
 
 export async function blurCardBackgrounds(html: string): Promise<string> {
+	if (!html.includes("background")) return html;
 	const blockRe =
 		/<div\b[^>]*class="[^"]*\bbackground\b[^"]*"[^>]*>[\s\S]*?<\/div>/gi;
+	const blocks = [...html.matchAll(blockRe)];
+	if (!blocks.length) return html;
 	const srcs = new Set<string>();
-	for (const m of html.matchAll(blockRe)) {
+	for (const m of blocks) {
 		for (const im of m[0].matchAll(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi)) {
 			if (im[2]) srcs.add(im[2]);
 		}
 	}
+	if (!srcs.size) return html;
 	const blurred = new Map<string, string>();
+	let changed = false;
 	await Promise.all(
 		[...srcs].map(async (src) => {
-			blurred.set(src, await blurredFile(src));
+			const next = await blurredFile(src);
+			blurred.set(src, next);
+			if (next !== src) changed = true;
 		}),
 	);
+	if (!changed) return html;
 	let out = "";
 	let last = 0;
-	for (const m of html.matchAll(blockRe)) {
+	for (const m of blocks) {
 		const start = m.index ?? 0;
 		out += html.slice(last, start);
 		let block = m[0];
@@ -149,13 +166,10 @@ export async function blurCardBackgrounds(html: string): Promise<string> {
 	return out + html.slice(last);
 }
 
-/** Blurred ills are darkened ~0.62; 0.40 still treats navy as dark */
 const LIGHT_LUMA = 0.4;
 type Luma = { top: number; bottom: number };
-/** Holds the in-flight sample so concurrent renders decode once */
 const lumaCache = new Map<string, Promise<Luma>>();
 const LUMA_CACHE_MAX = 256;
-/** Sample grid: 48 columns, 100 rows, so a 12% band is 12 rows (576 pixels) */
 const SAMPLE_W = 48;
 const SAMPLE_H = 100;
 const BAND_ROWS = 12;
@@ -211,12 +225,10 @@ async function sampleLumaFrom(
 	};
 }
 
-/** Median luma of the top and bottom 12%, from one small resize instead of two full decodes */
 export function sampleLuma(file: string): Promise<Luma> {
 	return sampleLumaFrom(sharp(file).rotate());
 }
 
-/** Blur cache paths are content-hashed, so the path is the version */
 export function backgroundLuma(
 	file: string,
 	blurDir: string = cacheDir,

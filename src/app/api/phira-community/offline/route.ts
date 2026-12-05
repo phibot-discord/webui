@@ -50,5 +50,5 @@ export async function POST(request: Request) {
 		return Response.json(result, {
 			headers: { "Cache-Control": "no-store" },
 		});
-	});
+	}, request);
 }

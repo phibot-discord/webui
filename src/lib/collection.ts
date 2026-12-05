@@ -6,7 +6,6 @@ export const OTHER_CHAPTER = "other";
 export const COLLECTION_LANGS = ["zh-CN", "zh-TW", "en", "ja", "ko"] as const;
 export type CollectionLang = (typeof COLLECTION_LANGS)[number];
 
-/** Each language in its own script, as a language picker lists them */
 export const COLLECTION_LANG_NAMES: Record<CollectionLang, string> = {
 	"zh-CN": "简体中文",
 	"zh-TW": "繁體中文",
@@ -15,7 +14,6 @@ export const COLLECTION_LANG_NAMES: Record<CollectionLang, string> = {
 	ko: "한국어",
 };
 
-/** What a picker shows where the full names do not fit side by side */
 export const COLLECTION_LANG_SHORT: Record<CollectionLang, string> = {
 	"zh-CN": "简中",
 	"zh-TW": "繁中",
@@ -163,7 +161,6 @@ export function parseCollectionText(raw: unknown): CollectionText | undefined {
 
 export type EntryProperty = { key: string; value: string };
 
-/** `长度=10min32s;碎数研编号=1874-0-009` → its pairs; a part with no `=` or an empty side is left out */
 export function parseProperties(raw: string | undefined): EntryProperty[] {
 	if (!raw) return [];
 	return raw.split(";").flatMap((part) => {
@@ -178,7 +175,6 @@ export function textKey(key: string, sub: number): string {
 	return `${key}#${sub}`;
 }
 
-/** `text` in `lang`, else in Simplified Chinese; `lang` says which one came back */
 export function pickLocal(
 	text: LocalText | null | undefined,
 	lang: CollectionLang,
@@ -301,7 +297,6 @@ export type SearchHit = {
 	snippet: SearchSnippet | null;
 };
 
-/** `text` folded for matching, and for each folded character the index of the character it came from */
 export function folded(text: string): { text: string; at: number[] } {
 	let out = "";
 	const at: number[] = [];
@@ -315,7 +310,6 @@ export function folded(text: string): { text: string; at: number[] } {
 	return { text: out, at };
 }
 
-/** `query` in `text`, matched against `fold` (its folded form); the position map is built only on a match */
 export function find(
 	text: string,
 	fold: string,
@@ -346,7 +340,6 @@ export function plain(text: string): string {
 		.trim();
 }
 
-/** An entry's fields in its own language, each falling back to `original` (Simplified Chinese) */
 export function entryText(
 	id: string,
 	text: CollectionText,
@@ -371,7 +364,6 @@ type Searchable = {
 	folds: string[];
 };
 
-/** Each loaded text's entries, prepared once: the loaders keep a text for minutes, so searches reuse it */
 const searchables = new WeakMap<
 	CollectionText,
 	{ original: CollectionText | undefined; byId: Map<string, Searchable> }
@@ -405,7 +397,6 @@ function searchable(
 	return got;
 }
 
-/** Entries matching `query` (case and width folded) in `lang`, else Simplified Chinese; title matches first */
 export function searchCollection(
 	index: CollectionIndex,
 	text: CollectionText,

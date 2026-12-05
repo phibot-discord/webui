@@ -24,7 +24,6 @@ import type { CardData, CardVariant, VariantContext } from "./types";
 
 export { nameLines, truncateEm };
 
-// CSS px; keep in sync with b19-portrait.css
 export const GEOMETRY = {
 	cardW: 640,
 	nameW: 448,
@@ -55,7 +54,6 @@ export const GEOMETRY = {
 
 const TITLE_MAX_PX = 30;
 const TITLE_MIN_PX = 28;
-// 26 px on this 640 px card is still larger on a phone than 28 px on a 720 px card
 const TITLE_TWO_MIN_PX = 26;
 const NAME_MAX_PX = 42;
 const NAME_MIN_PX = 28;
@@ -64,11 +62,9 @@ const NAME_WRAP_MIN_PX = 22;
 const SMALL_MAX_PX = 20;
 const SMALL_MIN_PX = 18;
 const CHIP_MAX_PX = 22;
-/** text-fit is calibrated for weight 400; synthesized bold and kerning drift need slack */
 const SLACK = 0.95;
 const BOLD_SLACK = 0.88;
 
-// Measured on renders; keep in sync with b19-portrait.css (`rows.compact` is `.is-compact`)
 const HEIGHTS = {
 	headTop: 28,
 	kickerLine: 36,
@@ -99,7 +95,6 @@ const HEIGHTS = {
 };
 const TIP_PX = [22, 20, 18];
 const RANK_PX = [20, 18];
-// Paint stays 2x while 640 × height × 4 ≤ 16 Mi px (6553 px), less room for estimate error
 const SHARP_MAX_H = 6460;
 
 const COPY = {
@@ -377,7 +372,6 @@ export function breakHtmlAt(html: string, index: number): string {
 			continue;
 		}
 		if (seen >= index) return `${html.slice(0, i)}<br>${html.slice(i)}`;
-		// Count characters the way nameLines decodes them
 		const entity = /^&(?:#\d+|[a-z]+);/i.exec(html.slice(i, i + 12));
 		const piece = entity
 			? entity[0]
@@ -388,7 +382,6 @@ export function breakHtmlAt(html: string, index: number): string {
 	return html;
 }
 
-// Names are often one long "word": break mid-word when that is more than 2 em better balanced
 export function splitName(text: string): [string, string] {
 	const chars = [...text];
 	const half = textEm(text) / 2;
@@ -413,7 +406,6 @@ export function fitPlayerName(
 	raw: string,
 	widthPx: number = GEOMETRY.nameW,
 ): { px: number; multi: boolean; html: string } {
-	// Raw newlines would break lines under the template's pre-line wrapping
 	const html = raw.replace(/\s*\n\s*/g, " ").trim();
 	const lines = nameLines(html);
 	const width = widthPx * BOLD_SLACK;
@@ -438,7 +430,6 @@ export function fitPlayerName(
 		NAME_WRAP_MAX_PX,
 	);
 	if (two >= NAME_WRAP_MIN_PX) {
-		// The visible text of `html` may start with spaces that nameLines trimmed
 		const lead = decodeEntities(html.replace(/<[^>]*>/g, "")).search(/\S/);
 		const at = Math.max(0, lead) + [...text].length - [...tail].length;
 		return {
@@ -508,7 +499,6 @@ export function fitChip(text: string): { px: number; thin: boolean } {
 	return { px: SMALL_MIN_PX, thin: true };
 }
 
-// Fixed cells so place values line up row to row, padded to seven like the game (0977992)
 export function scoreDigits(score: string): { c: string; pad: boolean }[] {
 	if (!/^\d{1,7}$/.test(score)) return [];
 	const padded = score.padStart(7, "0");
@@ -546,7 +536,6 @@ function chartRow(
 	const title = fitTitle(String(row.song ?? row.id ?? ""));
 	const accText = acc == null ? "—" : `${acc.toFixed(4)}%`;
 	const suggest = typeof row.suggest === "string" ? row.suggest.trim() : "";
-	// A Phi (AP) chart cannot be pushed further; the "can't push" line is noise there
 	const perfect = (score ?? 0) >= 1e6 || (acc ?? 0) >= 100;
 	const push = opts.showPush && !perfect ? suggest : "";
 	const pushMuted = Boolean(push) && !push.endsWith("%");
@@ -680,7 +669,6 @@ export function buildRows(
 			else out.push({ type: "empty", label });
 		}
 	}
-	// Same cut as the classic card: B27 after the P rows, else the top 30
 	const limit = crossList ? Number.POSITIVE_INFINITY : hasPhi ? 27 : 30;
 	best.forEach((row, i) => {
 		if (!row || typeof row !== "object") return;
@@ -723,7 +711,6 @@ export function buildHistogram(h: HistogramIn, kind: CardKind) {
 	if (n < 3) return null;
 	const step = plotW / n;
 	const barW = Math.max(4, Math.min(30, Math.round(step * 0.62)));
-	// x30 / fc30 lists have no P slots: their "B" slots are just list positions
 	const relabel = (label: string) =>
 		kind === "b30" ? label : label.replace(/^B/, "#");
 	const bars = slots.map((slot, i) => ({
@@ -737,7 +724,6 @@ export function buildHistogram(h: HistogramIn, kind: CardKind) {
 	}));
 	const ticks = (Array.isArray(h.ticks) ? h.ticks : []).map((tick) => {
 		const bottom = Math.round(((num(tick.position) ?? 0) / 100) * plotH);
-		// Labels are 22 px boxes centred on their grid line
 		return {
 			bottom,
 			labelBottom: bottom - 11,
@@ -833,7 +819,6 @@ type TagRow = {
 	faint: boolean;
 };
 
-// Paired so a wrapped name keeps both columns level
 export function buildTags(strongRaw: unknown, weakRaw: unknown) {
 	const list = (raw: unknown) =>
 		(Array.isArray(raw) ? (raw as TagIn[]) : []).slice(0, 5).map((tag) => ({
@@ -1004,7 +989,6 @@ export function kickerHeight(title: string, chips: Chip[]): number {
 			lines.push(HEIGHTS.kickerLine);
 			room = kickerW;
 		}
-		// 7 px of padding around 1.2 line-height text
 		const h = chip.lines.length * chip.px * 1.2 + 7;
 		lines[lines.length - 1] = Math.max(lines[lines.length - 1]!, h);
 		room -= w + kickerGap;
@@ -1018,7 +1002,6 @@ export function kickerHeight(title: string, chips: Chip[]): number {
 export function estimateHeight(v: ViewParts, compact = false): number {
 	const H = HEIGHTS;
 	const row = compact ? H.rows.compact : H.rows.normal;
-	// Wrapped (rich-text) names lay out at about 1.375 line height, not 1.15
 	const lines = nameLines(v.nameHtml).length;
 	const name = lines * v.namePx * (lines > 1 ? 1.375 : 1.15);
 	let h =
@@ -1037,7 +1020,6 @@ export function estimateHeight(v: ViewParts, compact = false): number {
 		if (r.type === "chart")
 			h += Math.max(
 				row.min,
-				// Takumi rounds each line box up to a whole pixel
 				row.base +
 					r.peerRanks.length * row.rank +
 					r.titleLines.length * Math.ceil(r.titlePx * row.lh),
@@ -1058,7 +1040,6 @@ export function estimateHeight(v: ViewParts, compact = false): number {
 						12 +
 						Math.ceil((textEm(a.tagNote) * 20) / GEOMETRY.panelW) * H.noteLine;
 			} else {
-				// The failure message (22 px, 1.35 line height), one line if unknown
 				const msg =
 					Math.ceil((textEm(a.tagMessage) * 22) / GEOMETRY.panelW) || 1;
 				h += 12 + msg * 30;
@@ -1068,7 +1049,6 @@ export function estimateHeight(v: ViewParts, compact = false): number {
 	return Math.round(h + H.foot);
 }
 
-// Only when that keeps the card under the 2x paint budget; cards too tall either way keep normal spacing
 export function wantsCompact(v: ViewParts): boolean {
 	return (
 		estimateHeight(v) > SHARP_MAX_H && estimateHeight(v, true) <= SHARP_MAX_H
@@ -1148,7 +1128,6 @@ export function buildView(data: CardData, ctx: VariantContext) {
 	};
 }
 
-// At most two lines, so the footer height never depends on the tip
 export function portraitTip(tips: unknown, catalogTips?: string[]): FittedTip {
 	return fitTip(pickTip(tips, catalogTips), GEOMETRY.tipW * SLACK, TIP_PX, 2);
 }

@@ -1,5 +1,7 @@
 import { authed } from "@/server/authed";
 import { jsonError } from "@/server/http";
+import { localizedRetryAfter } from "@/server/i18n-http";
+import { rateLimitBy } from "@/server/rate-limit";
 import { relayTunnels } from "@/server/save-relay";
 import { relayRefused } from "@/server/save-relay-http";
 
@@ -7,6 +9,9 @@ export async function GET(request: Request) {
 	return authed(async (userId) => {
 		const no = relayRefused(userId);
 		if (no) return no;
+		const limited = rateLimitBy(`relay-file:${userId}`, 30);
+		if (!limited.ok)
+			return localizedRetryAfter(limited.retryAfter, "rate_limit");
 		const asked = new URL(request.url).searchParams;
 		const listed = await relayTunnels(userId);
 		if ("error" in listed)

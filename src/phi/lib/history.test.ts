@@ -72,7 +72,6 @@ test("update card packs date groups into rows of five tiles", async () => {
 		{ locale: "en" },
 	);
 	assert.equal(card.show, 10);
-	// Newest save first: 7 songs → 5 + 2, then the 2- and 1-song saves fill the second row
 	assert.deepEqual(
 		card.box_line.map((line) => line.map((box) => box.song.length)),
 		[[5], [2, 2, 1]],

@@ -72,6 +72,7 @@ export async function GET(
 					: undefined,
 			chart: url.searchParams.get("chart") ?? undefined,
 			fresh: wantsReload(request.headers),
+			signal: request.signal,
 		};
 
 		const withLocaleCookie = (res: Response, uiLocale?: string) => {

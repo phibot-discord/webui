@@ -12,5 +12,5 @@ export async function POST(request: Request) {
 		const result = await unbindAccount(userId);
 		if ("error" in result) return localizedError(result.status, result.error);
 		return Response.json({ ok: true });
-	});
+	}, request);
 }

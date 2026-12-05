@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { loadedCatalogRevision } from "@/server/song-info";
 import { getInfo } from "./get-info";
 
-/** Card-facing view of `getInfo`, so info.csv / notesInfo.json are not parsed a second time */
 export class Catalog {
 	readonly fallbackIll: string;
 
@@ -39,7 +38,6 @@ export function knownBackground(id: string | undefined): string {
 	const raw = id?.trim() ?? "";
 	if (!raw) return "";
 	const key = raw.endsWith(".0") ? raw : `${raw}.0`;
-	// Fallback to Array.includes if a test mutates getInfo.illlist directly without init()
 	const has = (k: string) =>
 		getInfo.illSet.size === getInfo.illlist.length
 			? getInfo.illSet.has(k)
@@ -49,7 +47,6 @@ export function knownBackground(id: string | undefined): string {
 	return "";
 }
 
-/** Keeps a saved background ID intact on cold starts before `getInfo` loads so cache keys stay identical */
 export function cardBackgroundKey(id: string | undefined): string | undefined {
 	const raw = id?.trim() ?? "";
 	if (!raw) return undefined;
@@ -63,7 +60,6 @@ let optionsMemo:
 	| { rev: string; list: string[]; options: BackgroundOption[] }
 	| undefined;
 
-/** Built once per catalog revision and shared: don't mutate */
 export function backgroundOptions(): BackgroundOption[] {
 	const rev = loadedCatalogRevision();
 	const list = getInfo.illlist;

@@ -45,15 +45,15 @@ export function SteadyButton({
 	children,
 	className,
 	...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { labels: string[] }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { labels: ReactNode[] }) {
 	return (
 		<button
 			className={`btn btn-steady${className ? ` ${className}` : ""}`}
 			{...props}
 		>
 			<span className="btn-steady-sizer" aria-hidden="true">
-				{labels.map((label) => (
-					<span key={label}>{label}</span>
+				{labels.map((label, i) => (
+					<span key={typeof label === "string" ? label : i}>{label}</span>
 				))}
 			</span>
 			<span className="btn-steady-live">{children}</span>

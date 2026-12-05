@@ -49,7 +49,6 @@ export type PhiraRecord = {
 	player: number;
 	chart: number;
 	score: number;
-	/** 0..1 fraction from Phira API (multiply by 100 for percentage) */
 	accuracy: number;
 	perfect: number;
 	good: number;
@@ -85,11 +84,8 @@ export type PhiraLdbItem = PhiraRecord & {
 export type PhiraSnapshot = {
 	user: PhiraUser;
 	pool: PhiraRecordPool;
-	/** Records keyed by String(record.id) */
 	records: Record<string, PhiraRecord>;
-	/** Charts keyed by String(chart.id) */
 	charts: Record<string, PhiraChart>;
-	/** Latest /record?player={id} IDs, newest first */
 	recentIds: number[];
 	syncedAt: string;
 	rev: string;
@@ -160,7 +156,6 @@ export function parsePhiraChartInput(
 	return { query: text };
 }
 
-/** Matches Phira's FileRef::url_thumb logic in phira/src/client/model.rs */
 export function phiraThumbUrl(url: string | null | undefined): string {
 	const clean = url?.trim() ?? "";
 	if (!clean) return "";
@@ -206,7 +201,6 @@ export function phiraStatsBucket(
 	return "AT";
 }
 
-/** Removes float32 artifacts (e.g. 15.300001 -> 15.3) while keeping real fractional values */
 export function phiraRoundDifficulty(difficulty: number): number {
 	if (!Number.isFinite(difficulty) || difficulty < 0) return 0;
 	return Math.round(difficulty * 100) / 100;
@@ -214,7 +208,6 @@ export function phiraRoundDifficulty(difficulty: number): number {
 
 export function phiraAccPercent(accuracy: number): number {
 	if (!Number.isFinite(accuracy)) return 0;
-	// Phira records store accuracy as 0..1; guard against already-percent inputs just in case
 	const pct = accuracy <= 1.0001 ? accuracy * 100 : accuracy;
 	return Math.max(0, Math.min(100, pct));
 }
@@ -256,7 +249,6 @@ export function phiraChartUrl(id: number): string {
 	return `https://phira.moe/chart/${id}`;
 }
 
-/** Collects the player's best record per chart from a snapshot (preferring pool & higher score/acc) */
 export function phiraBestRecordsByChart(
 	snapshot: PhiraSnapshot,
 ): Map<number, { record: PhiraRecord; poolRks?: number }> {

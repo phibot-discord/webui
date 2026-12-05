@@ -89,7 +89,6 @@ test("buildChart maps up-from-min percentages into the plot, leaving the label g
 	);
 	assert.ok(c);
 	assert.equal(c.w, 300 - CHART_GUTTER);
-	// y 0% sits on the bottom grid line, 100% on the top one
 	assert.equal(c.dots[0]?.y, 108);
 	assert.equal(c.dots[1]?.y, 8);
 	assert.equal(c.dots[0]?.x, 6);

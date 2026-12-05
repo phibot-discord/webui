@@ -43,13 +43,13 @@ function slots(userId: string, version = "rev1|0|v59") {
 	};
 }
 
-test("the display file reaches R2 as WebP, a restart reads it back, and the sweep keeps the bot's current file", async () => {
+test("the display file reaches R2 as WebP, a restart reads it back, and writes rely on the 7-day lifecycle instead of listing per write", async () => {
 	resetCardCacheForTest();
 	const objects = new Map<
 		string,
 		{ body: Buffer; type: string; disposition: string }
 	>();
-	const deleted: string[] = [];
+	let listCalls = 0;
 	const server = createServer((req, res) => {
 		const chunks: Buffer[] = [];
 		req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -67,25 +67,11 @@ test("the display file reaches R2 as WebP, a restart reads it back, and the swee
 				res.end();
 				return;
 			}
-			if (req.method === "DELETE") {
-				deleted.push(key);
-				objects.delete(key);
-				res.statusCode = 204;
-				res.end();
-				return;
-			}
 			if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
-				const prefix = url.searchParams.get("prefix") ?? "";
-				const items = [...objects]
-					.filter(([k]) => k.startsWith(prefix))
-					.map(
-						([k, o]) =>
-							`<Contents><Key>${k}</Key><ETag>&quot;0123456789abcdef0123456789abcdef&quot;</ETag><Size>${o.body.length}</Size></Contents>`,
-					)
-					.join("");
+				listCalls += 1;
 				res.setHeader("content-type", "application/xml");
 				res.end(
-					`<ListBucketResult>${items}<IsTruncated>false</IsTruncated></ListBucketResult>`,
+					"<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>",
 				);
 				return;
 			}
@@ -106,36 +92,20 @@ test("the display file reaches R2 as WebP, a restart reads it back, and the swee
 	process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "test-secret";
 	try {
 		const at = slots("u-r2");
-		const old = slots("u-r2", "rev0|0|v59");
-		const bot = cardR2Keys(at.bot).key;
-		const stale = cardR2Keys(old.bot).key;
-		for (const k of [bot, stale]) {
-			objects.set(k, {
-				body: Buffer.from("bot"),
-				type: "image/jpeg",
-				disposition: "",
-			});
-		}
 		const display = Buffer.from("webp-bytes");
 		await writeCachedPng("phi:webCard:png:b30:u-r2:a", display, {
 			slot: at.display,
 		});
 		const shown = cardR2Keys(at.display).key;
-		for (let i = 0; i < 200 && !deleted.length; i++) {
+		for (let i = 0; i < 200 && !objects.has(shown); i++) {
 			await new Promise((r) => setTimeout(r, 10));
 		}
-		assert.deepEqual(deleted, [stale]);
 		assert.deepEqual(objects.get(shown), {
 			body: display,
 			type: "image/webp",
 			disposition: 'attachment; filename="b30.webp"',
 		});
-		assert.deepEqual(
-			[...objects.keys()].sort(),
-			[bot, shown].sort(),
-			"one file per card from the site",
-		);
-		assert.ok(objects.has(bot), "the bot's file of this version stays");
+		assert.equal(listCalls, 0, "no Class A LIST sweep on every card write");
 		resetCardCacheForTest();
 		assert.deepEqual(
 			await readCachedPng("phi:webCard:png:b30:u-r2:a", { slot: at.display }),
@@ -211,14 +181,10 @@ test("when card Worker env is set, writes/lookups/reads/purges route through the
 		const body = Buffer.from("worker-webp");
 		await writeCachedPng("phi:webCard:png:b30:u-worker:a", body, { slot });
 		assert.equal(await isCardStored(slot), "stored");
-		for (let i = 0; i < 100 && !purges; i++) {
-			await new Promise((r) => setTimeout(r, 10));
-		}
-		assert.equal(purges, 1);
-		// Second check hits knownStored memo (no extra Worker HEAD)
+		await new Promise((r) => setTimeout(r, 20));
+		assert.equal(purges, 0, "no automatic purge sweep on every write");
 		assert.equal(await isCardStored(slot), "stored");
 		assert.equal(lookups, 1);
-		// Fresh check bypasses memo and queries Worker again
 		assert.equal(await isCardStored(slot, { fresh: true }), "stored");
 		assert.equal(lookups, 2);
 		resetCardCacheForTest();

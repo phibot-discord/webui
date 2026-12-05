@@ -11,7 +11,7 @@ import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const CACHE = "private, max-age=30";
+const CACHE = "private, no-cache";
 
 export async function GET(request: Request) {
 	return authed(async (userId) => {

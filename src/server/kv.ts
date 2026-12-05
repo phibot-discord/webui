@@ -37,6 +37,7 @@ export type KvBundle = {
 };
 
 const CF_MIN_TTL_SEC = 60;
+const LIST_MAX_PAGES = 200;
 
 function asString(value: unknown): string {
 	return typeof value === "string" ? value : JSON.stringify(value);
@@ -52,9 +53,7 @@ function parseEnvelope(raw: string): Envelope {
 					e: typeof parsed.e === "number" ? parsed.e : undefined,
 				};
 			}
-		} catch {
-			/* raw string */
-		}
+		} catch {}
 	}
 	return { d: raw };
 }
@@ -80,6 +79,10 @@ type KvListItem = { name: string; metadata?: unknown };
 export type RemoteKv = {
 	label: string;
 	getRaw: (key: string) => Promise<string | undefined>;
+	mgetRaw?: (
+		keys: string[],
+		cacheTtlSec?: number,
+	) => Promise<Map<string, string | undefined>>;
 	putRaw: (
 		key: string,
 		value: string,
@@ -171,7 +174,7 @@ function restRemote(cfg: KvConfig): RemoteKv {
 		listRaw: async (prefix) => {
 			const items: KvListItem[] = [];
 			let cursor = "";
-			for (;;) {
+			for (let page = 0; page < LIST_MAX_PAGES; page++) {
 				const params = new URLSearchParams({ limit: "1000" });
 				if (prefix) params.set("prefix", prefix);
 				if (cursor) params.set("cursor", cursor);
@@ -187,7 +190,7 @@ function restRemote(cfg: KvConfig): RemoteKv {
 					items.push({ name: item.name, metadata: item.metadata });
 				}
 				const next = body.result_info?.cursor;
-				if (!next) break;
+				if (!next || next === cursor) break;
 				cursor = next;
 			}
 			return items;
@@ -201,12 +204,9 @@ const OVERLAY_MAX = 1_000;
 const OVERLAY_MAX_AGE_MS = 60_000;
 const OVERLAY_WRITE_MS = 5_000;
 const MISS_TTL_MS = 3_000;
-/** Bans are rare and set by the bot; a missing ban key is trusted for a minute */
 const BAN_MISS_TTL_MS = 60_000;
 const BAN_KEY = /:banSessionToken:/;
 const MISS_MAX = 2_000;
-const BIND_KEY =
-	/:userToken:|:save:|:notes:|:hisb30:|:history:|:manualSave:|:webShare|:guessRun:|:phiraBind:|:phiraSnapshot:|:phiraHistory:/;
 
 export type FreshPointer = { nonce: string; at: number };
 
@@ -252,7 +252,6 @@ export const FRESH_KINDS: ReadonlySet<string> = new Set([
 	"phiraRefresh",
 	"phiraCardBust",
 	"phiraCardEpoch",
-	"suonasiBotToken",
 	"phiraCommunitySnapshot",
 	"phiraCommunityManual",
 	"phiraCommunityRefresh",
@@ -260,7 +259,6 @@ export const FRESH_KINDS: ReadonlySet<string> = new Set([
 	"phiraCommunityCardEpoch",
 ]);
 export const LAGGING_KINDS: ReadonlySet<string> = new Set([
-	"cardHeight",
 	"webCard",
 	"infoFile",
 	"webDiscordAvatar",
@@ -268,12 +266,27 @@ export const LAGGING_KINDS: ReadonlySet<string> = new Set([
 	"lb",
 	"guessEntry",
 	"banSessionToken",
+	"suonasiBotToken",
 	"suonasiCatalog",
 	"suonasiOfflineList",
 	"suonasiOfflinePack",
 	"userApiId",
 	"fresh",
 ]);
+const EDGE_CACHE_TTL_BY_KIND: Readonly<Record<string, number>> = {
+	infoFile: 300,
+	suonasiCatalog: 300,
+	suonasiOfflineList: 300,
+	suonasiOfflinePack: 300,
+	lb: 300,
+	webDiscordAvatar: 300,
+	webAvatarImage: 300,
+};
+const MGET_MAX_KEYS = 32;
+
+function edgeCacheTtlSec(key: string): number | undefined {
+	return EDGE_CACHE_TTL_BY_KIND[key.split(":", 2)[1] ?? ""];
+}
 const FRESH_COPY_TTL_SEC = 120;
 const FRESH_CHANGES_MAX = 2_000;
 
@@ -291,7 +304,6 @@ export function freshCopyKey(key: string, nonce: string): string {
 	return `${key.split(":", 1)[0]}:fresh:${nonce}:${freshDigest(key)}`;
 }
 
-/** Dev only: swaps Cloudflare KV for an in-memory store */
 function localDataMode(): boolean {
 	return (
 		process.env.PHI_LOCAL_DATA === "1" && process.env.NODE_ENV !== "production"
@@ -359,7 +371,7 @@ export function kvProxyConfig(
 ): KvProxyConfig | undefined {
 	const raw = env.PHI_KV_PROXY_URL?.trim() ?? "";
 	if (raw === "off" || raw === "none") return undefined;
-	const key = env.PHI_PROXY_KEY?.trim() ?? "";
+	const key = env.PHI_KV_PROXY_KEY?.trim() || env.PHI_PROXY_KEY?.trim() || "";
 	if (!key) return undefined;
 	const base = (raw || DEFAULT_KV_PROXY_URL).replace(/\/+$/, "");
 	return { base, key };
@@ -375,7 +387,6 @@ class KvProxySkip extends Error {
 
 class KvProxyClientError extends Error {}
 
-/** Routes KV reads/writes/lists through the edge Worker binding (sync.phibot.dev) with automatic REST fallback */
 export function workerKvRemote(
 	proxy: KvProxyConfig,
 	fallback: RemoteKv,
@@ -409,6 +420,9 @@ export function workerKvRemote(
 		res: { status: number; headers: { get: (name: string) => string | null } },
 		op: string,
 	) => {
+		if (res.headers.get("x-phi-blocked") === "1") {
+			throw new KvProxySkip(`${op} blocked (${res.status})`, KV_PROXY_PAUSE_MS);
+		}
 		if (res.headers.get(KV_PROXY_MARKER) !== "1") {
 			throw new KvProxySkip(
 				`${op} missing ${KV_PROXY_MARKER} (${res.status})`,
@@ -438,16 +452,59 @@ export function workerKvRemote(
 			run(
 				`GET ${kvKeyLabel(key)}`,
 				async () => {
-					const res = await cfFetch(
-						`${proxy.base}/kv/get?k=${encodeURIComponent(key)}`,
-						{ headers: authHeaders, timeoutMs: 4_000 },
-					);
+					const params = new URLSearchParams({ k: key });
+					const ttl = edgeCacheTtlSec(key);
+					if (ttl) params.set("cacheTtl", String(ttl));
+					const res = await cfFetch(`${proxy.base}/kv/get?${params}`, {
+						headers: authHeaders,
+						timeoutMs: 4_000,
+					});
 					checkResponse(res, "GET");
 					if (res.status === 404) return undefined;
 					if (!res.ok) await failStatus(res, `KV proxy GET ${kvKeyLabel(key)}`);
 					return (await res.text()) || undefined;
 				},
 				() => fallback.getRaw(key),
+			),
+		mgetRaw: (keys, cacheTtlSec) =>
+			run(
+				`MGET (${keys.length})`,
+				async () => {
+					const out = new Map<string, string | undefined>();
+					for (let i = 0; i < keys.length; i += MGET_MAX_KEYS) {
+						const chunk = keys.slice(i, i + MGET_MAX_KEYS);
+						const res = await cfFetch(`${proxy.base}/kv/mget`, {
+							method: "POST",
+							headers: {
+								...authHeaders,
+								"Content-Type": "application/json",
+							},
+							body: JSON.stringify(
+								cacheTtlSec
+									? { keys: chunk, cacheTtl: cacheTtlSec }
+									: { keys: chunk },
+							),
+							timeoutMs: 5_000,
+						});
+						checkResponse(res, "MGET");
+						if (!res.ok) await failStatus(res, "KV proxy MGET");
+						const body = (await res.json()) as {
+							values?: Record<string, string | null>;
+						};
+						const vals = body?.values ?? {};
+						for (const k of chunk) {
+							const v = vals[k];
+							out.set(k, typeof v === "string" && v ? v : undefined);
+						}
+					}
+					return out;
+				},
+				async () => {
+					const entries = await Promise.all(
+						keys.map(async (k) => [k, await fallback.getRaw(k)] as const),
+					);
+					return new Map(entries);
+				},
 			),
 		putRaw: (key, value, ttlSec, opts) =>
 			run(
@@ -496,7 +553,7 @@ export function workerKvRemote(
 				async () => {
 					const items: KvListItem[] = [];
 					let cursor = "";
-					for (;;) {
+					for (let page = 0; page < LIST_MAX_PAGES; page++) {
 						const params = new URLSearchParams();
 						if (prefix) params.set("prefix", prefix);
 						if (cursor) params.set("cursor", cursor);
@@ -513,7 +570,7 @@ export function workerKvRemote(
 						for (const item of body.keys || []) {
 							items.push({ name: item.name, metadata: item.metadata });
 						}
-						if (!body.cursor) break;
+						if (!body.cursor || body.cursor === cursor) break;
 						cursor = body.cursor;
 					}
 					return items;
@@ -529,7 +586,6 @@ function defaultRemote(cfg: KvConfig): RemoteKv {
 	return proxy ? workerKvRemote(proxy, rest) : rest;
 }
 
-/** No KV LIST on connect: a LIST per cold start is a wasted API call; the first read reports problems */
 export async function connectKv(
 	cfg: KvConfig,
 	remote: (cfg: KvConfig) => RemoteKv = defaultRemote,
@@ -550,7 +606,6 @@ export function createKv(
 	const knownMissing = new Map<string, number>();
 	const writeTail = new Map<string, Promise<unknown>>();
 	const readInflight = new Map<string, Promise<Envelope | undefined>>();
-	/** Keys deleted while a remote read of them was in flight; cleared when that read ends */
 	const deletedMidRead = new Set<string>();
 	const changedAt = new Map<string, number>();
 
@@ -589,7 +644,7 @@ export function createKv(
 		if (!alive(entry.env, now)) return false;
 		const age = now - entry.at;
 		if (entry.write && age < OVERLAY_WRITE_MS) return true;
-		return !BIND_KEY.test(key) && age < OVERLAY_MAX_AGE_MS;
+		return !isFreshKey(key) && age < OVERLAY_MAX_AGE_MS;
 	};
 
 	const freshOn = (key: string) => fresh != null && isFreshKey(key);
@@ -736,28 +791,81 @@ export function createKv(
 		});
 	};
 
+	type BatchEntry = {
+		key: string;
+		ttl?: number;
+		resolve: (val: string | undefined) => void;
+		reject: (err: unknown) => void;
+	};
+	let batchQueue: BatchEntry[] = [];
+	let batchScheduled = false;
+
+	const flushBatch = () => {
+		batchScheduled = false;
+		const items = batchQueue;
+		batchQueue = [];
+		const mget = remote.mgetRaw;
+		if (!mget || items.length <= 1) {
+			for (const item of items) {
+				remote.getRaw(item.key).then(item.resolve, item.reject);
+			}
+			return;
+		}
+		const groups = new Map<number, BatchEntry[]>();
+		for (const item of items) {
+			const bucket = item.ttl ?? 0;
+			const list = groups.get(bucket);
+			if (list) list.push(item);
+			else groups.set(bucket, [item]);
+		}
+		for (const [ttl, group] of groups) {
+			if (group.length === 1) {
+				const only = group[0]!;
+				remote.getRaw(only.key).then(only.resolve, only.reject);
+				continue;
+			}
+			const keys = group.map((g) => g.key);
+			mget(keys, ttl || undefined).then(
+				(map) => {
+					for (const item of group) item.resolve(map.get(item.key));
+				},
+				(err) => {
+					for (const item of group) item.reject(err);
+				},
+			);
+		}
+	};
+
+	const fetchRaw = (key: string): Promise<string | undefined> => {
+		if (!remote.mgetRaw) return remote.getRaw(key);
+		return new Promise((resolve, reject) => {
+			batchQueue.push({ key, ttl: edgeCacheTtlSec(key), resolve, reject });
+			if (!batchScheduled) {
+				batchScheduled = true;
+				queueMicrotask(flushBatch);
+			}
+		});
+	};
+
 	const getRemote = async (key: string): Promise<Envelope | undefined> => {
 		const pending = readInflight.get(key);
 		if (pending) return pending;
 		const job = (async () => {
 			const startedAt = Date.now();
-			const raw = await remote.getRaw(key);
-			// A write that landed while this read was in flight is newer than whatever came back
+			const raw = await fetchRaw(key);
 			const newer = overlay.get(key);
 			if (newer?.write && newer.at >= startedAt && alive(newer.env))
 				return newer.env;
-			// So is a delete: keep its miss marker and do not cache the old copy again
 			if (deletedMidRead.has(key)) return undefined;
 			if (!raw) return undefined;
 			const envl = parseEnvelope(raw);
-			// No DELETE: Cloudflare drops it at its expiration_ttl, and a DELETE could land after a newer write
 			if (!alive(envl)) {
 				forget(key);
 				markMiss(key);
 				return undefined;
 			}
 			clearMiss(key);
-			if (!BIND_KEY.test(key)) remember(key, envl, false);
+			if (!isFreshKey(key)) remember(key, envl, false);
 			return envl;
 		})().finally(() => {
 			readInflight.delete(key);
@@ -808,7 +916,6 @@ export function createKv(
 				const existing = await read(key);
 				if (existing) return null;
 			}
-			rememberWrite(key, env);
 			const prior = freshOn(key) ? noteChange(key) : undefined;
 			const at = changedAt.get(key) ?? Date.now();
 			const nonce = await freshNonce(key);
@@ -836,6 +943,7 @@ export function createKv(
 				await copy;
 				throw err;
 			}
+			rememberWrite(key, env);
 			if (nonce) await recordCopy(key, nonce, copy, at);
 			return "OK";
 		});
@@ -851,7 +959,6 @@ export function createKv(
 		if (!flat.length) return 0;
 		await Promise.all(
 			flat.map((key) =>
-				// Queued behind earlier writes per key, while distinct keys delete in parallel
 				enqueue(key, async () => {
 					forget(key);
 					markMiss(key);

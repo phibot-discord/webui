@@ -87,7 +87,6 @@ function fakeHosts(
 	});
 	const g = globalThis as Record<string, unknown>;
 	g.__phiDataHost = Promise.resolve(data);
-	// getHost() reads this global, so counting reads shows whether the render host was asked for
 	Object.defineProperty(globalThis, "__phiWebHost", {
 		configurable: true,
 		get: () => {
@@ -204,11 +203,11 @@ test("paint hooks fire for a fresh paint only, never for a card the cache answer
 	assert.deepEqual(painted, ["paint"]);
 });
 
-test("a miss reads the stored height and never looks for the card image in the store", async () => {
+test("a miss never looks for card height or card image in KV", async () => {
 	const h = fakeHosts();
 	const out = await renderCard("u-miss", "b30", { locale: "en" });
 	assert.ok("error" in out && out.error === "render_failed");
-	assert.equal(h.heightReads(), 1, h.reads.join(" "));
+	assert.equal(h.heightReads(), 0, h.reads.join(" "));
 	assert.equal(
 		h.reads.some((k) => k.startsWith("phi:webCard:")),
 		false,
@@ -453,7 +452,7 @@ const realJpeg = () =>
 		.jpeg()
 		.toBuffer();
 
-test("a complete render is cached in memory and its height in the store, and the next request is a hit", async (t) => {
+test("a complete render is cached in memory without dead KV height writes, and the next request is a hit", async (t) => {
 	const paint = paintsThen(0);
 	const h = fakeHosts({ render: paint.render });
 	const first = ok(await renderCard("u-complete", "hisb30", { locale: "en" }));
@@ -467,12 +466,9 @@ test("a complete render is cached in memory and its height in the store, and the
 		JPEG,
 	);
 	assert.deepEqual(stored(h, "phi:webCard:"), []);
-	const heights = stored(h, "phi:cardHeight:");
-	assert.equal(heights.length, 1);
-	assert.equal(h.kv.get(heights[0] ?? ""), "900");
-	t.diagnostic(
-		`healthy-card ${JSON.stringify({ etag: first.etag, card, height: heights[0] })}`,
-	);
+	assert.equal(h.heightReads(), 0);
+	assert.equal(stored(h, "phi:cardHeight:").length, 0);
+	t.diagnostic(`healthy-card ${JSON.stringify({ etag: first.etag, card })}`);
 	const again = ok(await renderCard("u-complete", "hisb30", { locale: "en" }));
 	assert.equal(again.stats.cache, "hit");
 	assert.equal(again.etag, first.etag);
@@ -852,7 +848,7 @@ test("a paint asks for the WebP display only, and the display is what memory ser
 	fakeHosts({ render: paint.render });
 	const out = ok(await renderCard("u-enc", "hisb30", { locale: "en" }));
 	const asked = paint.seen[0] as { encoding?: unknown; alternates?: unknown };
-	assert.deepEqual(asked.encoding, { format: "webp", quality: 80, effort: 2 });
+	assert.deepEqual(asked.encoding, { format: "webp", quality: 80, effort: 0 });
 	assert.equal(asked.alternates, undefined);
 	assert.equal(out.mime, "image/webp");
 	assert.deepEqual(out.bytes, WEBP);
@@ -998,7 +994,6 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 	setRequestLocaleForTest("en");
 	setSessionForTest("u-direct-card");
 	try {
-		// 1. Fresh miss streams WebP bytes immediately (zero-penalty) and includes ETag
 		const freshRes = await privateCard(
 			new Request("https://example.test/api/card/hisb30?locale=en", {
 				headers: {
@@ -1019,13 +1014,11 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 			await new Blob(freshOut.image as BlobPart[]).arrayBuffer(),
 		);
 		assert.deepEqual(freshBytes, WEBP);
-		// Wait for background PUT to settle
 		for (let i = 0; i < 100 && objects.size === 0; i++) {
 			await new Promise((r) => setTimeout(r, 10));
 		}
 		assert.equal(objects.size, 1);
 
-		// 2. Stored hit returns a signed Worker URL (no bytes from Vercel, no Worker GET on server!)
 		const hitRes = await privateCard(
 			new Request("https://example.test/api/card/hisb30?locale=en", {
 				headers: {
@@ -1044,7 +1037,6 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 		assert.equal(hitOut.image.length, 0);
 		assert.equal(workerGets, 0);
 
-		// 3. Cold instance (memory cleared) checks Worker /l/ (HEAD only) and issues link without GETting bytes
 		resetCardCacheForTest();
 		const coldRes = await privateCard(
 			new Request("https://example.test/api/card/hisb30?locale=en", {
@@ -1069,7 +1061,6 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 		assert.ok(workerLookups >= 2);
 		assert.equal(paint.calls(), 1);
 
-		// 4. Stale client without x-phi-direct gets 409 reload_needed instead of stored bytes
 		const staleClient = await privateCard(
 			new Request("https://example.test/api/card/hisb30?locale=en", {
 				headers: { [CARD_PROGRESS_HEADER]: "1" },
@@ -1079,7 +1070,6 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 		assert.equal(staleClient.status, 409);
 		assert.equal((await staleClient.json()).code, "reload_needed");
 
-		// 5. Public share route 302s stored hits to the signed Worker link (no SWR)
 		const slug = await createShare("u-direct-card");
 		const pubRes = await shareRoute(slug, "hisb30", "?locale=en");
 		assert.equal(pubRes.status, 302);

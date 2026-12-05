@@ -2,12 +2,15 @@
 
 import { useParams, useSearchParams } from "next/navigation";
 import { defaultCardSize } from "@/components/card-shape";
+import { GameSwitch } from "@/components/GameSwitch";
 import { useI18n } from "@/i18n/provider";
+import type { RouteSkeletonGame } from "@/lib/route-skeleton";
 import { parseCardStyle } from "@/phi/lib/card-styles";
 import {
 	CARD_KINDS,
 	CARD_PAGES,
 	type CardKind,
+	isCardKind,
 	isPublicKind,
 	TOOL_PAGES,
 } from "@/server/card-kinds";
@@ -18,12 +21,14 @@ export function DeskSkeletonView({
 	publicOnly = false,
 	cardsOnly = false,
 	kinds,
+	game,
 }: {
 	kind: string;
 	styleParam?: string | null;
 	publicOnly?: boolean;
 	cardsOnly?: boolean;
 	kinds?: readonly CardKind[];
+	game?: RouteSkeletonGame;
 }) {
 	const { m } = useI18n();
 	const tool = TOOL_PAGES.some((p) => p.id === kind);
@@ -41,6 +46,9 @@ export function DeskSkeletonView({
 			<p className="sr-only" role="status">
 				{m.me.loading}
 			</p>
+			{game ? (
+				<GameSwitch active={game} kind={isCardKind(kind) ? kind : undefined} />
+			) : null}
 			<div className="desk-mast" aria-hidden="true">
 				<div className="desk-id">
 					<span className="sk sk-name" />
@@ -92,11 +100,13 @@ export function DeskSkeleton({
 	publicOnly = false,
 	cardsOnly = false,
 	kinds,
+	game,
 }: {
 	current?: string;
 	publicOnly?: boolean;
 	cardsOnly?: boolean;
 	kinds?: readonly CardKind[];
+	game?: RouteSkeletonGame;
 }) {
 	const params = useParams<{ kind?: string }>();
 	const query = useSearchParams();
@@ -108,6 +118,7 @@ export function DeskSkeleton({
 			publicOnly={publicOnly}
 			cardsOnly={cardsOnly}
 			kinds={kinds}
+			game={game}
 		/>
 	);
 }

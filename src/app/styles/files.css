@@ -1,6 +1,6 @@
 .files-page {
 	--page-max: 76rem;
-	min-height: 100dvh;
+	min-height: calc(100svh - var(--nav-h));
 }
 
 .files-views-pending {
@@ -51,7 +51,7 @@
 }
 
 .files-skeleton .sk-stage {
-	width: min(100%, max(20rem, calc((100dvh - var(--nav-h) - 22rem) * 16 / 9)));
+	width: min(100%, max(20rem, calc((100svh - var(--nav-h) - 22rem) * 16 / 9)));
 	aspect-ratio: 16 / 9;
 	border-radius: var(--radius-md);
 }
@@ -65,7 +65,7 @@
 	.files-skeleton .sk-stage {
 		width: min(
 			100%,
-			max(24rem, calc((100dvh - var(--nav-h) - 16rem) * 16 / 9))
+			max(24rem, calc((100svh - var(--nav-h) - 16rem) * 16 / 9))
 		);
 	}
 }

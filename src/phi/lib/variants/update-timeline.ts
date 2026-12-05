@@ -127,10 +127,8 @@ function plural(n: number, one: string, many: string) {
 	return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Synthesized bold (600/700) is wider than the weight-400 widths text-fit measures */
 const BOLD_SLACK = 1.1;
 
-// Geometry shared with update-timeline.css (CSS px)
 const NAME_W = 404;
 const NAME_H = 100;
 const TITLE_W = 202;
@@ -141,14 +139,12 @@ const SCORE_DELTA_W = 58;
 const ACC_OLD_W = 60;
 const ACC_DELTA_W = 60;
 const RKS_W = 84;
-/** Above this many points the per-point markers merge into a bead chain */
 const CHART_MAX_DOTS = 40;
 const CHART_W = 640;
 const CHART_H = 150;
 const CHART_PAD_X = 10;
 const CHART_PAD_Y = 12;
 
-// "NEW" (score 0) is left out: entries without an old record get their own NEW tag
 const GRADES = new Set(["phi", "FC", "V", "S", "A", "B", "C", "F"]);
 
 type Delta = { text: string; cls: string };
@@ -302,7 +298,6 @@ export function fitTitle(
 	if (!clean) return { lines: [""], px: opts.max };
 	const one = fitEm(textEm(clean) * BOLD_SLACK, widthPx, opts.max);
 	if (one >= opts.min1) return { lines: [clean], px: one };
-	// The split at a space wins ties; a CJK split anywhere wins when it fits larger
 	const splits = [balancedSplit(clean)];
 	if (CJK.test(clean)) splits.push(balancedSplit(clean, true));
 	let best: { lines: string[]; px: number } | null = null;
@@ -322,7 +317,6 @@ export function fitTitle(
 	return { lines: b ? [a, b] : [a], px: opts.min2 };
 }
 
-// As wide as "+" in the numeric font
 const MINUS = "\u2212";
 
 function delta(d: number | undefined, digits: number, unit = ""): Delta {
@@ -335,7 +329,6 @@ function delta(d: number | undefined, digits: number, unit = ""): Delta {
 		: { text: `${MINUS}${Math.abs(d).toFixed(digits)}${unit}`, cls: "tl-down" };
 }
 
-// A non-zero change below 0.005 keeps 4 dp so it never reads as ±0.00%
 function accDelta(d: number | undefined): Delta {
 	if (d != null && Math.abs(d) >= 0.00005 && Math.abs(d) < 0.005)
 		return delta(d, 4, "%");
@@ -347,7 +340,6 @@ function scoreParts(score: number): { lead: string; main: string } {
 	return { lead, main: rest };
 }
 
-// Advance widths (em) in the numeric font (NOTO, tabular figures); anything else falls back to text-fit
 const NUM_EM: Record<string, number> = {
 	".": 0.268,
 	"%": 0.831,
@@ -416,7 +408,6 @@ function entryOf(
 			? explicitDiff
 			: lookup(id, rank, song),
 	);
-	// With a known constant rks_old 0 is real (below 70%), so the change still counts
 	const rDelta =
 		rksNew > 0 && !isNew && rksOld != null
 			? delta(rksNew - rksOld, 4)
@@ -517,7 +508,6 @@ function f(n: number) {
 	return Number(n.toFixed(2));
 }
 
-// Segment y is measured up from rks_range[0]
 export function chartOf(
 	segs: unknown,
 	range: unknown,
@@ -607,6 +597,9 @@ function latestB30(snaps: unknown): Set<string> {
 	return new Set(snapChartMap(all[all.length - 1]).keys());
 }
 
+const MAX_RICH_NESTING = 8;
+const MAX_RICH_LINES = 32;
+
 export function splitRichLines(html: string): string[] {
 	const lines: string[] = [];
 	const open: { name: string; tag: string }[] = [];
@@ -620,6 +613,10 @@ export function splitRichLines(html: string): string[] {
 		}
 		const name = tag[2]!.toLowerCase();
 		if (name === "br") {
+			if (lines.length >= MAX_RICH_LINES - 1) {
+				cur += " ";
+				continue;
+			}
 			lines.push(
 				cur +
 					open
@@ -630,14 +627,25 @@ export function splitRichLines(html: string): string[] {
 			cur = open.map((t) => t.tag).join("");
 		} else if (tag[1]) {
 			const at = open.map((t) => t.name).lastIndexOf(name);
-			if (at >= 0) open.splice(at, 1);
-			cur += tok;
+			if (at >= 0) {
+				open.splice(at, 1);
+				cur += tok;
+			}
 		} else {
-			if (!tok.endsWith("/>")) open.push({ name, tag: tok });
+			if (!tok.endsWith("/>")) {
+				if (open.length >= MAX_RICH_NESTING) continue;
+				open.push({ name, tag: tok });
+			}
 			cur += tok;
 		}
 	}
-	lines.push(cur);
+	lines.push(
+		cur +
+			open
+				.map((t) => `</${t.name}>`)
+				.reverse()
+				.join(""),
+	);
 	return lines;
 }
 
@@ -686,7 +694,6 @@ export function nameFontPx(lines: string[]): number {
 	const byHeight = (n: number) => Math.floor(NAME_H / (n * 1.2));
 	const one = Math.min(fitEm(em, NAME_W, 38), byHeight(rows));
 	if (one >= 22 || rows > 1) return Math.max(16, one);
-	// Wrapped rows are uneven: leave 8% for the break position
 	return Math.max(16, Math.min(byHeight(2), fitEm(em * 0.54, NAME_W, 26)));
 }
 

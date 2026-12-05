@@ -1,4 +1,3 @@
-/** Takumi 2.13's own MAX_PIXMAP_PIXELS */
 export const MAX_PIXMAP_PIXELS = 16 << 20;
 export const PIXEL_RATIO = 2;
 
@@ -32,7 +31,6 @@ function fillCap(w: number, h: number, maxRatio: number): PaintSize {
 	return { width: pw, height: ph, ratio: scale };
 }
 
-/** `maxRatio` defaults to `ratio`, so templates that do not opt in keep the 2× ceiling */
 export function fitPaint(
 	cssWidth: number,
 	cssHeight: number,

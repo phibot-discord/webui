@@ -1,13 +1,14 @@
 import "@/app/styles/chart-player.css";
 import type { Metadata } from "next";
 import { ChartBrowser } from "@/components/ChartBrowser";
+import { JsonLd } from "@/components/JsonLd";
 import { getMessages } from "@/i18n/server";
 import { filterChoices, parseChartQuery } from "@/lib/chart-browse-query";
 import { inGameSongs } from "@/lib/chart-catalog";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { browseView } from "@/server/chart-browse";
 import { chartCatalog } from "@/server/charts";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const revalidate = 1800;
 
@@ -28,8 +29,13 @@ export default async function ChartsPage() {
 		new URLSearchParams(),
 		filterChoices(view, false),
 	);
+	const structured = await pageJsonLd("charts", {
+		path: "/charts",
+		type: "CollectionPage",
+	});
 	return (
 		<main id="content" className="page charts-page">
+			<JsonLd data={structured} />
 			<h1>{t.title}</h1>
 			<p className="lede">{t.lede}</p>
 			<ChartBrowser view={view} mine={null} initial={initial} />

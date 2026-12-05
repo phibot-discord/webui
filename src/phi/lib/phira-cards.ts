@@ -22,6 +22,7 @@ import {
 } from "@/server/phira-api";
 import type { PhiraHistory } from "@/server/phira-bound";
 import {
+	isAllowedPhiraImageUrl,
 	type PhiraImageRequest,
 	phiraImageKey,
 	prefetchPhiraImages,
@@ -269,7 +270,6 @@ export async function buildPhiraB19Card(
 	let modeLabel = "";
 
 	if (isMainB30) {
-		// Best 20 (B1..B20)
 		const bestSorted = [...snapshot.pool.best]
 			.sort((a, b) => b.rks - a.rks)
 			.slice(0, PHIRA_BEST_SLOTS);
@@ -288,7 +288,6 @@ export async function buildPhiraB19Card(
 			});
 		});
 
-		// Recent 10 (R1..R10)
 		const recentSorted = [...snapshot.pool.recent]
 			.sort((a, b) => b.rks - a.rks)
 			.slice(0, PHIRA_RECENT_SLOTS);
@@ -308,7 +307,6 @@ export async function buildPhiraB19Card(
 			});
 		});
 
-		// Overflow plays (beyond Best 20)
 		const extraSlots = Math.max(0, nnum - PHIRA_POOL_SLOTS);
 		if (extraSlots > 0) {
 			const overflow = [...bestByChart.entries()]
@@ -355,7 +353,6 @@ export async function buildPhiraB19Card(
 				.sort((a, b) => b.rks - a.rks || b.record.score - a.record.score);
 			modeLabel = t.fcMode;
 		} else if (mode === "x30") {
-			// Exact Phira judgment counts: 1 Good, 0 Bad, 0 Miss
 			filtered = allCandidates
 				.filter(
 					(x) =>
@@ -385,18 +382,17 @@ export async function buildPhiraB19Card(
 		}
 	}
 
-	// Prefetch all Phira thumbnails + avatar in parallel
 	const imgReqs: PhiraImageRequest[] = [];
-	if (snapshot.user.avatar) {
+	if (snapshot.user.avatar && isAllowedPhiraImageUrl(snapshot.user.avatar)) {
 		imgReqs.push({ url: snapshot.user.avatar, thumb: false });
 	}
 	for (const e of rawEntries) {
-		if (e.chart?.illustration) {
+		if (e.chart?.illustration && isAllowedPhiraImageUrl(e.chart.illustration)) {
 			imgReqs.push({ url: e.chart.illustration, thumb: true });
 		}
 	}
-	const { map: imgMap, failed: imagesFailed } =
-		await prefetchPhiraImages(imgReqs);
+	const { map: imgMap, transientFailed: imagesFailed } =
+		await prefetchPhiraImages(imgReqs, { ref: true });
 
 	const avatarSrc = snapshot.user.avatar
 		? (imgMap.get(phiraImageKey(snapshot.user.avatar, false)) ?? "")
@@ -432,7 +428,6 @@ export async function buildPhiraB19Card(
 
 	localizeSuggestFields(b19_list, t);
 
-	// Prefetch Phigros grade icons + default avatar + background
 	const icons = [
 		background,
 		htmlImage(rt, "avatar/Introduction.png"),
@@ -440,7 +435,6 @@ export async function buildPhiraB19Card(
 	].map((x) => (x.includes("/") ? x : htmlImage(rt, `otherimg/${x}.png`)));
 	prefetchIlls(icons);
 
-	// Histogram analysis (for nnum === 33 and non-ct30)
 	const crossList = mode === "ct30";
 	const histSlots = isMainB30
 		? [
@@ -651,14 +645,14 @@ export async function buildPhiraInfoCard(
 		topChartId != null ? snapshot.charts[String(topChartId)] : undefined;
 
 	const imgReqs: PhiraImageRequest[] = [];
-	if (snapshot.user.avatar) {
+	if (snapshot.user.avatar && isAllowedPhiraImageUrl(snapshot.user.avatar)) {
 		imgReqs.push({ url: snapshot.user.avatar, thumb: false });
 	}
-	if (topChart?.illustration) {
+	if (topChart?.illustration && isAllowedPhiraImageUrl(topChart.illustration)) {
 		imgReqs.push({ url: topChart.illustration, thumb: false });
 	}
-	const { map: imgMap, failed: imagesFailed } =
-		await prefetchPhiraImages(imgReqs);
+	const { map: imgMap, transientFailed: imagesFailed } =
+		await prefetchPhiraImages(imgReqs, { ref: true });
 
 	const avatarSrc = snapshot.user.avatar
 		? (imgMap.get(phiraImageKey(snapshot.user.avatar, false)) ?? "")
@@ -682,7 +676,9 @@ export async function buildPhiraInfoCard(
 			...new Set(ratings)
 				.values()
 				.map((r) => htmlImage(rt, `otherimg/${r}.png`)),
-		].filter((x) => Boolean(x) && !x.startsWith("data:")),
+		].filter(
+			(x) => Boolean(x) && !x.startsWith("data:") && !x.startsWith("phi-mem:"),
+		),
 	);
 
 	const badges = phiraBadgeLabels(snapshot.user);
@@ -750,7 +746,6 @@ export async function buildPhiraUpdateCard(
 		...snapshot.pool.recent.map((e) => e.chart),
 	]);
 
-	// Group updates by day (or session timestamp) up to HISTORY_DATE groups / HISTORY_TOT tiles
 	const byDay = new Map<
 		string,
 		{ label: string; time: number; items: typeof history.updates }
@@ -800,25 +795,26 @@ export async function buildPhiraUpdateCard(
 		});
 	}
 
-	// Collect all Phira illustrations to prefetch (updates + last 2 snaps for movement)
 	const recentSnaps = (history.snaps || []).slice(-2);
 	const imgReqs: PhiraImageRequest[] = [];
 	for (const g of chosenGroups) {
 		for (const u of g.items) {
 			const url =
 				u.illustration || snapshot.charts[String(u.chartId)]?.illustration;
-			if (url) imgReqs.push({ url, thumb: true });
+			if (url && isAllowedPhiraImageUrl(url))
+				imgReqs.push({ url, thumb: true });
 		}
 	}
 	for (const s of recentSnaps) {
 		for (const item of [...s.best, ...s.recent]) {
 			const url =
 				item.illustration || snapshot.charts[String(item.chart)]?.illustration;
-			if (url) imgReqs.push({ url, thumb: true });
+			if (url && isAllowedPhiraImageUrl(url))
+				imgReqs.push({ url, thumb: true });
 		}
 	}
-	const { map: imgMap, failed: imagesFailed } =
-		await prefetchPhiraImages(imgReqs);
+	const { map: imgMap, transientFailed: imagesFailed } =
+		await prefetchPhiraImages(imgReqs, { ref: true });
 
 	const groups = chosenGroups.map((g) => ({
 		date: g.date,
@@ -852,7 +848,6 @@ export async function buildPhiraUpdateCard(
 		}),
 	}));
 
-	// Pack into 5-tile rows (identical to Phigros packUpdateRows)
 	const box_line: UpdateBox[][] = [];
 	let lineNum = UPDATE_ROW_TILES;
 	let continued = false;
@@ -1096,13 +1091,13 @@ export async function buildPhiraSongCard(
 		: 0;
 
 	const imgReqs: PhiraImageRequest[] = [];
-	if (chart.illustration)
+	if (chart.illustration && isAllowedPhiraImageUrl(chart.illustration))
 		imgReqs.push({ url: chart.illustration, thumb: false });
-	if (snapshot.user.avatar) {
+	if (snapshot.user.avatar && isAllowedPhiraImageUrl(snapshot.user.avatar)) {
 		imgReqs.push({ url: snapshot.user.avatar, thumb: false });
 	}
-	const { map: imgMap, failed: imagesFailed } =
-		await prefetchPhiraImages(imgReqs);
+	const { map: imgMap, transientFailed: imagesFailed } =
+		await prefetchPhiraImages(imgReqs, { ref: true });
 
 	const jacket =
 		(chart.illustration

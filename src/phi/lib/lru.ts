@@ -42,13 +42,11 @@ export class TtlLru<V> {
 			this.map.delete(key);
 			return undefined;
 		}
-		// Refresh LRU recency in one delete+set
 		this.map.delete(key);
 		this.map.set(key, hit);
 		return hit.value;
 	}
 
-	/** The stored value even when expired; never deletes */
 	peek(key: string): V | undefined {
 		return this.map.get(key)?.value;
 	}
@@ -58,7 +56,6 @@ export class TtlLru<V> {
 		this.map.delete(key);
 		this.map.set(key, { until: now + ttlMs, value });
 		if (this.map.size > this.max) {
-			// Sweep expired entries before evicting live LRU keys
 			for (const [k, entry] of this.map) {
 				if (now >= entry.until) this.map.delete(k);
 			}

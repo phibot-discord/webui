@@ -138,7 +138,6 @@ test("mergePhiraHistory seeds initial bind updates and diffs subsequent refreshe
 	assert.equal(h1.updates.length, 2);
 	assert.equal(h1.updates[0]?.recordId, 11);
 
-	// Second sync with an improved score on chart 100
 	const r3 = makeRecord(12, 100, 998_000, 0.998, "2026-03-02T10:00:00Z", true);
 	const snap2 = makeSnapshot({
 		rks: 15.25,
@@ -184,12 +183,10 @@ test("summaryFromPhiraSnapshot and Phira epoch signing stay isolated by user", (
 			resolvePhiraCardEpoch(signed, "1700000000000", "u1"),
 			"1700000000001",
 		);
-		// Signed token for u1 cannot override u2's stored epoch
 		assert.equal(
 			resolvePhiraCardEpoch(signed, "1700000000000", "u2"),
 			"1700000000000",
 		);
-		// Signed Phigros token for u1 cannot override Phira epoch for u1
 		const phigrosSigned = signCardEpoch("u1", "1700000000002");
 		assert.equal(
 			resolvePhiraCardEpoch(phigrosSigned, "1700000000000", "u1"),

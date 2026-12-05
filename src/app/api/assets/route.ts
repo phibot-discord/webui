@@ -7,7 +7,6 @@ import { clientIp, rateLimitBy } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-/** The listing is memoised for 5 min per instance; let the CDN share it and browsers revalidate with ETag */
 const LIST_CACHE =
 	"public, max-age=300, s-maxage=1800, stale-while-revalidate=86400";
 

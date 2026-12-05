@@ -5,21 +5,26 @@ const IP_PER_MIN = 30;
 const WINDOW_MS = 60_000;
 const KEYS_MAX = 10_000;
 
-/** Per-instance sliding window (the old KV counters were per instance in practice too) */
-const hits = new Map<string, number[]>();
+const authHits = new Map<string, number[]>();
+const anonHits = new Map<string, number[]>();
+
+function bucketFor(key: string): Map<string, number[]> {
+	return key.startsWith("user:") ? authHits : anonHits;
+}
 
 function take(
 	key: string,
 	limit: number,
 	now: number,
 ): { ok: true } | { ok: false; retryAfter: number } {
+	const store = bucketFor(key);
 	const since = now - WINDOW_MS;
-	const prev = hits.get(key) ?? [];
+	const prev = store.get(key) ?? [];
 	const live =
 		prev[0] != null && prev[0] <= since ? prev.filter((t) => t > since) : prev;
 	if (live.length >= limit) {
-		hits.delete(key);
-		hits.set(key, live);
+		store.delete(key);
+		store.set(key, live);
 		const oldest = live[0] ?? now;
 		return {
 			ok: false,
@@ -27,9 +32,9 @@ function take(
 		};
 	}
 	live.push(now);
-	hits.delete(key);
-	hits.set(key, live);
-	evictOldest(hits, KEYS_MAX);
+	store.delete(key);
+	store.set(key, live);
+	evictOldest(store, KEYS_MAX);
 	return { ok: true };
 }
 
@@ -52,14 +57,17 @@ export function rateLimitBy(
 }
 
 export function resetRateLimitForTest() {
-	hits.clear();
+	authHits.clear();
+	anonHits.clear();
 }
 
 export function clientIp(headers: Headers): string {
-	// Prefer edge-overwritten headers (Cloudflare, Vercel) that clients cannot spoof
-	const cf = headers.get("cf-connecting-ip")?.trim();
-	if (cf) return cf;
 	const vercel = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+	const cf = headers.get("cf-connecting-ip")?.trim();
+	const trustCf =
+		Boolean(headers.get("cf-ray")?.trim()) ||
+		process.env.PHI_TRUST_CF_IP === "1";
+	if (cf && (trustCf || !vercel)) return cf;
 	if (vercel) return vercel;
 	const forwarded = headers.get("x-forwarded-for");
 	if (forwarded) {

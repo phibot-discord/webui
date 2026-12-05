@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CheckBucket } from "@/lib/status";
 import { uptimeBand, uptimeHeight } from "@/lib/status-chart";
 import { ChartScrub } from "./ChartScrub";
+import { useWidth } from "./useWidth";
 
 export function UptimeBars({
 	label,
@@ -22,9 +23,20 @@ export function UptimeBars({
 	checksLabel: string;
 	noData: string;
 }) {
+	const ref = useRef<HTMLDivElement>(null);
+	const width = useWidth(ref);
 	const [active, setActive] = useState<number | null>(null);
 	const n = buckets.length;
 	const cur = active == null ? null : buckets[active];
+	const tipX =
+		active == null || !n
+			? 0
+			: width > 0
+				? Math.min(
+						Math.max(((active + 0.5) / n) * width, 96),
+						Math.max(96, width - 96),
+					)
+				: 0;
 	const readout = (i: number) => {
 		const b = buckets[i];
 		if (!b) return "";
@@ -36,7 +48,7 @@ export function UptimeBars({
 	};
 
 	return (
-		<div className="uptime" onPointerLeave={() => setActive(null)}>
+		<div ref={ref} className="uptime" onPointerLeave={() => setActive(null)}>
 			<ChartScrub
 				label={label}
 				count={n}
@@ -47,7 +59,8 @@ export function UptimeBars({
 			<div className="uptime-bars" aria-hidden="true">
 				{buckets.map((b, i) => (
 					<span
-						key={b.t}
+						// biome-ignore lint/suspicious/noArrayIndexKey: fixed-slot uptime bar sequence
+						key={i}
 						className={`uptime-cell is-${uptimeBand(b.uptime)}${i === active ? " is-active" : ""}`}
 						onPointerEnter={() => setActive(i)}
 					>
@@ -65,7 +78,9 @@ export function UptimeBars({
 			{cur && active != null ? (
 				<div
 					className="chart-tip uptime-tip"
-					style={{ left: `${((active + 0.5) / n) * 100}%` }}
+					style={{
+						transform: `translate3d(calc(${tipX}px - 50%), 0, 0)`,
+					}}
 					aria-hidden="true"
 				>
 					<p className="chart-tip-time">{formatTime(cur.t)}</p>

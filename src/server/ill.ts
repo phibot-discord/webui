@@ -49,14 +49,23 @@ const JACKET_FILES: CacheFiles = {
 };
 let rootClaimed = false;
 
+const FORCE_PRUNE_GAP_MS = 2_000;
+let forcedPrunedAt = 0;
+
 export function pruneIllCache(
 	maxBytes = ILL_CACHE_BYTES,
 	now = Date.now(),
 	force = false,
 ): number | undefined | null {
-	if (!force && now - prunedAt < ILL_PRUNE_GAP_MS) return null;
+	if (force) {
+		if (now - forcedPrunedAt < FORCE_PRUNE_GAP_MS) return null;
+		forcedPrunedAt = now;
+		prunedAt = now;
+		return pruneToBudget(CACHE_ROOT, maxBytes, JACKET_FILES, now, true);
+	}
+	if (now - prunedAt < ILL_PRUNE_GAP_MS) return null;
 	prunedAt = now;
-	return pruneToBudget(CACHE_ROOT, maxBytes, JACKET_FILES, now);
+	return pruneToBudget(CACHE_ROOT, maxBytes, JACKET_FILES, now, false);
 }
 
 function pruneNote(left: number | undefined | null): string {
@@ -67,10 +76,19 @@ function pruneNote(left: number | undefined | null): string {
 
 const ILL_FETCH_CONCURRENCY = 48;
 
-/** `sp`: full jacket only, in `SP/`; a jacket tree mirrors the normal layout under its prefix */
 export type IllTree = "normal" | "sp" | JacketTree;
 
-/** `stem` is the file name without `.png`; `level` picks a per-difficulty jacket, normal tree only */
+function safePathSegment(segment: string): boolean {
+	return (
+		Boolean(segment) &&
+		segment !== "." &&
+		segment !== ".." &&
+		!segment.includes("/") &&
+		!segment.includes("\\") &&
+		!segment.includes("\0")
+	);
+}
+
 export function songIllPath(
 	originalIll: string,
 	stem: string,
@@ -78,6 +96,7 @@ export function songIllPath(
 	tree: IllTree = "normal",
 	level?: string,
 ): string {
+	if (!safePathSegment(stem) || (level && !safePathSegment(level))) return "";
 	const png = `${stem}.png`;
 	const dir = kind === "blur" ? "illBlur" : kind === "low" ? "illLow" : "ill";
 	if (tree === "sp") return join(originalIll, "SP", png);
@@ -152,7 +171,6 @@ export function assetKeyOf(rawPath: string): string | undefined {
 }
 
 export function fallbackKeyOf(key: string): string | undefined {
-	// The side trees mirror the normal tree under `4-1/` and `removed/`, always in SIDE_ILL_DIR
 	const [root, rest] = splitTree(key);
 	const base = `${root ? SIDE_ILL_DIR : ILL_PREFIX}/`;
 	const illBase = `${base}ill/`;
@@ -191,7 +209,6 @@ async function writeOnce(dest: string, buf: Buffer) {
 	}
 }
 
-/** Temp name + rename, so a concurrent reader never sees a partial file */
 async function writeAtomic(dest: string, buf: Buffer) {
 	if (!rootClaimed) {
 		rootClaimed = true;
@@ -234,7 +251,6 @@ function locateAsset(key: string): Promise<Located | undefined> {
 	return job;
 }
 
-/** One pass over the HTML for all path rewrites (instead of one split/join per jacket) */
 export function applyIllPaths(html: string, map: Map<string, string>): string {
 	const froms = [...map.keys()].filter((from) => from !== map.get(from));
 	if (!froms.length) return html;
@@ -263,7 +279,6 @@ export async function hydrateIlls(
 	for (const p of new Set(paths)) {
 		const key = p ? assetKeyOf(p) : undefined;
 		if (!key) continue;
-		// A local copy (git clone of the jackets, bundled icons) wins; R2 only fills what is missing
 		const local = decodeEntities(p);
 		if (fsExists(local)) {
 			if (local !== p) mapped.set(p, local);

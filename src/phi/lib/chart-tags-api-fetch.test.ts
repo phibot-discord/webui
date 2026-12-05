@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 
-// A local stand-in for phib19: the API base is read when const.ts loads
 const bodies: Array<"cut" | "ok"> = [];
 let hits = 0;
 const server = createServer((req, res) => {
@@ -12,7 +11,6 @@ const server = createServer((req, res) => {
 		const mode = bodies[hits++] ?? "ok";
 		const json = JSON.stringify({ data: { ok: true } });
 		if (mode === "cut") {
-			// Headers and half the body, then the socket dies (Worker abort mid-stream)
 			res.writeHead(200, {
 				"content-type": "application/json",
 				"content-length": String(json.length),

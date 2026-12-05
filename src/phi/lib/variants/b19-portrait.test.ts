@@ -80,7 +80,6 @@ test("splitTitle breaks Latin titles at spaces, balanced when nothing else count
 });
 
 test("titleSplits keeps bracketed, ~ and - phrases on one line", () => {
-	// Width of one 30 px line on the card, as fitTitle passes it
 	const fitEm = (GEOMETRY.infoW * 0.95) / 30;
 	const split = (text: string) => splitTitle(text, fitEm);
 	assert.deepEqual(split("Parallel Retrogression(Game Ver.)"), [
@@ -308,7 +307,6 @@ test("buildRows: b30 has gold P rows, empty slots and the OVERFLOW after B27", (
 	);
 	const full = buildRows({ phi: [chart(100)], b19_list: best }, "b30", en);
 	const over = full.findIndex((r) => r.type === "overflow");
-	// P1 + two empty slots + B1..B27, then the divider
 	assert.equal(over, 3 + 27);
 	assert.deepEqual(full[over], { type: "overflow", note: en.overflowNoteB30 });
 	const list = charts(full);
@@ -561,7 +559,6 @@ test("buildChips fits mode labels to the kicker room and drops empty ones", () =
 	]);
 	const full = GEOMETRY.kickerW - GEOMETRY.chipPadW;
 	const room = full - kindChipW(title) - GEOMETRY.kickerGap;
-	// Uses the whole room beside the title: a fixed 300 px chip would cut this
 	const label = "Full Combo Mode · Only full-combo charts";
 	assert.ok(textEm(label) * 18 > 300);
 	const [beside] = buildChips([label], title);
@@ -769,7 +766,6 @@ test("buildView in rank mode: Rank legend, no population note, a rank line per b
 	assert.deepEqual(pv.tip.lines, ["Fixed"]);
 	const cn = buildView(data, ctx("b30", "zh")).pv;
 	assert.equal(cn.legendScore, "分数 · ACC · 名次");
-	// Rank lines are counted: 26 px per line
 	const bare = buildView(
 		{ ...data, phi: [chart(0)], b19_list: [chart(1), chart(2)] },
 		ctx("b30"),
@@ -787,7 +783,6 @@ test("buildView in rank mode: Rank legend, no population note, a rank line per b
 		ctx("b30"),
 	).pv;
 	assert.equal(estimateHeight(both) - estimateHeight(bare), 3 * 26);
-	// Compact one-line rows sit at their 104 px minimum; a rank line makes them 66 + 24 + 32 = 122 px
 	assert.equal(
 		estimateHeight(pv, true) - estimateHeight(bare, true),
 		2 * (122 - 104),
@@ -871,7 +866,6 @@ function b30Save(count: number, song: (i: number) => string, tags = false) {
 test("estimateHeight matches the measured layout; compact only rescues 2x paint", () => {
 	const wrapped = "Retribution ~ Cycle of Redemption ~";
 	assert.equal(fitTitle(wrapped).px, 30);
-	// Default render of data/raw-save.json: 5656 px measured, 24 px of it engine slack
 	const real = buildView(
 		b30Save(33, (i) => ([5, 18, 20, 23].includes(i) ? wrapped : `Song ${i}`)),
 		ctx("b30"),
@@ -882,14 +876,12 @@ test("estimateHeight matches the measured layout; compact only rescues 2x paint"
 	);
 	assert.equal(real.compact, false);
 	assert.ok(estimateHeight(real, true) < estimateHeight(real));
-	// Every title on two lines plus the tag panel would paint at 1x without it
 	const tall = buildView(
 		b30Save(33, () => wrapped, true),
 		ctx("b30"),
 	).pv;
 	assert.ok(estimateHeight(tall) > 6460);
 	assert.ok(estimateHeight(tall, true) <= 6460);
-	// 36 two-line rows: 80 + 2 × 33 px normal, 66 + 2 × 32 px compact; the gap shrinks 3 px per row and divider
 	assert.equal(
 		estimateHeight(tall) - estimateHeight(tall, true),
 		36 * (146 - 130) + 37 * 3,
@@ -916,7 +908,6 @@ test("estimateHeight matches the measured layout; compact only rescues 2x paint"
 	const twoLines = withChip("x ".repeat(120));
 	assert.equal(twoLines.chips[0]!.lines.length, 2);
 	assert.equal(estimateHeight(twoLines) - estimateHeight(plain), 60);
-	// A wrapped rich-text name outgrows the avatar (measured: id block 156 px)
 	const named = b30Save(2, (i) => `Song ${i}`);
 	named.gameuser.PlayerId =
 		'<span style="color:#ff7b9c">Rainbow</span><b>SuperLongPlayerName</b>_<i>9876543210</i>';

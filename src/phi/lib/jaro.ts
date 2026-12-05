@@ -1,11 +1,9 @@
-/** Global flag: use it only with `.replace`, never `.test`/`.exec` (they keep `lastIndex`) */
 export const JARO_PUNCT =
 	/[\s~`!@#$%^&*()\-=_+[\]「」『』{}|;:'",<.>/?！￥…（）—【】、；‘’：“”，《。》？↑↓←→]/g;
 
 let m1Buf = new Uint8Array(64);
 let m2Buf = new Uint8Array(64);
 
-/** Expects strings the caller already folded (no trim, case or punctuation handling) */
 export function jaroWinkler(s1: string, s2: string): number {
 	const len1 = s1.length;
 	const len2 = s2.length;

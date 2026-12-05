@@ -15,6 +15,7 @@ import {
 } from "@/lib/refresh-summary";
 import { kvKey } from "@/phi/lib/const";
 import { runInBackground } from "./background";
+import { sanitizeErrorDetail } from "./bind";
 import { resolveCardEpoch, signCardEpoch } from "./bound";
 import { dropUserPhiraCards, dropUserPhiraCommunityCards } from "./cache";
 import {
@@ -302,7 +303,6 @@ export function mergePhiraHistory(
 	if (freshRecords.length) {
 		candidates.push(...freshRecords);
 	} else if (!base.updates.length) {
-		// Fall back to pool records if /record?player returned empty
 		for (const e of [...nextSnap.pool.recent, ...nextSnap.pool.best]) {
 			const rec = nextSnap.records[String(e.record)];
 			if (rec) candidates.push(rec);
@@ -361,10 +361,11 @@ function mapPhiraApiErr(
 		return {
 			error: "phira_unavailable",
 			status: 502,
-			detail: err.message,
+			detail: sanitizeErrorDetail(err.message),
 		};
 	}
-	const detail = err instanceof Error ? err.message : undefined;
+	const detail =
+		err instanceof Error ? sanitizeErrorDetail(err.message) : undefined;
 	return { error: fallback, status: 502, detail };
 }
 

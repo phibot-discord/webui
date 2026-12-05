@@ -73,8 +73,8 @@ export async function getHost(): Promise<WebHost> {
 }
 
 async function bootRender(): Promise<WebHost> {
-	const data = await getDataHost();
 	const [
+		data,
 		{ RenderEngine },
 		{ loadFontsFromDir },
 		{ compileArt },
@@ -82,6 +82,7 @@ async function bootRender(): Promise<WebHost> {
 		{ PHI_CSS },
 		{ setupPhi },
 	] = await Promise.all([
+		getDataHost(),
 		import("./render/engine"),
 		import("./render/fonts"),
 		import("./render/html"),
@@ -132,7 +133,6 @@ async function bootRender(): Promise<WebHost> {
 			fromDir: async (dir, map) => {
 				for (const f of await loadFontsFromDir(dir, map))
 					engine.registerFont(f);
-				// Decode the fonts during boot and data loading, not inside the first render
 				engine.warmFonts().catch((err) => {
 					logger.error(
 						`font registration failed: ${err instanceof Error ? err.message : err}`,

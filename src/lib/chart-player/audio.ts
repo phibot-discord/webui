@@ -96,7 +96,6 @@ export function hitSounds(ctx: BaseAudioContext): AudioBuffer[] {
 	return [normalize(tap, 1), normalize(drag, 0.72), normalize(flick, 0.92)];
 }
 
-// Hits stack on the music past full scale; a soft clipper tames that with no lookahead delay
 const CLIP_KNEE = 0.8;
 const CLIP_RANGE = 2;
 

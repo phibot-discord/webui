@@ -80,8 +80,8 @@ export function diffBackupRecords(
 	let apDelta = 0;
 
 	for (const id of ids) {
-		const curList = current[id] ?? [];
-		const bakList = backup[id] ?? [];
+		const curList = Object.hasOwn(current, id) ? (current[id] ?? []) : [];
+		const bakList = Object.hasOwn(backup, id) ? (backup[id] ?? []) : [];
 		for (let i = 0; i < LEVEL.length; i++) {
 			const rank = LEVEL[i]!;
 			const cur = curList[i];

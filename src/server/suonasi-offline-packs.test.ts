@@ -189,7 +189,6 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 		return new Response("not found", { status: 404 });
 	};
 
-	// 1. Listing includes only uploaded offline charts (-66, -50), sorted by difficulty desc
 	const listed = await listSuonasiOfflinePacks({
 		store,
 		fetchFn,
@@ -203,7 +202,6 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 	assert.equal(listed.charts[0]?.rank, "AT");
 	assert.equal(listed.charts[1]?.rank, "SP");
 
-	// 2. First resolve misses KV + R2 -> downloads from Suonasi and stores permanently in R2
 	const first = await resolveSuonasiOfflinePack("-66", {
 		store,
 		r2,
@@ -218,7 +216,6 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 	assert.equal(first.url, `https://cdn.phibot.dev/${first.r2Key}?v=1`);
 	assert.equal(r2Objects.get(first.r2Key)?.contentType, "application/zip");
 
-	// 3. Second resolve hits KV pointer -> zero R2 HEAD and zero Suonasi download calls
 	const second = await resolveSuonasiOfflinePack("-66", {
 		store,
 		r2,
@@ -229,7 +226,6 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 	assert.equal(downloadCalls, 1);
 	assert.equal(headCalls, 1);
 
-	// 4. Cold KV + warm R2 -> R2 HEAD succeeds, still zero extra Suonasi downloads
 	const freshStore = memStore();
 	const third = await resolveSuonasiOfflinePack("-66", {
 		store: freshStore,
@@ -241,7 +237,6 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 	assert.equal(downloadCalls, 1);
 	assert.equal(headCalls, 2);
 
-	// 5. Legacy offline chart without uploaded pack returns 404
 	const missing = await resolveSuonasiOfflinePack("-1", {
 		store,
 		r2,

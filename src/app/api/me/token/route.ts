@@ -16,5 +16,5 @@ export async function POST(request: Request) {
 			{ token },
 			{ headers: { "Cache-Control": "no-store" } },
 		);
-	});
+	}, request);
 }

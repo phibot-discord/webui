@@ -7,7 +7,6 @@ export const PV_MANIFEST_KEY = "pv/index.json";
 const PV_VIDEO_PREFIX = "pv/video/";
 export const PV_OVERLAY_KEY = "pv/overlay/index.json";
 const PV_OVERLAY_PREFIX = "pv/overlay/";
-/** Clips the game does not ship as videos, rendered by hand and listed apart from phi-unpackd's manifest */
 export const PV_SPECIALS_KEY = "pv/specials.json";
 const PV_SPECIAL_PREFIX = "pv/special/";
 
@@ -142,7 +141,6 @@ function versionsOf(id: string, raw: unknown): SpecialVersion[] {
 	return out;
 }
 
-/** `pv/specials.json`: clips rendered by hand, one MP4 per game language, each placed before a clip it names */
 export function parsePvSpecials(raw: unknown): PvSpecial[] | undefined {
 	const body = v1Body(raw);
 	if (!body) return undefined;
@@ -181,8 +179,6 @@ export function parsePvSpecials(raw: unknown): PvSpecial[] | undefined {
 	return out;
 }
 
-/** Each special goes before the clip it names (at the end when that clip is not listed); an id already listed wins */
-/** A hand-rendered clip's MP4s, one per game language, stand in for its overlays and cannot be turned off */
 export function withSpecialOverlays(
 	index: OverlayIndex,
 	specials: readonly PvSpecial[],
@@ -232,7 +228,6 @@ export function formatDuration(seconds: number): string {
 
 export type ChapterRef = { id: string; unlock: string | null };
 
-// SpasmodicEvent unlocks the chapter flagged `Spasmodic`; ChapterN is chapter cN
 export function groupChapter<C extends ChapterRef>(
 	group: string,
 	chapters: readonly C[],

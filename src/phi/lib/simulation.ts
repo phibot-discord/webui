@@ -1,5 +1,3 @@
-/** "Song simulation": the RKS and P3 + B27 list if some charts had a better accuracy; pure */
-
 import type { LevelKind } from "./const";
 import {
 	chartRks,
@@ -13,7 +11,6 @@ export const SIM_MAX_EDITS = 200;
 const PHI_SLOTS = 3;
 const BEST_SLOTS = 27;
 
-/** A real record of the save the simulation is based on; `score` is missing from snapshots made before it was kept */
 export type SimBaseRecord = readonly [
 	id: string,
 	rank: LevelKind,
@@ -22,14 +19,12 @@ export type SimBaseRecord = readonly [
 	score?: number,
 ];
 
-/** The save as it was when the simulation was started or last synced */
 export type SimBase = {
 	rev: string;
 	lastSynced?: string;
 	records: SimBaseRecord[];
 };
 
-/** `acc` and `score` stay the typed text so a half-typed number survives a reload */
 export type SimEdit = {
 	id: string;
 	rank: LevelKind;
@@ -93,7 +88,6 @@ function entryOf(
 	};
 }
 
-/** In-game rule: the three best AP charts plus the best 27 of all, over 30 */
 function slotsOf(entries: Iterable<Entry>) {
 	const sorted = [...entries].sort(
 		(a, b) => b.rks - a.rks || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
@@ -114,7 +108,6 @@ function labelled(list: Entry[], prefix: string): SimSlot[] {
 	return list.map((e, i) => ({ ...e, slot: `${prefix}${i + 1}` }));
 }
 
-/** `difficultyOf` is the catalog, for charts the save has no record of yet */
 export function simulate(
 	base: readonly SimBaseRecord[],
 	edits: readonly SimEdit[],
@@ -198,13 +191,11 @@ export function simulate(
 	};
 }
 
-/** The accuracy a score means, assuming a full combo: the lowest it can be, so RKS is never overstated */
 export function accFromScore(score: number): number {
 	if (score >= 1_000_000) return 100;
 	return Math.min(100, Math.max(0, (score - 100_000) / 9000));
 }
 
-/** The score of a full combo at that accuracy: the inverse of `accFromScore` */
 export function scoreFromAcc(acc: number): number {
 	if (acc >= 100) return 1_000_000;
 	return Math.round(Math.max(0, acc) * 9000 + 100_000);
@@ -218,7 +209,6 @@ function sanitizeScore(raw: string): string {
 	return raw.replace(/\D/g, "").slice(0, 7);
 }
 
-/** The accuracy and its score move together: the score is the full-combo reading of the accuracy */
 export function withAcc(edit: SimEdit, raw: string): SimEdit {
 	const acc = sanitizeAcc(raw);
 	const n = parseAcc(acc);
@@ -229,7 +219,6 @@ export function withAcc(edit: SimEdit, raw: string): SimEdit {
 	};
 }
 
-/** Typing the score sets the accuracy from it; a blank score leaves the accuracy as it was */
 export function withScore(edit: SimEdit, raw: string): SimEdit {
 	const score = sanitizeScore(raw);
 	if (score === "") return { ...edit, score: undefined };
@@ -244,7 +233,6 @@ export function withAp(edit: SimEdit, ap: boolean): SimEdit {
 		: { ...edit, acc: "", score: undefined };
 }
 
-/** Nothing typed: the edit simulates nothing */
 export function isBlank(edit: SimEdit): boolean {
 	return edit.acc === "" && !edit.score;
 }

@@ -3,7 +3,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { subscribeSaveRefresh } from "@/lib/save-refresh";
 
-/** The action's error is kept until cleared (WCAG 2.2.1) */
 export function useActionCooldown(
 	cooldownMs: number,
 	getStoredUntil: () => number,
@@ -28,7 +27,6 @@ export function useActionCooldown(
 	const remaining = now ? Math.max(0, until - now) : Math.max(0, cooldownMs);
 	const cooling = remaining > 0;
 
-	// Tick only while a cooldown is running; idle buttons do not re-render 4×/s
 	useEffect(() => {
 		const tick = () => setNow(Date.now());
 		queueMicrotask(tick);

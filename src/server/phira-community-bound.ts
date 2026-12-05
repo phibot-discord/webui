@@ -24,6 +24,7 @@ import {
 } from "@/lib/refresh-summary";
 import { kvKey } from "@/phi/lib/const";
 import { runInBackground } from "./background";
+import { sanitizeErrorDetail } from "./bind";
 import { resolveCardEpoch, signCardEpoch } from "./bound";
 import { dropUserPhiraCommunityCards } from "./cache";
 import {
@@ -187,7 +188,7 @@ export function mapCommunityApiErr(
 		return {
 			error: "suonasi_unavailable",
 			status: 502,
-			detail: err.message,
+			detail: sanitizeErrorDetail(err.message),
 		};
 	}
 	if (err instanceof PhiraApiError) {
@@ -200,13 +201,13 @@ export function mapCommunityApiErr(
 		return {
 			error: "phira_unavailable",
 			status: 502,
-			detail: err.message,
+			detail: sanitizeErrorDetail(err.message),
 		};
 	}
 	return {
 		error: fallback,
 		status: 502,
-		detail: err instanceof Error ? err.message : undefined,
+		detail: err instanceof Error ? sanitizeErrorDetail(err.message) : undefined,
 	};
 }
 
@@ -290,14 +291,7 @@ export type SyncProgress = {
 	found: number;
 };
 
-export async function syncPhiraCommunity(
-	userId: string,
-	opts: {
-		forceCatalog?: boolean;
-		onProgress?: (p: SyncProgress) => void;
-		signal?: AbortSignal;
-	} = {},
-): Promise<
+type SyncResult =
 	| {
 			bind: PhiraBindRecord;
 			catalog: SuonasiCatalog;
@@ -305,28 +299,49 @@ export async function syncPhiraCommunity(
 			manual: CommunityManualStore | null;
 			summary: RefreshSummary | null;
 	  }
-	| PhiraCommunityErr
-> {
-	return withDiscordUid(userId, () => syncPhiraCommunityFor(userId, opts));
+	| PhiraCommunityErr;
+
+const syncInflight = new Map<string, Promise<SyncResult>>();
+
+export async function syncPhiraCommunity(
+	userId: string,
+	opts: {
+		forceCatalog?: boolean;
+		respectCooldown?: boolean;
+		onProgress?: (p: SyncProgress) => void;
+		signal?: AbortSignal;
+	} = {},
+): Promise<SyncResult> {
+	return withDiscordUid(userId, () => syncPhiraCommunityDeduped(userId, opts));
+}
+
+function syncPhiraCommunityDeduped(
+	userId: string,
+	opts: {
+		forceCatalog?: boolean;
+		respectCooldown?: boolean;
+		onProgress?: (p: SyncProgress) => void;
+		signal?: AbortSignal;
+	},
+): Promise<SyncResult> {
+	const existing = syncInflight.get(userId);
+	if (existing) return existing;
+	const job = syncPhiraCommunityFor(userId, opts).finally(() => {
+		if (syncInflight.get(userId) === job) syncInflight.delete(userId);
+	});
+	syncInflight.set(userId, job);
+	return job;
 }
 
 async function syncPhiraCommunityFor(
 	userId: string,
 	opts: {
 		forceCatalog?: boolean;
+		respectCooldown?: boolean;
 		onProgress?: (p: SyncProgress) => void;
 		signal?: AbortSignal;
 	},
-): Promise<
-	| {
-			bind: PhiraBindRecord;
-			catalog: SuonasiCatalog;
-			snapshot: CommunitySnapshot;
-			manual: CommunityManualStore | null;
-			summary: RefreshSummary | null;
-	  }
-	| PhiraCommunityErr
-> {
+): Promise<SyncResult> {
 	const bind = await getPhiraBind(userId);
 	if (!bind) return { error: "not_bound", status: 409 };
 	const phiraId = bind.phiraId;
@@ -371,6 +386,22 @@ async function syncPhiraCommunityFor(
 		return { error: "user_not_found", status: 404 };
 	}
 
+	if (
+		opts.respectCooldown &&
+		prevSnap &&
+		!prevSnap.partial &&
+		prevSnap.catalogRevision === catalog.revision &&
+		Date.now() - Date.parse(prevSnap.syncedAt) < REFRESH_COOLDOWN_MS
+	) {
+		opts.onProgress?.({
+			phase: "done",
+			scanned: prevSnap.scannedCharts,
+			total: prevSnap.totalOnlineCharts,
+			found: Object.keys(prevSnap.onlineRecords).length,
+		});
+		return { bind, catalog, snapshot: prevSnap, manual, summary: null };
+	}
+
 	const onlineCatalogCharts = catalog.charts
 		.filter(
 			(c) => !c.isOffline && c.onlineChartId != null && (c.difficulty ?? 0) > 0,
@@ -378,7 +409,6 @@ async function syncPhiraCommunityFor(
 		.sort((a, b) => (b.difficulty ?? 0) - (a.difficulty ?? 0));
 
 	const onlineRecords = new Map<string, PhiraRecord>();
-	// Carry forward previously known records only for charts still in Suonasi's catalog
 	const catalogOnlineIds = new Set(onlineCatalogCharts.map((c) => c.id));
 	if (prevSnap) {
 		for (const [cid, rec] of Object.entries(prevSnap.onlineRecords)) {
@@ -413,7 +443,12 @@ async function syncPhiraCommunityFor(
 		}
 		const chartNum = chart.onlineChartId!;
 		try {
-			const recs = await fetchPhiraPlayerChartRecords(phiraId, chartNum);
+			const recs = await fetchPhiraPlayerChartRecords(
+				phiraId,
+				chartNum,
+				undefined,
+				opts.signal,
+			);
 			scanned += 1;
 			if (recs.length > 0) {
 				let best = recs[0]!;
@@ -427,7 +462,6 @@ async function syncPhiraCommunityFor(
 				);
 				found += 1;
 			} else {
-				// Confirmed empty on Phira for this chart (unless Suonasi has a record we merge below)
 				onlineRecords.delete(chart.id);
 			}
 		} catch (err) {
@@ -448,7 +482,6 @@ async function syncPhiraCommunityFor(
 		}
 	});
 
-	// Supplement with any verified Phira records stored in Suonasi that weren't found/beaten above
 	if (suonasiScores?.phiraRecords.length) {
 		const missingRecIds: number[] = [];
 		for (const sr of suonasiScores.phiraRecords) {
@@ -478,7 +511,6 @@ async function syncPhiraCommunityFor(
 		found: onlineRecords.size,
 	});
 
-	// Fetch Phira chart metadata (illustrations, composer, charter, level) for played online charts
 	const onlineChartsMap = new Map<string, PhiraChart>();
 	if (prevSnap) {
 		for (const [cid, chart] of Object.entries(prevSnap.onlineCharts)) {
@@ -523,7 +555,6 @@ async function syncPhiraCommunityFor(
 		}
 	}
 
-	// Keep only offline manual scores from Suonasi that belong to offline charts in the catalog
 	const offlineIds = new Set(
 		catalog.charts.filter((c) => c.isOffline).map((c) => c.id),
 	);
@@ -562,7 +593,12 @@ async function syncPhiraCommunityFor(
 	const before = prevSnap
 		? refreshSideFromCommunity(catalog, prevSnap, manual)
 		: null;
-	await host.store.set(communitySnapshotKey(userId), JSON.stringify(snapshot));
+	if (!(opts.signal?.aborted && prevSnap && !prevSnap.partial)) {
+		await host.store.set(
+			communitySnapshotKey(userId),
+			JSON.stringify(snapshot),
+		);
+	}
 
 	let summary: RefreshSummary | null = null;
 	try {
@@ -614,7 +650,7 @@ async function loadCommunityBoundFor(
 		return { bind, catalog, snapshot: parsedSnap, manual };
 	}
 
-	const synced = await syncPhiraCommunityFor(userId, {});
+	const synced = await syncPhiraCommunityDeduped(userId, {});
 	if ("error" in synced) return synced;
 	return {
 		bind: synced.bind,
@@ -693,7 +729,6 @@ async function saveCommunityManualScoresFor(
 		}
 		if (val === null) {
 			if (snapshot?.suonasiManuals[chartId]) {
-				// Explicitly hide imported Suonasi default
 				nextScores[chartId] = null;
 			} else {
 				delete nextScores[chartId];

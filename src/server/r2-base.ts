@@ -1,5 +1,3 @@
-// R2 settings and API URLs, below the listing (assets.ts) and the reads (r2.ts) that use them
-
 import { type R2S3, r2S3FromEnv, type SignedRequest, s3Request } from "./r2-s3";
 
 export type R2Config = {
@@ -39,7 +37,6 @@ export function r2Config(): R2Config {
 	};
 }
 
-/** The private bucket for rendered cards: no public domain, so every read goes through the API */
 export function r2CacheConfig(): R2Config {
 	return {
 		...r2Config(),
@@ -54,7 +51,6 @@ export type CardLinkConfig = {
 	keySecret: string;
 };
 
-/** Signed links to the dedicated card Worker (img.phibot.dev), isolated from bucket S3 keys */
 export function cardLinkConfig(
 	env: Record<string, string | undefined> = process.env,
 ): CardLinkConfig | undefined {

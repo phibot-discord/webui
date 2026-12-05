@@ -57,7 +57,6 @@ function redirectTo(req: NextRequest, path: string) {
 	return res;
 }
 
-/** Picks each page's locale from its URL; bare URLs send readers who prefer Chinese or Japanese to /zh or /ja */
 export async function proxy(req: NextRequest) {
 	const { pathname, search } = req.nextUrl;
 	if (isEnglishSegment(pathname))
@@ -107,7 +106,6 @@ export async function proxy(req: NextRequest) {
 	return redirectTo(req, `${localePath("/", locale)}?next=${next}`);
 }
 
-// Not /api/*: every route checks the session itself, and running here cost an invocation ahead of the CDN
 export const config = {
 	matcher: ["/((?!api(?:/|$)|_next/|_vercel/|render(?:/|$)|.*\\.\\w+$).*)"],
 };

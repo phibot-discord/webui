@@ -10,6 +10,7 @@ import { runStep } from "@/lib/guess-board";
 import { answerFor, answerView, clueUrl, type GuessSong } from "./guess";
 import { guessRun } from "./guess-board";
 import { earAnswer, earClueUrl } from "./guess-ear";
+import { assertSameOrigin } from "./http";
 import { codeError, localizedError, localizedRetryAfter } from "./i18n-http";
 import { clientIp, rateLimit } from "./rate-limit";
 
@@ -28,6 +29,8 @@ export async function postGuess(
 	request: Request,
 	game: GuessGame,
 ): Promise<Response> {
+	const denied = assertSameOrigin(request);
+	if (denied) return denied;
 	const limited = rateLimit({ ip: `guess:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const body = (await request.json().catch(() => ({}))) as {

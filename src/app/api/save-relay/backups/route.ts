@@ -66,5 +66,5 @@ export async function POST(request: Request) {
 			reread = Boolean(done && "ok" in done);
 		}
 		return privateJson({ backups: result.backups, reread });
-	});
+	}, request);
 }

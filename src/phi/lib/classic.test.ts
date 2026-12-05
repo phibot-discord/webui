@@ -261,7 +261,6 @@ test("Takumi paints a single histogram with a left RKS gutter", async () => {
 });
 
 test("a bar at a tick's value reaches that grid line, and every bar stands on the axis", async () => {
-	// 15.50-17.50 axis with a 17.0043 best: the bar used to stop 1px under the 17.00 line
 	const { chart } = histogramHtml({
 		slots: [{ label: "B1", kind: "best", height: 75.215 }],
 		ticks: [0, 25, 50, 75, 100].map((position) => ({ position, label: "" })),
@@ -274,7 +273,6 @@ test("a bar at a tick's value reaches that grid line, and every bar stands on th
 		200,
 	);
 	const { h, at } = await pixels(bytes);
-	// The bar spans x 68-209; grid lines are dashed, so look along the gap beside it
 	const barX = 140;
 	const lightRows: number[] = [];
 	let barTop = -1;
@@ -292,7 +290,6 @@ test("a bar at a tick's value reaches that grid line, and every bar stands on th
 			barBottom = y;
 		}
 	}
-	// Lines at 17.00 / 16.50 / 16.00 / 15.50 and the axis border; 17.50 sits on the clip edge
 	const axis = lightRows[lightRows.length - 1]!;
 	const line1700 = lightRows[lightRows.length - 5]!;
 	assert.equal(

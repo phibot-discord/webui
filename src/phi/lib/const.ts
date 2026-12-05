@@ -25,12 +25,24 @@ export const PHI_CHART_TAG_API = (
 export const PHI_PROXY_KEY = process.env.PHI_PROXY_KEY?.trim() || "";
 export const PROXY_KEY_HEADER = "x-phi-proxy-key";
 
+const DIRECT_UPSTREAM_HOSTS =
+	/(^|\.)(phib19\.top|tapapis\.cn|tapfiles\.cn|tapapis\.com)$/i;
+
 export function isProxyHost(url: string | URL): boolean {
 	try {
-		const host = (typeof url === "string" ? new URL(url) : url).hostname;
-		return !/(^|\.)(phib19\.top|tapapis\.cn|tapfiles\.cn|tapapis\.com)$/i.test(
-			host,
-		);
+		const u = typeof url === "string" ? new URL(url) : url;
+		if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+		const host = u.hostname.toLowerCase();
+		if (DIRECT_UPSTREAM_HOSTS.test(host)) return false;
+		const syncHost = new URL(PHI_SYNC_ORIGIN).hostname.toLowerCase();
+		if (host === syncHost || host.endsWith(".workers.dev")) return true;
+		const configured = process.env.PHI_CHART_TAG_API?.trim();
+		if (configured) {
+			try {
+				if (host === new URL(configured).hostname.toLowerCase()) return true;
+			} catch {}
+		}
+		return false;
 	} catch {
 		return false;
 	}

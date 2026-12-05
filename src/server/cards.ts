@@ -70,9 +70,9 @@ import { getHost, type WebHost } from "./host";
 import { etagMatches } from "./http";
 import { prefetchIlls } from "./ill";
 import { logger, withDiscordUid } from "./logger";
-import { r2ErrorSince } from "./r2";
+import { r2ErrorSince, withR2ErrorScope } from "./r2";
 import { cardLinksReady } from "./r2-base";
-import { withTimeout } from "./render-lock";
+import { SharedInflight, withTimeout } from "./render-lock";
 import { formatExt, formatMime } from "./sdk";
 import { foolsPending, loadedLevelsRevision } from "./song-info";
 
@@ -101,7 +101,6 @@ type RenderOk = {
 	uiLocale?: PhiLocale;
 };
 
-/** Peer badges (notes.peerWait) may wait this long, leaving ~30 s of the route's 90 s for the paint */
 const PEER_WAIT_MS = 60_000;
 
 type CardRenderOpts = {
@@ -168,7 +167,6 @@ async function prepareCardCache(
 ): Promise<CardPrep | BoundErr> {
 	const started = performance.now();
 	const data = await getDataHost();
-	// The memo the page view just seeded, unless the save just changed (the client then sends no-cache)
 	const memo = { memo: !opts.fresh };
 	const [bound, notes, epoch] = await Promise.all([
 		loadBound(data, userId, memo),
@@ -186,7 +184,6 @@ async function prepareCardCache(
 	notes.cardBackground = cardBackgroundKey(notes.cardBackground);
 	const tagOn = opts.showTagAnalysis ?? notes.showTagAnalysis !== false;
 	const statsOn = opts.showRecordStats ?? notes.showRecordStats !== false;
-	// Only the B30 list has P slots, so the other cards keep one key whatever this is set to
 	const sdExcludeP3 =
 		kind === "b30" && (opts.stddevExcludeP3 ?? notes.stddevExcludeP3 === true);
 	const style = parseCardStyle(
@@ -202,7 +199,8 @@ async function prepareCardCache(
 					level: parseSongLevel(opts.level),
 				}
 			: undefined;
-	if (song && !song.chart) return { error: "unknown_card", status: 404 };
+	if (song && (!song.chart || song.chart.length > 200))
+		return { error: "unknown_card", status: 404 };
 	const cacheKind = cardCacheKind(kind);
 	const extra = song
 		? `song:${song.chart}:${song.level}:${fCompute.formatDate(new Date(), "YYYY-MM-DD")}`
@@ -319,7 +317,6 @@ async function readCachedCard(prep: CardPrep): Promise<RenderOk | undefined> {
 	try {
 		hit = await readCachedPng(prep.key, { slot: prep.slot });
 	} catch (err) {
-		// R2 down: paint the card instead of failing every request waiting on it
 		logger.warn(
 			`card cache lookup failed, rendering: ${err instanceof Error ? err.message : err}`,
 		);
@@ -372,7 +369,7 @@ async function renderCardFor(
 	return { ...out, uiLocale };
 }
 
-const inflight = new Map<string, Promise<RenderOk | BoundErr>>();
+const inflight = new SharedInflight<RenderOk | BoundErr>();
 const HELD_MS = 60_000;
 const HELD_MAX_BYTES = 4 * 1024 * 1024;
 const heldCards = new TtlLru<RenderOk>(16);
@@ -403,14 +400,12 @@ async function sharedCard(
 	if (prep.fresh) heldCards.delete(prep.key);
 	const held = heldCards.get(prep.key);
 	if (held) return heldResult(prep, held, Math.round(performance.now() - tMem));
-	let job = inflight.get(prep.key);
-	const joined = job != null;
-	if (!job) {
-		job = lookupOrPaint(prep, hooks).finally(() => inflight.delete(prep.key));
-		inflight.set(prep.key, job);
-	}
 	const tWait = performance.now();
-	const out = await job;
+	const { value: out, joined } = await inflight.run(
+		prep.key,
+		prep.signal,
+		(sharedSignal) => lookupOrPaint({ ...prep, signal: sharedSignal }, hooks),
+	);
 	if (!joined || "error" in out) return out;
 	const stats = joinedStats(prep, out.stats, tWait);
 	if (out.link && !prep.direct) {
@@ -454,7 +449,6 @@ async function lookupOrPaint(
 	hooks: PaintEvents,
 ): Promise<RenderOk | BoundErr> {
 	const tCache = performance.now();
-	// Boot the render host only after a memory miss, while the durable lookup runs, so an R2 hit skips the wait
 	const warmHost = new Promise<void>((resolve) => {
 		setImmediate(() => {
 			getHost().then(
@@ -476,20 +470,20 @@ async function lookupOrPaint(
 		if (cached) return cached;
 	}
 	logger.info(`card cache miss ${prep.kind} ${RENDER_VERSION}`);
-	// Only a render needs the height; the read overlaps buildCardData
 	const cachedHeight = settleable(
 		readCachedHeight(prep.data.store, prep.heightId),
 	);
 	await warmHost;
-	return paintFreshCard(
-		prep,
-		Math.round(performance.now() - tCache),
-		cachedHeight,
-		hooks,
+	return withR2ErrorScope(() =>
+		paintFreshCard(
+			prep,
+			Math.round(performance.now() - tCache),
+			cachedHeight,
+			hooks,
+		),
 	);
 }
 
-/** The signal fires with our own timeout, so the engine stops abandoned work and frees its raster slot */
 function renderOpts(
 	ms: number,
 	inputs: ReturnType<typeof heightInputs>,
@@ -562,7 +556,6 @@ async function paintFreshCard(
 				built.templateId,
 			);
 		} catch (err) {
-			// A broken alternative layout must not cost the user their card
 			if (built.templateId === built.classicTemplateId) throw err;
 			const fallbackMs = paintTimeoutMs(elapsed());
 			if (fallbackMs === undefined) throw err;
@@ -584,7 +577,6 @@ async function paintFreshCard(
 				built.classicTemplateId,
 			);
 		}
-		// Fallback and partial renders, and ones whose jackets may predate the 4/1 set, are cached nowhere
 		const holed = img.missingImages !== undefined;
 		const transient =
 			fellBack ||
@@ -736,7 +728,6 @@ async function buildCardData(
 			data: { ...data, cardKind: kind, cardStyle: style },
 		};
 	}
-	// hisb30: the Discord bot's `/phi account update` card (score history by save date)
 	const [snaps, history] = await Promise.all([
 		loadHisb30Snaps(host.db, userId),
 		loadSaveHistory(host.rt, host.db, token),
@@ -758,7 +749,6 @@ async function buildCardData(
 		cardStyle: style,
 		hisb30Snaps: snaps,
 	};
-	// Jackets / grade icons start downloading while the template compiles
 	prefetchIlls(updateCardImages(host.rt, cardData));
 	const classic = classicCardTemplate(kind);
 	return {

@@ -130,7 +130,6 @@ export type PresignV4Request = {
 	expiresSec: number;
 };
 
-/** Returns the canonical query string with `X-Amz-Signature` appended */
 export function presignV4(req: PresignV4Request): string {
 	const day = req.amzDate.slice(0, 8);
 	const scope = `${day}/${req.region}/${req.service}/aws4_request`;

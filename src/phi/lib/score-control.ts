@@ -104,15 +104,6 @@ function plan(
 	};
 }
 
-/**
- * Normal mode exact score:
- *   exact * total = 900_000 * p + 585_000 * g + 100_000 * c = 5_000 * E
- * where E = 180*p + 117*g + 20*c.
- * Taking mod 20 gives 117*g ≡ E (mod 20) => g ≡ 13*E (mod 20), and
- * 9*p + c = K = (E - 117*g) / 20.
- * Iterating E by |delta|, then g ascending (step 20), then p outward from K/10
- * emits every feasible plan in exact canonical sort order with zero .sort().
- */
 const NORMAL_STEP = 5_000;
 const CHALLENGE_STEP = 50_000;
 
@@ -123,7 +114,6 @@ function candidateUnits(total: number, target: number, step: number): number[] {
 	const targetScaled = target * total;
 	const bound = SCORE_TOLERANCE * total;
 	for (let e = Math.max(0, lo); e <= hi; e++) {
-		// Include exact boundary because IEEE-754 exactScore() can round 1 ULP inside tolerance
 		if (Math.abs(step * e - targetScaled) <= bound) {
 			out.push(e);
 		}
@@ -164,7 +154,6 @@ function emitNormalUnit(
 			} else {
 				const dR = Math.abs(10 * pR - K);
 				const dL = Math.abs(10 * pL - K);
-				// Tie on |p - c| prefers larger perfect (pR > pL)
 				p = dR <= dL ? pR++ : pL--;
 			}
 			const c = K - 9 * p;
@@ -190,7 +179,6 @@ function emitChallengeUnit(
 	const onBoundary =
 		Math.abs(CHALLENGE_STEP * E - target * total) === SCORE_TOLERANCE * total;
 	const baseExact = (CHALLENGE_STEP * E) / total;
-	// 20*p + 13*g = E => g ≡ 17*E (mod 20)
 	const gStart = (((17 * E) % 20) + 20) % 20;
 	const gMax = Math.min(total, Math.floor(E / 13));
 	let found = false;
@@ -317,7 +305,6 @@ export type AccuracyBudgetResult = {
 const BUDGET_ROWS_MAX = 50;
 const GOOD_LOSS = 1 - GOOD_WEIGHT;
 
-/** Computes the (bad/miss, max good) frontier that still reaches `targetAcc`% on a chart with `total` notes */
 export function planAccuracy(
 	total: number,
 	targetAcc: number,

@@ -131,10 +131,17 @@ test("sniffImageSize reads PNG and WebP (lossy, lossless, extended) headers with
 
 	assert.equal(sniffImageSize(new Uint8Array([1, 2, 3])), undefined);
 
-	// Small PNG passes through with identical buffer reference
 	const input = new Uint8Array(png);
 	const [out] = await fitPaintImages([
 		{ src: "file:///tmp/illLow/small.png", data: input },
 	]);
 	assert.equal(out?.data, input);
+
+	const svg = new TextEncoder().encode(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="184"><rect width="200" height="184" fill="#fff"/></svg>`,
+	);
+	const [svgOut] = await fitPaintImages([
+		{ src: "data:image/svg+xml;base64,abc", data: svg },
+	]);
+	assert.equal(svgOut?.data, svg);
 });

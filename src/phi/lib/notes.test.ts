@@ -54,7 +54,6 @@ test("picking a badge mode after the bot turned lookups off turns them back on",
 
 test("b30AvgKind accepts the peer modes, rank and none only", () => {
 	assert.deepEqual([...B30_AVG_KINDS], ["all", "top", "rank", "none"]);
-	// phib19 answers B30 averages with no figures: a stored one reads as Average
 	assert.ok(!isB30AvgKind("b30"));
 	for (const kind of B30_AVG_KINDS) assert.ok(isB30AvgKind(kind));
 	assert.ok(!isB30AvgKind("Rank"));
@@ -67,7 +66,6 @@ test("getNotes keeps any stored mode; b30AvgKindOf reads unknown ones as all", a
 	assert.equal((await getNotes(kv.db, "u1")).b30AvgKind, "all");
 	kv.map.set(kvKey("notes", "u1"), JSON.stringify({ b30AvgKind: "rank" }));
 	assert.equal(b30AvgKindOf(await getNotes(kv.db, "u1")), "rank");
-	// A mode the Discord bot stored: kept as is, used as "all"
 	kv.map.set(kvKey("notes", "u1"), JSON.stringify({ b30AvgKind: "median" }));
 	const notes = await getNotes(kv.db, "u1");
 	assert.equal(notes.b30AvgKind, "median");

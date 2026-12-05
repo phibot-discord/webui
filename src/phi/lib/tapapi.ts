@@ -17,7 +17,6 @@ export const TAPAPI_QR_POLL_TIMEOUT_MS = 15_000;
 const TAPAPI_MAX_ATTEMPTS = 4;
 const TAP_RETRY_METHODS = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
 const TAP_CN_HOST = /(?:^|\.)tapapis\.cn$|(?:^|\.)tapfiles\.cn$/i;
-/** The game's save uploads; also proxied, as the CN tap-proxy reaches it */
 export const QINIU_HOST = /(?:^|\.)qiniup\.com$/i;
 const DEFAULT_TAP_PROXY = `${PHI_SYNC_ORIGIN}/tap-proxy`;
 
@@ -45,7 +44,6 @@ const GB_LOGIN: TapLoginRegion = {
 	lcBase: "https://kviehlel.cloud.ap-sg.tapapis.com/1.1",
 };
 
-/** LeanCloud/TapTap app credentials and hosts per region */
 export function tapRegion(isGlobal: boolean): TapLoginRegion {
 	return isGlobal ? GB_LOGIN : CN_LOGIN;
 }
@@ -56,7 +54,6 @@ function tapProxyBase(): string {
 	return (raw || DEFAULT_TAP_PROXY).replace(/\/+$/, "");
 }
 
-/** CN TapTap is a direct Chinese IP; this Next host cannot SYN to it */
 export function tapCnProxyUrl(url: string | URL): string | undefined {
 	const base = tapProxyBase();
 	if (!base) return;
@@ -75,7 +72,6 @@ export const tapAgent = {
 	bodyTimeout: TAPAPI_SAVE_TIMEOUT_MS,
 };
 
-// tapFetch retries dropped sockets itself; undici only retries 429/5xx here
 const agent = outgoingAgent(
 	{
 		connections: 8,
@@ -85,6 +81,17 @@ const agent = outgoingAgent(
 		...tapAgent,
 	},
 	{ retry: "status" },
+);
+
+export const externalSafeAgent = outgoingAgent(
+	{
+		connections: 8,
+		pipelining: 1,
+		keepAliveTimeout: 10_000,
+		keepAliveMaxTimeout: 30_000,
+		...tapAgent,
+	},
+	{ retry: "status", blockPrivateIps: true },
 );
 
 type TapHttp = (
@@ -123,22 +130,28 @@ export function resolveSameOriginRedirect(
 }
 
 const defaultTapHttp: TapHttp = async (url, init = {}) => {
-	const proxy = tapCnProxyUrl(url);
-	if (!proxy) {
-		return outgoingFetch(url, { ...init, dispatcher: agent } as OutgoingInit);
-	}
-	const reqInit = init as RequestInit;
+	const reqInit = init as RequestInit & {
+		dispatcher?: OutgoingInit["dispatcher"];
+	};
+	const dispatcher = reqInit.dispatcher ?? agent;
 	const method = (reqInit.method ?? "GET").toUpperCase();
 	const followSameOrigin =
 		reqInit.redirect !== "manual" && (method === "GET" || method === "HEAD");
+	const proxy = tapCnProxyUrl(url);
 	let target: string | URL = url;
 	for (let hop = 0; ; hop++) {
-		const res = await outgoingFetch(proxy, {
-			...init,
-			redirect: "manual",
-			headers: tapProxyForwardHeaders(target, reqInit),
-			dispatcher: agent,
-		} as OutgoingInit);
+		const res = proxy
+			? await outgoingFetch(proxy, {
+					...init,
+					redirect: "manual",
+					headers: tapProxyForwardHeaders(target, reqInit),
+					dispatcher: agent,
+				} as OutgoingInit)
+			: await outgoingFetch(target, {
+					...init,
+					redirect: "manual",
+					dispatcher,
+				} as OutgoingInit);
 		if (
 			!followSameOrigin ||
 			hop >= PROXY_MAX_REDIRECTS ||
@@ -186,7 +199,6 @@ export function isTapApiFailure(err: unknown): boolean {
 	return isTapApiError(err) || isTimeoutError(err);
 }
 
-/** TapTap answered 429 Too Many Requests, after undici's own retries */
 export function isTapRateLimited(err: unknown): boolean {
 	for (let cur = err, i = 0; cur && i < 4; i++) {
 		if (isTapApiError(cur)) return cur.status === 429;
@@ -206,7 +218,6 @@ export function withTapWait<T>(
 	return tapWait.run({ notify, sent: false }, fn);
 }
 
-/** Kernel SYN to TapTap often dies ~15s; undici's 30s connect timer never fires */
 export function isRetryableTapNet(err: unknown): boolean {
 	if (isTapApiError(err)) return err.timeout;
 	let cur: unknown = err;
@@ -245,9 +256,42 @@ function withTimeout(
 	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+const TAP_ERR_MAX_BYTES = 16 * 1024;
+
+async function readErrorTextCapped(res: Response): Promise<string> {
+	if (!res.body) {
+		const text = await res.text().catch(() => "");
+		return text.slice(0, TAP_ERR_MAX_BYTES);
+	}
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value?.byteLength) continue;
+			const take = Math.min(value.byteLength, TAP_ERR_MAX_BYTES - total);
+			if (take > 0) {
+				chunks.push(
+					take === value.byteLength ? value : value.subarray(0, take),
+				);
+				total += take;
+			}
+			if (total >= TAP_ERR_MAX_BYTES) {
+				await reader.cancel().catch(() => undefined);
+				break;
+			}
+		}
+	} catch {
+		await reader.cancel().catch(() => undefined);
+	}
+	return total ? Buffer.concat(chunks, total).toString("utf8") : "";
+}
+
 export async function tapFetch(
 	url: string | URL,
-	init: RequestInit = {},
+	init: RequestInit & { dispatcher?: OutgoingInit["dispatcher"] } = {},
 	timeoutMs = TAPAPI_TIMEOUT_MS,
 ): Promise<Response> {
 	const ctx = tapWait.getStore();
@@ -267,11 +311,11 @@ export async function tapFetch(
 			const res = await tapHttp(url, {
 				...init,
 				signal: withTimeout(init.signal, remain),
-				dispatcher: agent,
+				dispatcher: init.dispatcher ?? agent,
 			});
 			const ms = Math.round(performance.now() - started);
-			// undici already retried these (idempotent methods): TapTap is unavailable
 			if (res.status >= 500 || res.status === 429) {
+				await res.body?.cancel().catch(() => undefined);
 				logger.warn(`tap ${method} ${tapUrl(url)} ${res.status} ${ms}ms`);
 				throw new TapApiError(
 					`TapAPI ${res.status} ${res.statusText}`,
@@ -280,7 +324,15 @@ export async function tapFetch(
 				);
 			}
 			if (!res.ok) {
-				const text = await res.text().catch(() => "");
+				if (res.status >= 300 && res.status < 400) {
+					await res.body?.cancel().catch(() => undefined);
+					return new Response(null, {
+						status: res.status,
+						statusText: res.statusText,
+						headers: res.headers,
+					});
+				}
+				const text = await readErrorTextCapped(res);
 				if (!isOauthWait(res.status, text)) {
 					const code = bodyCode(text);
 					logger.warn(
@@ -317,6 +369,7 @@ export async function tapFetch(
 function tapUrl(url: string | URL) {
 	try {
 		const u = typeof url === "string" ? new URL(url) : url;
+		if (/^\/_upload\//.test(u.pathname)) return `${u.host}/_upload/[redacted]`;
 		return `${u.host}${u.pathname}`;
 	} catch {
 		return String(url);

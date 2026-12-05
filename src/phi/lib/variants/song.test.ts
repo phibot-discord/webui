@@ -173,7 +173,6 @@ test("the histogram marks the user's bin, the records ahead and the AP column", 
 	const d = view.dist;
 	assert.ok(d.ok);
 	assert.equal(d.bars.length, 40);
-	// 99.5 % falls in the last bin (99.5–100)
 	assert.equal(d.bars[39]?.cls, "you");
 	assert.equal(d.bars[0]?.cls, "lo");
 	assert.equal(d.bars[39]?.h, PLOT_H);
@@ -186,7 +185,6 @@ test("the histogram marks the user's bin, the records ahead and the AP column", 
 	assert.equal(d.below, "781 records below 80%");
 	assert.equal(d.ap.label, "290");
 	assert.ok(!d.ap.you);
-	// Strip: best on the right; Top 5.13 % sits at 94.87 % of the width
 	assert.equal(d.strip.marker?.x, Math.round(0.9487 * STRIP_W));
 	assert.deepEqual(
 		d.strip.ticks.map((t) => t.label),
@@ -307,7 +305,6 @@ test("missing lookups explain themselves instead of drawing empty charts", () =>
 test("the strip falls back to the board's quantiles when the rank lookup missed", () => {
 	const b = board();
 	assert.ok(Math.abs((boardTopPercent(b, 100) ?? 0) - 2.9) < 1e-9);
-	// q[k] = 100 − 0.05k below the AP block: 99.5 is reached by the best 5 %
 	const p = boardTopPercent(b, 99.5);
 	assert.ok(p != null && p > 4.5 && p <= 5.5);
 	const view = songView(

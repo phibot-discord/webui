@@ -45,19 +45,16 @@ export function pvHref(clipId: string): string {
 	return `/files?view=pv&v=${encodeURIComponent(clipId)}`;
 }
 
-/** `lang` is the Collection's text language when the reader picked one; without it the site language is used */
 export function collectionHref(chapterId: string, lang?: string): string {
 	const href = `/files?view=collection&chapter=${encodeURIComponent(chapterId)}`;
 	return lang ? `${href}&lang=${encodeURIComponent(lang)}` : href;
 }
 
-/** The Collection's search results for `q`, in `lang` when one is picked */
 export function collectionSearchHref(q: string, lang?: string): string {
 	const href = `/files?view=collection&q=${encodeURIComponent(q)}`;
 	return lang ? `${href}&lang=${encodeURIComponent(lang)}` : href;
 }
 
-/** A Game text section; `lang` as for the Collection */
 export function textsHref(
 	section: string,
 	lang?: string,
@@ -82,7 +79,6 @@ export function parseTimelineTab(raw: Param): TimelineTab {
 	return TIMELINE_TABS.find((t) => t === v) ?? "timeline";
 }
 
-/** The story timeline, narrowed to one thread and with community lore when asked */
 export function timelineHref(
 	opts: {
 		thread?: string;

@@ -1,6 +1,5 @@
 import { type Locale, localeTag } from "./config";
 
-/** A `YYYY-MM-DD` day in the site language, e.g. "October 8, 2026" */
 export function formatDay(day: string, locale: Locale): string {
 	return new Intl.DateTimeFormat(localeTag(locale), {
 		dateStyle: "long",

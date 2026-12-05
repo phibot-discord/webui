@@ -17,14 +17,12 @@ import { exists } from "./vfs";
 const ACCENTS = ["#4fc3f7", "#ef5350", "#b388ff", "#66bb6a", "#ffca28"];
 const TILES = 6;
 const PAINT_TIMEOUT_MS = 30_000;
-/** Chat crawlers give up after a few seconds; a card that takes longer is served next time */
 const CARD_WAIT_MS = 8_000;
 const CARD_CACHE =
 	"public, max-age=300, s-maxage=1800, stale-while-revalidate=86400";
 export const TITLE_CARD_CACHE =
 	"public, max-age=3600, s-maxage=604800, stale-while-revalidate=2592000";
 const FALLBACK_CACHE = "public, max-age=0, s-maxage=60";
-/** The image the site used before these were rendered */
 export const STATIC_OG = "/og/fallback.jpg";
 
 function hash(text: string): number {
@@ -36,7 +34,6 @@ function hash(text: string): number {
 	return h >>> 0;
 }
 
-/** The same jackets for a page every time, so a re-render after a cold start looks the same */
 function songsFor(id: string, n: number): string[] {
 	const pool = getInfo.illlist.filter((s) => getInfo.ori_info[s]).sort();
 	let seed = hash(`${id}:${OG_VERSION}`);
@@ -96,7 +93,6 @@ async function paintTitleCard(
 
 const titleCards = new Map<string, Promise<Buffer>>();
 
-/** Painted once per instance and locale; a failed paint is forgotten so the next request tries again */
 export function titleCardImage(
 	id: TitleCardPage,
 	locale: Locale,
@@ -113,7 +109,6 @@ export function titleCardImage(
 
 const cardCrops = new WeakMap<Buffer, Promise<Buffer>>();
 
-/** The top of a card (player header, first rows), as the old static image framed it; cropped once per card */
 export async function cardOgImage(
 	userId: string,
 	kind: CardKind,
@@ -149,7 +144,6 @@ export function ogRedirect(location: string): Response {
 	});
 }
 
-/** The card when it is ready in time, else `fallback` while the paint finishes in the background */
 export async function cardOgResponse(
 	job: Promise<Buffer | BoundErr>,
 	fallback: string,

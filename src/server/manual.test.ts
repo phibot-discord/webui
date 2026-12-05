@@ -155,7 +155,6 @@ test("manualSave computes RKS from the current constants", () => {
 	assert.equal(records[0]?.Rating, "phi");
 	assert.equal(records[1]?.fc, true);
 	assert.equal(records[1]?.score, Math.round(900_000 * 0.99 + 100_000));
-	// phi: only the AP chart → 15.7; best 27: all three
 	const expected = (15.7 + records.reduce((s, r) => s + r.rks, 0)) / 30;
 	assert.ok(Math.abs(save.saveInfo.summary.rankingScore - expected) < 1e-9);
 	assert.equal(save.gameuser.background, "Credits");

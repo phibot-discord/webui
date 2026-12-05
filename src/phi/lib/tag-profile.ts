@@ -335,7 +335,6 @@ function flattenRows(
 			cappedIdx[cPtr++] = i;
 		}
 		xOff[i] = ptr;
-		// Sort each row's (idx, val) ascending so lower-triangle assembly is branchless
 		const sorted =
 			row.x.length > 1 ? [...row.x].sort((u, v) => u[0] - v[0]) : row.x;
 		for (let k = 0; k < sorted.length; k++) {
@@ -345,7 +344,6 @@ function flattenRows(
 		}
 	}
 	xOff[count] = ptr;
-	// Constant lower-triangle penalty matrix built once per tagProfile call
 	const baseA = new Float64Array(n * n);
 	const c = [1, -2, 1];
 	for (let k = 1; k + 1 < knots; k++) {
@@ -433,7 +431,6 @@ function predictFlat(
 	return v;
 }
 
-/** Banded-skyline Cholesky exploiting pentadiagonal knots×knots block (bandwidth 2) */
 function choleskyInto(
 	a: Float64Array,
 	l: Float64Array,
@@ -469,7 +466,6 @@ function choleskyInto(
 			for (let k = Math.max(fi, fj); k < j; k++) t -= l[ri + k]! * l[rj + k]!;
 			l[ri + j] = t * invD;
 		}
-		// Tag rows below knots
 		for (let i = knots; i < n; i++) {
 			const fi = first[i]!;
 			if (fi > j) continue;
@@ -501,7 +497,6 @@ function choleskyInto(
 	}
 }
 
-/** Skyline forward + row-major column-oriented backward solve (contiguous memory access) */
 function solveInto(
 	l: Float64Array,
 	first: Int32Array,
@@ -618,7 +613,6 @@ function holdsOf(
 	const mult = new Int32Array(R);
 	const present = new Uint8Array(tags);
 	const tagShareSum = new Float64Array(tags);
-	// Pre-index voted rows for O(voted) shift + presence computation per resample
 	const votedRows: number[] = [];
 	for (let i = 0; i < R; i++) {
 		if (rows[i]!.shares.length) votedRows.push(i);
@@ -925,7 +919,6 @@ export function tagProfileDetail(
 				? row.p.y
 				: start[i]!,
 	);
-	// Precompute weighted tag-share vector once for O(T) shiftOf & LOO
 	let allVotedW = 0;
 	const allTagShare = new Float64Array(T);
 	for (let i = 0; i < rows.length; i++) {
@@ -1160,7 +1153,6 @@ function pastRecords(
 		}
 	}
 	const order = [...times].sort((a, b) => b - a);
-	// Reverse two-pointer sweep over sorted points + O(1) free-candidate counter
 	const sLen = series.length;
 	const ptr = new Int32Array(sLen);
 	const curRec = new Array<ProfileRecord | undefined>(sLen);

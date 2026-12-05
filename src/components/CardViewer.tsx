@@ -9,7 +9,12 @@ import {
 } from "react";
 import { CardLightbox } from "@/components/CardLightbox";
 import type { CardSize } from "@/components/card-shape";
-import { ArrowClockwise, ArrowsOut, WarningCircle } from "@/components/icons";
+import {
+	ArrowClockwise,
+	ArrowsOut,
+	WarningCircle,
+	X,
+} from "@/components/icons";
 import { Announce, useHydrated } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { loadCardBlob, peekCardBlob } from "@/lib/card-fetch";
@@ -123,6 +128,7 @@ export function CardViewer({
 	const [startedAt, setStartedAt] = useState(0);
 	const [waitingOn, setWaitingOn] = useState<CardPhase>();
 	const [missing, setMissing] = useState<CardMissing[]>([]);
+	const [alertDismissed, setAlertDismissed] = useState(false);
 	const [now, setNow] = useState(0);
 	const [announce, setAnnounce] = useState("");
 	const [zoomed, setZoomed] = useState(false);
@@ -169,6 +175,7 @@ export function CardViewer({
 			setPhase("ready");
 			setError(undefined);
 			setMissing(out.stats?.missing ?? []);
+			setAlertDismissed(false);
 			setAnnounce(t.m.card.ready.replaceAll("{name}", t.name));
 			shownStats.current = out.stats;
 			t.onStats?.(out.stats);
@@ -197,6 +204,7 @@ export function CardViewer({
 								: msg.unreachable,
 					);
 					setPhase("error");
+					setAlertDismissed(false);
 					setAnnounce("");
 					if (t.shown) {
 						t.onStats?.(shownStats.current);
@@ -264,25 +272,42 @@ export function CardViewer({
 		[client, sizeKey],
 	);
 	const [w, h] = known ?? defaultSize;
-	const ratio = shown || phase === "error" ? undefined : `${w} / ${h}`;
+	const ratio =
+		(shown?.width && shown.height) || (phase === "error" && !shown)
+			? undefined
+			: `${w} / ${h}`;
 	const tall =
 		shown?.width && shown.height ? shown.height / shown.width > 3 : h / w > 3;
 	const retry = () => {
 		frame.current?.focus({ preventScroll: true });
+		setAlertDismissed(false);
 		setAttempt((n) => n + 1);
 	};
 
 	const status = loading ? (
 		<div className="frame-status">
 			<span className="frame-spinner" aria-hidden="true" />
-			<span>
-				{waitingOn === "phib19" ? m.card.waitingPhib19 : m.card.rendering}
-			</span>
-			{seconds >= 1 ? (
-				<span className="frame-elapsed">
-					{m.card.elapsed.replaceAll("{seconds}", String(seconds))}
+			<span className="frame-status-text">
+				<span
+					aria-hidden={waitingOn === "phib19" || undefined}
+					data-hidden={waitingOn === "phib19" || undefined}
+				>
+					{m.card.rendering}
 				</span>
-			) : null}
+				<span
+					aria-hidden={waitingOn !== "phib19" || undefined}
+					data-hidden={waitingOn !== "phib19" || undefined}
+				>
+					{m.card.waitingPhib19}
+				</span>
+			</span>
+			<span
+				className="frame-elapsed"
+				data-hidden={seconds < 1 || undefined}
+				aria-hidden={seconds < 1 || undefined}
+			>
+				{m.card.elapsed.replaceAll("{seconds}", String(Math.max(1, seconds)))}
+			</span>
 			{seconds >= 10 ? <span className="frame-slow">{m.card.slow}</span> : null}
 		</div>
 	) : null;
@@ -307,40 +332,52 @@ export function CardViewer({
 		.filter(Boolean)
 		.join(" ");
 
+	const alert = alertDismissed ? null : phase === "ready" && missingText ? (
+		<div className="card-alert card-missing">
+			<WarningCircle aria-hidden="true" size={20} />
+			<p role="status">{missingText}</p>
+			<div className="card-alert-actions">
+				<button type="button" className="btn btn-ghost btn-sm" onClick={retry}>
+					<ArrowClockwise aria-hidden="true" size={16} />
+					{m.card.retry}
+				</button>
+				<button
+					type="button"
+					className="btn btn-ghost btn-sm card-alert-close"
+					aria-label={m.card.close}
+					onClick={() => setAlertDismissed(true)}
+				>
+					<X aria-hidden="true" size={16} />
+				</button>
+			</div>
+		</div>
+	) : phase === "error" && shown ? (
+		<div className="card-alert">
+			<WarningCircle aria-hidden="true" size={20} />
+			<p role="alert">
+				{m.card.failed
+					.replaceAll("{name}", name)
+					.replaceAll("{error}", error ?? "")}
+			</p>
+			<div className="card-alert-actions">
+				<button type="button" className="btn btn-ghost btn-sm" onClick={retry}>
+					<ArrowClockwise aria-hidden="true" size={16} />
+					{m.card.retry}
+				</button>
+				<button
+					type="button"
+					className="btn btn-ghost btn-sm card-alert-close"
+					aria-label={m.card.close}
+					onClick={() => setAlertDismissed(true)}
+				>
+					<X aria-hidden="true" size={16} />
+				</button>
+			</div>
+		</div>
+	) : null;
+
 	return (
 		<div className="card-view" data-tall={tall || undefined}>
-			{phase === "ready" && missingText ? (
-				<div className="card-alert card-missing">
-					<WarningCircle aria-hidden="true" size={20} />
-					<p role="status">{missingText}</p>
-					<button
-						type="button"
-						className="btn btn-ghost btn-sm"
-						onClick={retry}
-					>
-						<ArrowClockwise aria-hidden="true" size={16} />
-						{m.card.retry}
-					</button>
-				</div>
-			) : null}
-			{phase === "error" && shown ? (
-				<div className="card-alert">
-					<WarningCircle aria-hidden="true" size={20} />
-					<p role="alert">
-						{m.card.failed
-							.replaceAll("{name}", name)
-							.replaceAll("{error}", error ?? "")}
-					</p>
-					<button
-						type="button"
-						className="btn btn-ghost btn-sm"
-						onClick={retry}
-					>
-						<ArrowClockwise aria-hidden="true" size={16} />
-						{m.card.retry}
-					</button>
-				</div>
-			) : null}
 			<div
 				ref={frame}
 				className="frame"
@@ -391,6 +428,7 @@ export function CardViewer({
 						</button>
 					</div>
 				) : null}
+				{alert}
 				{status}
 			</div>
 			<Announce>{announce}</Announce>

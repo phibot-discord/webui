@@ -5,9 +5,7 @@ import { phiraPackFile, phiraPackKey } from "@/phi/lib/phira";
 import { jsonLoader } from "./manifest";
 import { chartBase, chartRows, findSong, songIds, songRows } from "./side-tree";
 
-// Older chart revisions under `history/<apk>/`; `history/index.json` lists each song's eras
 const HISTORY_MANIFEST_KEY = `${HISTORY_PREFIX}/index.json`;
-/** A version name, or `<name>-<code>` for a later build that shipped under a name already listed */
 const VERSION = /^[\d.]+(?:-\d+)?$/;
 
 type EraChart = {
@@ -75,7 +73,6 @@ function parseEra(raw: unknown): Era | undefined {
 	return { versions, charts };
 }
 
-/** One bad song or era is skipped, not the whole manifest. Ids get the catalog's `.0` */
 export function parseHistoryManifest(raw: unknown): SongHistory[] {
 	const out: SongHistory[] = [];
 	for (const r of songRows(raw)) {
@@ -148,7 +145,6 @@ export async function songHistory(
 	return findSong(await loadHistory(), id);
 }
 
-/** The pack of `level` as it was in APK `rev`, when an era names it */
 export async function historyPack(
 	id: string,
 	level: string,

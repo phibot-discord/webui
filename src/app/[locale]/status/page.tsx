@@ -2,9 +2,10 @@ import "@/app/styles/status.css";
 import "@/app/styles/phira.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/JsonLd";
 import { StatusBoard } from "@/components/status/StatusBoard";
 import { isLocale } from "@/i18n/config";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 import { keepLastPage, loadStatus } from "@/server/status";
 
 export const dynamic = "error";
@@ -21,12 +22,16 @@ export default async function StatusPage({
 }) {
 	const { locale } = await params;
 	if (!isLocale(locale)) notFound();
-	const data = await loadStatus();
+	const [data, structured] = await Promise.all([
+		loadStatus(),
+		pageJsonLd("status", { path: "/status", type: "WebPage" }),
+	]);
 	if (!data && keepLastPage(process.env)) {
 		throw new Error("status source unavailable, keeping the last page");
 	}
 	return (
 		<main id="content" className="page status-board">
+			<JsonLd data={structured} />
 			<StatusBoard data={data} refreshMs={revalidate * 1000} />
 		</main>
 	);

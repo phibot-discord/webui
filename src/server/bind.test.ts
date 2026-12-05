@@ -193,7 +193,6 @@ test("unbind never lists users and deletes the token-keyed save", async () => {
 	assert.deepEqual(await unbindAccount("p4"), { ok: true });
 	await new Promise((r) => setTimeout(r, 5));
 	assert.equal(kv.has(kvKey("userToken", "p4")), false);
-	// Keyed by the session token, so it goes even if another account shares it (a refresh recovers that one)
 	assert.equal(kv.has(kvKey("save", TOKEN)), false);
 	assert.equal(
 		log.some((x) => x.startsWith("list:")),

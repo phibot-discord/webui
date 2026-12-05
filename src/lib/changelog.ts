@@ -7,15 +7,13 @@ export type ChangeRelease = { date: string; sections: ChangeSection[] };
 export type Changelog = { version: string; date: string };
 
 export const CHANGELOG: Changelog = {
-	version: "2026-12-04.2",
-	date: "2026-12-04",
+	version: "2026-12-05.2",
+	date: "2026-12-05",
 };
 
 const STORAGE_KEY = "phi-notice:whats-new";
-/** Dispatched on window to open the dialog, as the footer link does */
 export const CHANGELOG_EVENT = "phi:whats-new";
 
-/** `seen` is the version last dismissed; undefined when storage is unavailable, which never opens it by itself */
 export function shouldOpen(
 	seen: string | null | undefined,
 	version = CHANGELOG.version,

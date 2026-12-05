@@ -106,7 +106,6 @@ function infoCopy(locale: PhiLocale): InfoCopy {
 
 export type ChartBox = { w: number; h: number };
 
-// Width right of each plot that holds its max / min labels
 export const CHART_GUTTER = 84;
 
 export type InfoChart = {
@@ -174,7 +173,6 @@ export function fitIntro(
 		.filter(Boolean)
 		.join("\n");
 	if (!plain) return null;
-	// 10% slack: Latin text measures a little narrower than it renders here
 	const width = widthPx * 0.9;
 	for (let px = opts.max; px >= opts.min; px--) {
 		const lines = lineCount(plain, width, px);
@@ -231,7 +229,6 @@ function shortDate(raw: string): string {
 	return raw.split(" ")[0] ?? raw;
 }
 
-// `segs` are [x1%, y1%, x2%, y2%], y measured up from the range minimum; 8 px of headroom
 export function buildChart(
 	segs: unknown,
 	box: ChartBox,

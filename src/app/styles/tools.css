@@ -565,6 +565,30 @@ td > .pg-badge:first-child {
 	font-size: var(--text-lg);
 }
 
+.song-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-3);
+	min-height: var(--tap);
+	margin: 0 0 var(--space-3);
+}
+
+.song-yours-body {
+	min-height: 5.75rem;
+}
+
+@media (min-width: 40em) {
+	.song-yours-body {
+		min-height: 4.25rem;
+	}
+}
+
+.song-section-head h2 {
+	margin: 0;
+}
+
 .song-level {
 	display: inline-flex;
 	align-items: center;
@@ -1145,6 +1169,17 @@ td > .pg-badge:first-child {
 	background: var(--primary-soft);
 }
 
+.guess-board .callout,
+.guess-board-state {
+	display: flex;
+	align-items: center;
+	min-height: 4.125rem;
+}
+
+.guess-page > .lede {
+	min-height: calc(var(--text-md) * var(--leading) * 2);
+}
+
 .ear-clue {
 	margin: var(--space-3) 0;
 	font-weight: 600;
@@ -1542,6 +1577,44 @@ td > .pg-badge:first-child {
 	margin-top: var(--space-5);
 }
 
+.cb-table {
+	min-width: 58rem;
+}
+
+@media (min-width: 64rem) {
+	.cb-table {
+		table-layout: fixed;
+	}
+}
+
+.cb-col-song {
+	width: 26%;
+}
+
+.cb-col-level {
+	width: 4.75rem;
+}
+
+.cb-col-num {
+	width: 5.5rem;
+}
+
+.cb-col-note {
+	width: 7.5rem;
+}
+
+.cb-col-tags {
+	width: 18%;
+}
+
+.cb-col-mine {
+	width: 7.25rem;
+}
+
+.cb-pick {
+	min-width: 10.5rem;
+}
+
 .cb-count {
 	display: flex;
 	flex-wrap: wrap;
@@ -1554,6 +1627,11 @@ td > .pg-badge:first-child {
 
 .cb-count .field-hint {
 	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-picked {
+	font-variant-numeric: tabular-nums;
 }
 
 .cb-count-actions {
@@ -1658,6 +1736,19 @@ td > .pg-badge:first-child {
 	margin-bottom: var(--space-4);
 }
 
+.timing-tempo[data-inactive] {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.timing-hint {
+	min-height: calc(var(--text-xs) * var(--leading) * 2);
+}
+
+.timing-result {
+	font-variant-numeric: tabular-nums;
+}
+
 .timing-pad {
 	display: grid;
 	place-items: center;
@@ -1691,6 +1782,7 @@ td > .pg-badge:first-child {
 	margin: var(--space-4) 0 var(--space-2);
 	font-size: var(--text-2xl);
 	font-weight: 700;
+	font-variant-numeric: tabular-nums;
 }
 
 .tier-board > .field {
@@ -1793,8 +1885,11 @@ td > .pg-badge:first-child {
 }
 
 .tier-meta {
+	overflow: hidden;
 	color: var(--muted);
 	font-size: var(--text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .tier-tray {

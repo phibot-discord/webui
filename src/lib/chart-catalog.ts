@@ -2,13 +2,11 @@ import type { ChartCell, ChartSummary } from "@/server/charts";
 
 export type { ChartCell, ChartSummary } from "@/server/charts";
 
-// SP is the 4/1 specials' level; the scored catalog never has it
 export const CHART_LEVELS = ["EZ", "HD", "IN", "AT", "SP"] as const;
 export type ChartLevel = (typeof CHART_LEVELS)[number];
 
 export type ChartRef = { id: string; rank: ChartLevel };
 
-/** A catalog id without its `.0`, as file names and stems have it */
 export function bareId(id: string): string {
 	return id.replace(/\.0$/, "");
 }
@@ -25,7 +23,6 @@ export function inGameSongs(list: readonly ChartSummary[]): ChartSummary[] {
 }
 
 const SCORED_LEVELS: readonly string[] = ["EZ", "HD", "IN", "AT"];
-// Any level a track folder ships a chart for, as phi-unpackd names it (EZ…AT, Legacy, EZ_Error…)
 const PACK_LEVEL = /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;
 
 export type PackLevel = string;
@@ -43,15 +40,12 @@ export function isChartId(v: string): boolean {
 	return true;
 }
 
-/** A pack the song list does not offer: Legacy, or a chart only an unlock plays */
 export function isExtraPackLevel(v: string): boolean {
 	return isPackLevel(v) && !SCORED_LEVELS.includes(v);
 }
 
-/** `base` colours a level that starts with one of EZ…SP; others get the neutral chip */
 export type PackLevelName = { base?: ChartLevel; tag: string; label: string };
 
-/** `EZ_Error` → EZ coloured, labelled "EZ Error"; `Legacy` → neutral, "Legacy" */
 export function packLevelName(level: string): PackLevelName | undefined {
 	if (!isPackLevel(level)) return undefined;
 	const [head = "", ...rest] = level.split("_");
@@ -71,12 +65,10 @@ const CATALOG_URL: Record<CatalogKind, string> = {
 
 const pending: Partial<Record<CatalogKind, Promise<ChartSummary[]>>> = {};
 
-/** `fools` adds the 4/1 specials, which have no constant: never for scoring */
 export function loadChartCatalog(
 	slot: CatalogKind = "scored",
 ): Promise<ChartSummary[]> {
 	if (!pending[slot]) {
-		// Honor the response's Cache-Control (max-age=300) and ETag revalidation afterwards
 		pending[slot] = fetch(CATALOG_URL[slot])
 			.then(async (res) => {
 				if (!res.ok) throw new Error(`charts ${res.status}`);
@@ -90,7 +82,6 @@ export function loadChartCatalog(
 	return pending[slot];
 }
 
-/** The constant, or the label a chart without one carries */
 export function cellLabel(cell: ChartCell): string {
 	return cell[2] ?? cell[0].toFixed(1);
 }

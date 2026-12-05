@@ -11,7 +11,7 @@ import { tapWaitNdjson } from "@/server/tap-stream";
 export const maxDuration = 180;
 
 export async function POST(
-	_request: Request,
+	request: Request,
 	ctx: { params: Promise<{ slot: string }> },
 ) {
 	const slot = asSlot((await ctx.params).slot);
@@ -34,5 +34,5 @@ export async function POST(
 		}
 		if ("error" in peeked) return localizedBindError(peeked);
 		return Response.json(peeked);
-	});
+	}, request);
 }

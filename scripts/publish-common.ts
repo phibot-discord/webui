@@ -1,4 +1,3 @@
-// Helpers shared by the publish-* scripts
 import { poolAll } from "../src/server/pool";
 
 type Note = { type: number };
@@ -12,7 +11,6 @@ export function countNotes(chart: { judgeLineList?: Line[] }): number {
 	return n;
 }
 
-/** info.txt is one field per line */
 export const oneLine = (s: string | null | undefined) =>
 	(s ?? "").replace(/\s*\n\s*/g, " ").trim();
 
@@ -30,7 +28,6 @@ export async function uploadTree(
 	if (!r2WriteReady()) throw new Error("R2 write is not configured");
 	const put = async ([name, file]: [string, TreeFile]) => {
 		const key = `${prefix}/${name}`;
-		// 15 min, not cfFetch's 12 s: a pack on a slow uplink takes longer
 		await putR2Object(key, Buffer.from(file.body), file.type, {
 			timeoutMs: 15 * 60 * 1000,
 		});
@@ -42,6 +39,5 @@ export async function uploadTree(
 		4,
 		put,
 	);
-	// The manifest goes last: the site only lists what it names
 	for (const entry of entries.filter(isIndex)) await put(entry);
 }

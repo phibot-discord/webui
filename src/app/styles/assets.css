@@ -110,9 +110,16 @@
 }
 
 .asset-kind-count {
+	display: inline-block;
+	min-width: 4ch;
+	text-align: end;
 	font-variant-numeric: tabular-nums;
 	font-weight: 400;
 	opacity: 0.85;
+}
+
+.asset-kind-count[data-pending] {
+	visibility: hidden;
 }
 
 @media (hover: hover) {
@@ -179,6 +186,10 @@
 .asset-failed svg {
 	flex: none;
 	color: var(--danger);
+}
+
+.asset-state {
+	min-height: 19rem;
 }
 
 .asset-loading {
@@ -306,8 +317,11 @@
 
 .asset-preview-img {
 	display: block;
+	width: 100%;
+	min-height: 12rem;
 	max-width: 100%;
 	max-height: 70dvh;
+	aspect-ratio: 16 / 9;
 	object-fit: contain;
 	background: var(--bg);
 	border-radius: var(--radius);

@@ -4,17 +4,12 @@ import { isTapUserId } from "./auth-tickets";
 import { getDataHost } from "./data-host";
 import { logger } from "./logger";
 
-/** Header avatars, served from this site: TapTap's CDN refuses another site as the referrer */
-
-/** Discord user → the Discord avatar its Discord sign-in carried */
 const DISCORD_AVATAR = (discordId: string) =>
 	kvKey("webDiscordAvatar", discordId);
-/** Avatar image by source URL. Both CDNs put the avatar's hash in the URL */
 const AVATAR_IMAGE = (src: string) => kvKey("webAvatarImage", sourceHash(src));
 const AVATAR_TTL_MS = 30 * 24 * 3600_000;
 const FETCH_TIMEOUT_MS = 8_000;
 const MAX_BYTES = 256 * 1024;
-/** Raster only: an SVG served from this origin could run script */
 const IMAGE_TYPES = /^image\/(png|jpeg|gif|webp)$/;
 const DISCORD_CDN = "cdn.discordapp.com";
 const TAP_CDN = /(^|\.)tapimg\.(com|net)$/;
@@ -44,13 +39,11 @@ function isAvatarSource(src: string | null | undefined): src is string {
 	return host === DISCORD_CDN || TAP_CDN.test(host || "");
 }
 
-/** What the header loads for a session's avatar; the version changes with the source */
 export function avatarPath(src: string | null | undefined): string | undefined {
 	if (!isAvatarSource(src)) return;
 	return `/api/me/avatar?v=${sourceHash(src).slice(0, 12)}`;
 }
 
-/** Keeps a Discord session's avatar for TapTap sign-ins; `replace: false` only fills a gap. Never throws */
 export async function rememberDiscordAvatar(
 	discordId: string,
 	src: string | null | undefined,
@@ -69,7 +62,6 @@ export async function rememberDiscordAvatar(
 	}
 }
 
-/** The avatar a TapTap sign-in shows: the user's Discord one when known, else TapTap's */
 export async function signInAvatar(
 	userId: string,
 	tapAvatar: string | undefined,
@@ -85,23 +77,19 @@ export async function signInAvatar(
 
 async function fetchAvatar(src: string): Promise<AvatarImage | undefined> {
 	const url = new URL(src);
-	// The header shows 28 px
 	if (url.hostname === DISCORD_CDN) url.searchParams.set("size", "64");
 	try {
-		// No referrer from here, which is all TapTap's CDN asks; block redirects to prevent SSRF
 		const res = await fetch(url, {
 			redirect: "manual",
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		const type = res.headers.get("content-type")?.split(";")[0]?.trim() || "";
-		// A declared size over the cap is refused before the body is buffered
 		const size = Number(res.headers.get("content-length"));
 		if (!res.ok || !IMAGE_TYPES.test(type) || size > MAX_BYTES) {
 			await res.body?.cancel().catch(() => undefined);
 			logger.warn(`avatar fetch ${res.status} ${type || "-"}`);
 			return;
 		}
-		// Stream with hard cap so chunked responses without Content-Length cannot OOM
 		if (!res.body) return;
 		const reader = res.body.getReader();
 		const chunks: Uint8Array[] = [];
@@ -126,7 +114,6 @@ async function fetchAvatar(src: string): Promise<AvatarImage | undefined> {
 	}
 }
 
-/** The image for a session's avatar: from KV, else fetched once and kept a month */
 export async function avatarImage(
 	src: string | null | undefined,
 ): Promise<AvatarImage | undefined> {
@@ -137,9 +124,7 @@ export async function avatarImage(
 		try {
 			const kept = JSON.parse(raw) as { type: string; data: string };
 			return { type: kept.type, body: Buffer.from(kept.data, "base64") };
-		} catch {
-			/* refetch below */
-		}
+		} catch {}
 	}
 	const image = await fetchAvatar(src);
 	if (!image) return;

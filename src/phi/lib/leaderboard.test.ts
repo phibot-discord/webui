@@ -32,7 +32,6 @@ function queriesOf(call: Call | undefined) {
 	return (call?.body.queries ?? []) as { songId: string; acc: number }[];
 }
 
-/** A fake phib19: answers allAccRank with betterCount = 100 − ⌊acc⌋, totalCount 1000 */
 function fakePhib19(
 	opts: {
 		status?: number;
@@ -135,7 +134,6 @@ test("acc is clamped to [0, 100] and nudged by ε below 100", () => {
 });
 
 test("placeUser: strictly-better count + 1 below 100, AP is #1 tied with the AP group", () => {
-	// Rrhar'il AT at 99.5 %: 3,610 records are better, of 70,387
 	const p = placeUser(99.5, { better: 3610, total: 70387 });
 	assert.deepEqual(
 		{ rank: p?.rank, of: p?.of, tied: p?.tied, ap: p?.ap },
@@ -148,7 +146,6 @@ test("placeUser: strictly-better count + 1 below 100, AP is #1 tied with the AP 
 	assert.ok(Math.abs((ap?.percent ?? 0) - (2033 / 70388) * 100) < 1e-9);
 	assert.equal(placeUser(98, { better: 0, total: 0 }), null);
 	assert.equal(placeUser(98, null), null);
-	// More "better" than records (a race between counts) never ranks past the end
 	assert.equal(placeUser(10, { better: 12, total: 10 })?.rank, 11);
 });
 
@@ -186,7 +183,6 @@ test("normalizeAccRank reads the one-dimension array and the {all,b30} object", 
 		q.slice(0, 1),
 	);
 	assert.deepEqual(two?.b30, [{ better: 1, total: 10 }]);
-	// totalCount 0 is a real "none"; a shifted row is not trusted (null: asked again soon)
 	assert.deepEqual(
 		normalizeAccRank(
 			[
@@ -362,7 +358,6 @@ test("rankRows keeps one KV blob per row set (no owner) and answers repeats from
 	assert.match(kv.sets[0]!, /^phi:lb:rank:v2:[0-9a-f]{32}$/);
 	await rankRows(rows, { db: kv.db }, { post: fake.post, known });
 	assert.equal(fake.calls.length, 1);
-	// Another instance: memory is empty, the blob in KV answers
 	resetLeaderboardForTest();
 	const again = await rankRows(rows, { db: kv.db }, { post: fake.post, known });
 	assert.equal(fake.calls.length, 1);
@@ -529,7 +524,6 @@ test("the rank blob is written as soon as a chunk lands, not only when the job e
 	const ok = fakePhib19();
 	let n = 0;
 	let release: (() => void) | undefined;
-	// The second chunk hangs (a function about to be frozen); the first answers
 	const post = async (path: string, body: unknown) => {
 		if (++n === 2) await new Promise<void>((r) => (release = r));
 		return ok.post(path, body);
@@ -615,7 +609,6 @@ test("a full local queue is busy, not a phib19 failure: nothing is cached and th
 			body: { data: { AT: { total: 1, apCount: 0, fcCount: 0 } } },
 		};
 	};
-	// 4 in flight + 48 waiting fill the allAccRank/songApFcCount gate
 	const fillers = Array.from({ length: 52 }, (_, i) =>
 		songApFc(`hold${i}`, {}, { post: hold, known }),
 	);
@@ -636,11 +629,9 @@ test("a full local queue is busy, not a phib19 failure: nothing is cached and th
 		);
 		assert.equal(fake.calls.length, 0);
 	} finally {
-		// The gate is module-wide: drain it even when an assertion fails
 		release();
 		await Promise.all(fillers);
 	}
-	// Neither the row set nor the endpoint is held back once the queue drains
 	const again = await rankRows(rows, {}, { post: fake.post, known });
 	assert.equal(fake.calls.length, 1);
 	assert.equal(again.error, undefined);
@@ -711,12 +702,10 @@ test("summarizeBoard counts AP by score, FC including AP, and bins the non-AP re
 	assert.equal(b.q.length, 201);
 	assert.equal(b.q[0], 100);
 	assert.equal(b.q[200], round4(99.9 - 96 * 0.1));
-	// 95 % of non-AP records are ≥ ~90.7 %: 40 bins of 0.25 from 90 to 100
 	assert.equal(b.hist.step, 0.25);
 	assert.equal(b.hist.lo, 90);
 	assert.equal(b.hist.bins.length, 40);
 	assert.equal(b.hist.bins.reduce((s, n) => s + n, 0) + b.hist.below, 98);
-	// [99.75, 100): the non-AP "100", 99.9 and 99.8
 	assert.equal(b.hist.bins[39], 3);
 });
 

@@ -1188,8 +1188,6 @@ export function TunnelsPanel({
 			</div>
 		</aside>
 	);
-	const setupFirst = Boolean(listing) && running.length === 0;
-
 	return (
 		<div className="tn">
 			{back}
@@ -1300,9 +1298,11 @@ export function TunnelsPanel({
 						) : null}
 					</div>
 					{loadError ? (
-						<NoteLine note={{ ok: false, text: loadError }} />
+						<div className="tn-list tn-state-box">
+							<NoteLine note={{ ok: false, text: loadError }} />
+						</div>
 					) : !listing ? (
-						<Skeleton rows={2} label={t.loading} />
+						<Skeleton rows={1} label={t.loading} />
 					) : (
 						<ul className="tn-list">
 							{running.length ? null : (
@@ -1358,8 +1358,6 @@ export function TunnelsPanel({
 					)}
 				</section>
 
-				{setupFirst ? setup : null}
-
 				<section
 					className="tn-section tn-backups"
 					aria-labelledby={`${ids}-backups`}
@@ -1369,7 +1367,9 @@ export function TunnelsPanel({
 						<p className="tn-section-lede">{t.backupsBody}</p>
 					</div>
 					{backups === undefined ? (
-						loadError ? null : (
+						loadError ? (
+							<p className="tn-list tn-blank">{t.unavailable}</p>
+						) : (
 							<Skeleton rows={1} label={t.loading} />
 						)
 					) : backups === null ||
@@ -1445,7 +1445,7 @@ export function TunnelsPanel({
 					{revokeNote ? <NoteLine note={revokeNote} /> : null}
 				</section>
 
-				{setupFirst ? null : setup}
+				{setup}
 			</div>
 		</div>
 	);

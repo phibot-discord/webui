@@ -196,7 +196,6 @@ test("card fetches revalidate with the browser cache instead of bypassing it", a
 	const orig = globalThis.fetch;
 	globalThis.fetch = (async (_src: string, init?: RequestInit) => {
 		seen.push(init?.cache ?? "default");
-		// What the browser hands back after a 304: the stored body, the 304's stats
 		return new Response(new Uint8Array([7]), {
 			headers: {
 				"content-type": "image/jpeg",
@@ -425,7 +424,6 @@ test("CacheStorage remembers streamed ETag and serves cached bytes on 304 withou
 	try {
 		const first = await loadCardBlob("/api/card/b30?_=cs");
 		assert.equal(first.stats?.cache, "miss");
-		// Wait a tick for async CacheStorage write
 		await new Promise((r) => setTimeout(r, 15));
 		clearCardBlobs();
 		const second = await loadCardBlob("/api/card/b30?_=cs");
@@ -483,7 +481,6 @@ test("Phira card fetches use progress/direct headers, CacheStorage, and report 3
 			inm: h.get("if-none-match"),
 		});
 		if (h.get("if-none-match") === '"phira-etag"') {
-			// Even if x-phi-stats is omitted on a 304, client still reports browser cache hit
 			return new Response(null, {
 				status: 304,
 				headers: { etag: '"phira-etag"' },
@@ -538,6 +535,85 @@ test("redirected card responses without x-phi-stats report R2 cache hit instead 
 		assert.equal(cardSource(out.stats!), "r2");
 	} finally {
 		globalThis.fetch = origFetch;
+		resetCardFetchCacheForTest();
+	}
+});
+
+test("Phira community card fetches use progress/direct headers, CacheStorage, and 304 revalidation", async () => {
+	resetCardFetchCacheForTest();
+	const { paintStream } = await import("@/server/card-stream");
+	const { CARD_DIRECT_HEADER, CARD_PROGRESS_HEADER } = await import(
+		"./card-progress"
+	);
+	const { cardSource } = await import("./card-stats");
+	const origFetch = globalThis.fetch;
+	const origCaches = globalThis.caches;
+	const store = new Map<string, Response>();
+	const fakeCache = {
+		match: async (k: string) => store.get(k)?.clone(),
+		put: async (k: string, v: Response) => {
+			store.set(k, v.clone());
+		},
+		keys: async () => [...store.keys()].map((url) => ({ url })),
+		delete: async (k: string | { url: string }) =>
+			store.delete(typeof k === "string" ? k : k.url),
+	};
+	(globalThis as Record<string, unknown>).caches = {
+		open: async () => fakeCache,
+		delete: async () => {
+			store.clear();
+			return true;
+		},
+	};
+	const seen: Array<{
+		progress: string | null;
+		direct: string | null;
+		inm: string | null;
+	}> = [];
+	globalThis.fetch = (async (
+		_input: string | URL | Request,
+		init?: RequestInit,
+	) => {
+		const h = new Headers(init?.headers);
+		seen.push({
+			progress: h.get(CARD_PROGRESS_HEADER),
+			direct: h.get(CARD_DIRECT_HEADER),
+			inm: h.get("if-none-match"),
+		});
+		if (h.get("if-none-match") === '"comm-etag"') {
+			return new Response(null, {
+				status: 304,
+				headers: { etag: '"comm-etag"' },
+			});
+		}
+		const s = paintStream();
+		const res = s.response();
+		s.done({
+			bytes: new Uint8Array([4, 5, 6]),
+			etag: "comm-etag",
+			mime: "image/webp",
+			stats: { cache: "miss", cacheMs: 2, totalMs: 300 },
+		});
+		return res;
+	}) as typeof fetch;
+	try {
+		const first = await loadCardBlob("/api/phira-community/card/b30?locale=zh");
+		assert.equal(first.stats?.cache, "miss");
+		await new Promise((r) => setTimeout(r, 15));
+		clearCardBlobs();
+		const second = await loadCardBlob(
+			"/api/phira-community/card/b30?locale=zh",
+		);
+		assert.equal(second.stats?.cache, "hit");
+		assert.equal(second.stats?.revalidated, true);
+		assert.equal(cardSource(second.stats!), "browser");
+		assert.deepEqual(seen, [
+			{ progress: "1", direct: "1", inm: null },
+			{ progress: "1", direct: "1", inm: '"comm-etag"' },
+		]);
+	} finally {
+		globalThis.fetch = origFetch;
+		(globalThis as Record<string, unknown>).caches = origCaches;
 		resetCardFetchCacheForTest();
 	}
 });

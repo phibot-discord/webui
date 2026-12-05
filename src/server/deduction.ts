@@ -17,7 +17,6 @@ const manifest = jsonLoader(
 	null as Deduction | null,
 );
 
-/** The replay with its files as public URLs; undefined when the manifest or the first picture is missing */
 export async function buildDeduction(
 	link: ObjectUrl,
 ): Promise<DeductionView | undefined> {

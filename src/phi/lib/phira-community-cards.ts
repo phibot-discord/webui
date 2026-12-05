@@ -235,7 +235,6 @@ export async function buildPhiraCommunityB19Card(
 		modeLabel = t.x30Mode;
 	}
 
-	// Collect all displayed entries to prefetch illustrations in parallel
 	const displayed: CommunityPlayEntry[] = [];
 	if (phiEntries) {
 		for (const p of phiEntries) {
@@ -244,7 +243,6 @@ export async function buildPhiraCommunityB19Card(
 	}
 	for (const e of listEntries) displayed.push(e);
 
-	// Self-heal missing Phira chart metadata (e.g. if sync missed a chunk) for displayed entries
 	let metaFailed = 0;
 	if (opts.fetchMissingCharts) {
 		const missingIds = [
@@ -283,7 +281,7 @@ export async function buildPhiraCommunityB19Card(
 	}
 
 	const phiraImgReqs: PhiraImageRequest[] = [];
-	if (snapshot.user.avatar) {
+	if (snapshot.user.avatar && isAllowedPhiraImageUrl(snapshot.user.avatar)) {
 		phiraImgReqs.push({ url: snapshot.user.avatar, thumb: false });
 	}
 	const offlineCoverUrls: string[] = [];
@@ -299,10 +297,11 @@ export async function buildPhiraCommunityB19Card(
 	}
 
 	const [phiraImgs, offlineImgs] = await Promise.all([
-		prefetchPhiraImages(phiraImgReqs),
-		prefetchSuonasiOfflineCovers(offlineCoverUrls),
+		prefetchPhiraImages(phiraImgReqs, { ref: true }),
+		prefetchSuonasiOfflineCovers(offlineCoverUrls, { ref: true }),
 	]);
-	const imagesFailed = phiraImgs.failed + offlineImgs.failed + metaFailed;
+	const imagesFailed =
+		phiraImgs.transientFailed + offlineImgs.transientFailed + metaFailed;
 
 	const avatarSrc = snapshot.user.avatar
 		? (phiraImgs.map.get(phiraImageKey(snapshot.user.avatar, false)) ?? "")
@@ -425,7 +424,7 @@ export async function buildPhiraCommunityB19Card(
 			excludePhi: Boolean(phi && excludePhi),
 		}),
 		b30Analysis,
-		renderPartial: imagesFailed > 0 || snapshot.partial === true,
+		renderPartial: imagesFailed > 0,
 		missing: [],
 		externalMs: 0,
 	};

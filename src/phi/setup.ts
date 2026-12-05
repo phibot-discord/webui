@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { artFactories } from "@/phi/art-compiled";
 import { type CardKind, isCardKind } from "@/server/card-kinds";
 import { applyIllPaths, hydrateIlls } from "@/server/ill";
 import { logger } from "@/server/logger";
@@ -21,6 +22,17 @@ function cssLink(file: string) {
 
 function artPages(htmlRoot: string): { app: string; tpl: string }[] {
 	const out: { app: string; tpl: string }[] = [];
+	const seen = new Set<string>();
+	const add = (app: string, tpl: string) => {
+		const key = `${app}/${tpl}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		out.push({ app, tpl });
+	};
+	for (const key of Object.keys(artFactories)) {
+		const m = /^([^/]+)\/([^/]+)\.art$/.exec(key);
+		if (m?.[1] && m[2]) add(m[1], m[2]);
+	}
 	let dirs: string[] = [];
 	try {
 		dirs = readdir(htmlRoot);
@@ -32,11 +44,9 @@ function artPages(htmlRoot: string): { app: string; tpl: string }[] {
 		try {
 			if (!stat(dir).isDirectory()) continue;
 			for (const f of readdir(dir)) {
-				if (f.endsWith(".art")) out.push({ app, tpl: f.slice(0, -4) });
+				if (f.endsWith(".art")) add(app, f.slice(0, -4));
 			}
-		} catch {
-			/* skip */
-		}
+		} catch {}
 	}
 	return out;
 }
@@ -55,7 +65,6 @@ const TEMPLATE_MAX_RATIO: Record<string, number> = {
 	update: 3,
 };
 
-/** Variant layouts get variant-base.css plus their own <tpl>.css; the classic templates link their own */
 function polishVariantHtml(html: string, tpl: string) {
 	let out = html.replace(/<title>[^<]*<\/title>/gi, "<title>phi</title>");
 	out = out.replace(/<script\b[\s\S]*?<\/script>/gi, "");
@@ -77,9 +86,10 @@ export async function setupPhi(
 ): Promise<{ catalog: Catalog }> {
 	const resources = app.config.paths.phiResources;
 	const fontDir = join(resources, "html/common/font");
-	await app.fonts.fromDir(fontDir, PHI_FONT_FILES);
-
-	await ensureSongInfo();
+	await Promise.all([
+		app.fonts.fromDir(fontDir, PHI_FONT_FILES),
+		ensureSongInfo(),
+	]);
 	const catalog = new Catalog(resources);
 	logger.ok(`phi catalog: ${catalog.size} songs`);
 

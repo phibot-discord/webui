@@ -1257,10 +1257,22 @@
 	}
 }
 
+.tn-blank,
+.tn-state-box {
+	display: flex;
+	align-items: center;
+	min-height: 4.625rem;
+	padding: var(--space-4) var(--space-5);
+}
+
 .tn-blank {
-	padding: var(--space-6) var(--space-5);
+	justify-content: center;
 	color: var(--muted);
 	text-align: center;
+}
+
+.tn-state-box .tn-note {
+	margin: 0;
 }
 
 .tn-saves .tn-row + .tn-row {

@@ -471,6 +471,33 @@ function StageBody({
 					) : null}
 				</div>
 				<div className="card-actions">
+					{canShare ? (
+						<button
+							type="button"
+							className="btn btn-ghost"
+							aria-disabled={!readyFile || undefined}
+							onClick={() => void share()}
+						>
+							<ShareNetwork aria-hidden="true" size={18} />
+							<span className="btn-label">{m.card.share}</span>
+						</button>
+					) : null}
+					{loaded ? (
+						<a className="btn btn-ghost" href={loaded.url} download={filename}>
+							<DownloadSimple aria-hidden="true" size={18} />
+							<span className="btn-label">{m.card.download}</span>
+						</a>
+					) : (
+						<button
+							type="button"
+							className="btn btn-ghost"
+							aria-disabled="true"
+						>
+							<DownloadSimple aria-hidden="true" size={18} />
+							<span className="btn-label">{m.card.download}</span>
+						</button>
+					)}
+					<span className="card-actions-sep" aria-hidden="true" />
 					<button
 						type="button"
 						className="btn btn-ghost card-view-action"
@@ -506,33 +533,6 @@ function StageBody({
 							<span className="btn-label">{m.card.original}</span>
 						</button>
 					)}
-					<span className="card-actions-sep" aria-hidden="true" />
-					{loaded ? (
-						<a className="btn btn-ghost" href={loaded.url} download={filename}>
-							<DownloadSimple aria-hidden="true" size={18} />
-							<span className="btn-label">{m.card.download}</span>
-						</a>
-					) : (
-						<button
-							type="button"
-							className="btn btn-ghost"
-							aria-disabled="true"
-						>
-							<DownloadSimple aria-hidden="true" size={18} />
-							<span className="btn-label">{m.card.download}</span>
-						</button>
-					)}
-					{canShare ? (
-						<button
-							type="button"
-							className="btn btn-ghost"
-							aria-disabled={!readyFile || undefined}
-							onClick={() => void share()}
-						>
-							<ShareNetwork aria-hidden="true" size={18} />
-							<span className="btn-label">{m.card.share}</span>
-						</button>
-					) : null}
 				</div>
 			</div>
 			{actionError ? (

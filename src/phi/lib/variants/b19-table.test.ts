@@ -130,7 +130,6 @@ test("peerAvg parses every attachB19AccAvg format into one line", () => {
 	});
 	assert.equal(peerAvg("BAvg: 99.5%", 99)?.dir, "down");
 	assert.equal(peerAvg("BAvg: 99%", 99)?.dir, "up");
-	// A bare number is accepted too
 	assert.equal(peerAvg(98.5, 99)?.text, "98.5000%");
 	assert.deepEqual(peerAvg("Top 12.34% / 5.67%", 99), {
 		dir: "",
@@ -463,7 +462,6 @@ test("analysisView sizes bars in px and pads sparse histograms", () => {
 		{ hasPhi: false, copy: en, t: enT },
 	);
 	assert.ok(sparse);
-	// Padded to the 30 rows the x30 table holds above the Overflow line
 	assert.equal(sparse.bars.length, 30);
 	assert.deepEqual(
 		sparse.bars.slice(0, 3).map((b) => [b.cls, b.label, b.h]),

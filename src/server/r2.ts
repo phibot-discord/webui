@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { refreshedVersion } from "@/lib/asset-refresh";
 import { changesInPlace, publicAssetUrl } from "@/lib/assets";
 import { evictOldest } from "@/phi/lib/lru";
@@ -48,7 +49,6 @@ function rememberMissing(key: string, bucket = r2Config().bucket) {
 	evictOldest(missing, MISSING_MAX);
 }
 
-/** `token`: the visitor's Refresh files token, for links a page renders (asset-links.ts) */
 export function publicObjectUrl(
 	key: string,
 	cfg = r2Config(),
@@ -59,14 +59,27 @@ export function publicObjectUrl(
 	return publicAssetUrl(cfg.publicBase, key, refreshedVersion(version, token));
 }
 
+const r2ErrorScope = new AsyncLocalStorage<{ lastError?: number }>();
 let lastReadError: number | undefined;
 
+export function withR2ErrorScope<T>(fn: () => Promise<T>): Promise<T> {
+	return r2ErrorScope.run({}, fn);
+}
+
 function recordR2Error() {
-	lastReadError = performance.now();
+	const now = performance.now();
+	const scoped = r2ErrorScope.getStore();
+	if (scoped) {
+		scoped.lastError = now;
+		return;
+	}
+	lastReadError = now;
 }
 
 export function r2ErrorSince(t: number): boolean {
-	return lastReadError !== undefined && lastReadError >= t;
+	const scoped = r2ErrorScope.getStore();
+	const ts = scoped ? scoped.lastError : lastReadError;
+	return ts !== undefined && ts >= t;
 }
 
 export function resetR2ErrorForTest() {
@@ -101,11 +114,9 @@ async function readApi(
 	return undefined;
 }
 
-/** After a public-domain failure, use the API until then */
 let publicBrokenUntil = 0;
 const PUBLIC_RETRY_MS = 60_000;
 
-/** The edge copy is trusted only under a versioned link; in-place data and unknown keys go through the API */
 export function readsViaEdge(key: string, api: boolean): boolean {
 	if (!api) return true;
 	return !changesInPlace(key) && Boolean(assetVersion(key));
@@ -116,7 +127,6 @@ async function viaEdge(key: string, api: boolean): Promise<boolean> {
 	return readsViaEdge(key, api);
 }
 
-/** `false`: absent (404); `undefined`: unknown or error */
 async function loadR2Object(
 	key: string,
 	fresh: boolean,
@@ -130,7 +140,6 @@ async function loadR2Object(
 			if (Buffer.isBuffer(pub) || pub === false) return pub;
 		} catch (err) {
 			recordR2Error();
-			// Requests already in flight all fail together; report the outage once
 			if (Date.now() >= publicBrokenUntil) {
 				logger.warn(
 					`r2 public paused ${PUBLIC_RETRY_MS / 1000}s: ${err instanceof Error ? err.message : err}`,
@@ -151,7 +160,6 @@ async function openStream(
 	url: string,
 	headers?: Record<string, string>,
 ): Promise<R2Stream | false | undefined> {
-	// fetch inflates a compressed body: ask for the stored bytes, and drop the length if they still come encoded
 	const res = await cfFetch(url, {
 		headers: { ...headers, "Accept-Encoding": "identity" },
 		stream: true,
@@ -177,7 +185,6 @@ async function openStream(
 	return undefined;
 }
 
-/** Piped, not buffered, so large objects (Phira packs) escape the 4.5 MB function body limit */
 export async function streamR2Object(
 	key: string,
 ): Promise<R2Stream | undefined> {
@@ -285,7 +292,6 @@ export async function deleteR2Object(
 	if (!res.ok && res.status !== 404) await cfFail(res, `R2 DELETE ${k}`);
 }
 
-/** One object through the API, uncached: for a private bucket. Undefined when it is absent or the read fails */
 export async function readPrivateR2Object(
 	key: string,
 	cfg: R2Config,

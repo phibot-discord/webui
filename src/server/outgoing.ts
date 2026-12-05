@@ -1,4 +1,10 @@
 import {
+	lookup as dnsLookup,
+	type LookupAddress,
+	type LookupOptions,
+} from "node:dns";
+import { isIP } from "node:net";
+import {
 	Agent,
 	type Dispatcher,
 	type HeadersInit,
@@ -7,6 +13,83 @@ import {
 	type RequestInit as UndiciRequestInit,
 	fetch as undiciFetch,
 } from "undici";
+
+function isPrivateIpv4(ip: string): boolean {
+	const parts = ip.split(".").map(Number);
+	if (
+		parts.length !== 4 ||
+		parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+	)
+		return true;
+	const [a = 0, b = 0, c = 0] = parts;
+	if (a === 0 || a === 10 || a === 127) return true;
+	if (a === 100 && b >= 64 && b <= 127) return true;
+	if (a === 169 && b === 254) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+	if (a === 192 && b === 168) return true;
+	if (a === 198 && (b === 18 || b === 19)) return true;
+	if (a >= 224) return true;
+	return false;
+}
+
+export function isPrivateIp(raw: string): boolean {
+	const ip =
+		raw
+			.trim()
+			.replace(/^\[|\]$/g, "")
+			.split("%")[0] ?? "";
+	const v = isIP(ip);
+	if (v === 4) return isPrivateIpv4(ip);
+	if (v !== 6) return true;
+	const low = ip.toLowerCase();
+	if (low === "::" || low === "::1") return true;
+	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(low);
+	if (mapped?.[1]) return isPrivateIpv4(mapped[1]);
+	const hexMapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(low);
+	if (hexMapped?.[1] && hexMapped[2]) {
+		const hi = Number.parseInt(hexMapped[1], 16);
+		const lo = Number.parseInt(hexMapped[2], 16);
+		return isPrivateIpv4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`);
+	}
+	const head = low.split(":")[0] || "0";
+	const first = Number.parseInt(head, 16);
+	if (!Number.isFinite(first)) return true;
+	if ((first & 0xfe00) === 0xfc00) return true;
+	if ((first & 0xffc0) === 0xfe80) return true;
+	if ((first & 0xff00) === 0xff00) return true;
+	if (first === 0x0064 && low.startsWith("64:ff9b:")) return true;
+	return false;
+}
+
+export function safePublicLookup(
+	hostname: string,
+	options: LookupOptions,
+	callback: (
+		err: NodeJS.ErrnoException | null,
+		address: string | LookupAddress[],
+		family?: number,
+	) => void,
+) {
+	dnsLookup(hostname, options, (err, address, family) => {
+		if (err) {
+			callback(err, "");
+			return;
+		}
+		const list = Array.isArray(address)
+			? address.map((a) => a.address)
+			: [address];
+		if (!list.length || list.some((ip) => isPrivateIp(ip))) {
+			const blocked = Object.assign(
+				new Error(`private IP refused for ${hostname}`),
+				{ code: "ERR_PRIVATE_IP" },
+			);
+			callback(blocked, "");
+			return;
+		}
+		callback(null, address, family);
+	});
+}
 
 export const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -20,18 +103,28 @@ export function socketTimeouts(
 	};
 }
 
-/** Undici ALPN-h2 against TapTap closes the stream with NGHTTP2_PROTOCOL_ERROR */
 export const outgoingAgentDefaults = { allowH2: false as const };
 
-/** Longest Retry-After the retry interceptor waits; past that the caller sees the 429/5xx */
 export const RETRY_AFTER_CAP_MS = 2_000;
 
-/** `"status"`: only 429/5xx here, tapFetch retries the rest; `false`: cfFetch does every retry */
 export function outgoingAgent(
 	opts?: ConstructorParameters<typeof Agent>[0],
-	{ retry = true }: { retry?: boolean | "status" } = {},
+	{
+		retry = true,
+		blockPrivateIps = false,
+	}: { retry?: boolean | "status"; blockPrivateIps?: boolean } = {},
 ): Dispatcher {
-	const agent = new Agent({ ...outgoingAgentDefaults, ...opts });
+	const connect = blockPrivateIps
+		? {
+				...(typeof opts?.connect === "object" ? opts.connect : {}),
+				lookup: safePublicLookup,
+			}
+		: opts?.connect;
+	const agent = new Agent({
+		...outgoingAgentDefaults,
+		...opts,
+		...(connect !== undefined ? { connect } : {}),
+	});
 	if (!retry) return agent;
 	return agent.compose(
 		interceptors.retry({
@@ -65,7 +158,6 @@ export type OutgoingInit = {
 	redirect?: "follow" | "manual";
 };
 
-/** undici's fetch: Next's drops `dispatcher`, `request()` is RST by TapTap, Node `FormData` is stringified */
 export async function outgoingFetch(
 	url: string | URL,
 	init: OutgoingInit = {},

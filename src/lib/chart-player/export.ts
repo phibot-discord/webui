@@ -122,7 +122,8 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 		: null;
 	if (audio) output.addAudioTrack(audio);
 	try {
-		const sound = audio ? await mix(job) : null;
+		const soundJob = audio ? mix(job) : null;
+		soundJob?.catch(() => undefined);
 		stopped(job.signal);
 		await output.start();
 		const total = Math.max(1, Math.ceil(job.duration * job.fps));
@@ -142,7 +143,11 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 			await video.add(pos, 1 / job.fps);
 			if (i % 15 === 0) job.onProgress(i / total);
 		}
-		if (audio && sound) await audio.add(sound);
+		if (audio && soundJob) {
+			const sound = await soundJob;
+			stopped(job.signal);
+			await audio.add(sound);
+		}
 		await output.finalize();
 		job.onProgress(1);
 	} catch (err) {

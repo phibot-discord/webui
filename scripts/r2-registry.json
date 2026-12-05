@@ -12,31 +12,31 @@
 		"by-hand": "Files uploaded by hand with `wrangler r2 object put` from a machine logged in to the account; each tree that uses it says what is there and how its names are chosen."
 	},
 	"caching": {
-		"about": "Cache Rules on the phibot.dev zone (Caching > Cache Rules), for r2.phibot.dev; every matching rule applies and later rules win. The site adds ?v=<first 12 hex of the R2 etag> to every R2 link it makes (server/r2.ts publicObjectUrl), so a link changes exactly when its file does. The footer's Refresh files button adds a 30-day personal token to v. R2 sends no Cache-Control header, so rules without an explicit edge TTL get Cloudflare's default of 2 h for a 200. Rule 4's browser TTL is 2 h because the Free plan offers nothing shorter there.",
+		"about": "Cache Rules on the phibot.dev zone (Pro Website, Caching > Cache Rules), for r2.phibot.dev and api.phibot.dev/uptime; every matching rule applies and later rules win. The site adds ?v=<first 12 hex of the R2 etag> to every R2 link it makes (server/r2.ts publicObjectUrl), so a link changes exactly when its file does. The footer's Refresh files button adds a 30-day personal token to v. R2 sends no Cache-Control header by default, so rules without an explicit edge TTL get Cloudflare's default of 2 h for a 200.",
 		"rules": [
 			{
 				"match": "original_ill/, music/, phira/, chart/, html/ (but original_ill/levels.json)",
-				"edge": "30d",
+				"edge": "30d (4xx: 60s, 5xx: never)",
 				"browser": "1d",
 				"why": "change only when the game updates"
 			},
 			{
-				"match": "4-1/, removed/, info/oldInfo/, c9s6/, deduction/, collection-art/, texts/images/, pv/video/, pv/overlay/, pv/special/ (but their index.json and specials.json)",
-				"edge": "1y",
+				"match": "4-1/, removed/, info/oldInfo/, c9s6/, deduction/, collection-art/, texts/images/, pv/video/, pv/overlay/, pv/special/, guide/ (but their index.json and specials.json)",
+				"edge": "1y (4xx: 60s, 5xx: never)",
 				"browser": "1 month",
-				"why": "archives and story art that never change"
+				"why": "archives, content-hashed guide videos, and story art that never change"
 			},
 			{
 				"match": "history/ (but history/index.json)",
-				"edge": "1y",
+				"edge": "1y (4xx: 60s, 5xx: never)",
 				"browser": "1y",
 				"why": "superseded charts; a version folder is never rewritten"
 			},
 			{
 				"match": "only without ?v: info/ (but oldInfo/), tips/, collection/, texts/*.json, every index.json and specials.json, original_ill/levels.json",
-				"edge": "2h (Cloudflare's default)",
+				"edge": "respect origin (2h Cloudflare default when unset)",
 				"browser": "2h",
-				"why": "data that changes in place; the site reads these through the API, so only the bot and scripts see an edge copy up to 2 h old"
+				"why": "data that changes in place; the site reads these through the API, so only the bot and scripts see an edge copy up to origin/default TTL old"
 			},
 			{
 				"match": "_sync/, web-cards/",
@@ -46,12 +46,24 @@
 			},
 			{
 				"match": "any ?v= link",
-				"edge": "1y",
+				"edge": "1y (4xx: 60s, 5xx: never)",
 				"browser": "30d",
 				"why": "content-addressed"
+			},
+			{
+				"match": "phira-cache/ (wins over rule 6)",
+				"edge": "1y (4xx: never, 5xx: never)",
+				"browser": "30d",
+				"why": "lazily populated content-hashed Phira/Suonasi cache; 4xx must never be cached so read-before-write misses do not poison edge cache"
+			},
+			{
+				"match": "api.phibot.dev/uptime (and /)",
+				"edge": "respect origin (30s on 200, no-store on errors)",
+				"browser": "respect origin",
+				"why": "extensionless JSON uptime payload; offloads polling from origin"
 			}
 		],
-		"errors": "4xx stay at the edge for 60s and 5xx are never kept. A Response Header Transform Rule on each zone (\"R2 errors: no browser cache\", http.response.code ge 400) sends Cache-Control: no-store to browsers.",
+		"errors": "Rules 1, 2, 3 and 6 set status_code_ttl explicitly (400-499: 60s, 500-599: -1/no-store) so override_origin never caches 4xx/5xx for 1 year. Rule 7 (phira-cache/) sets both 400-499 and 500-599 to -1/no-store. A Response Header Transform Rule on r2.phibot.dev (\"Drop cache rule\", http.response.code ge 400) sends Cache-Control: no-store to browsers.",
 		"purge": "Nothing purges after a game update, so an unversioned game file can be up to 30 days old at the edge. The zone token has no Cache Purge permission. An edge copy keeps the TTL it was stored with, so after changing a rule, purge the affected URLs by hand (Caching > Configuration > Purge Cache > Custom Purge).",
 		"cors": "Bucket CORS policy, set 2026-11-03 with wrangler r2 bucket cors set: GET and HEAD from https://phibot.dev, https://www.phibot.dev, https://pv.phibot.dev (preview deployments) and, for development, http://localhost:3000, :3123 and :3471. Other sites get no Access-Control-Allow-Origin header. The edge caches a separate copy per Origin (Vary: Origin), so a copy cached for a plain request never answers a CORS one. The site adds cors=1 to the links its scripts fetch (chart player, song downloads), so the browser does not reuse a copy that an <img> or <audio> loaded without CORS. Response Header Transform Rules cannot set Access-Control-Allow-Origin. Add any new site origin to the policy."
 	},

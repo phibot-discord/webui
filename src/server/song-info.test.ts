@@ -303,7 +303,6 @@ test("getInfo.init replaces songs so a newer info.csv can drop old ids", async (
 		catalog.ill("NWAD.Knighthood", "blur"),
 		catalog.randomIll("blur"),
 	);
-	// On a cold start before getInfo loads, cardBackgroundKey keeps the saved ID intact
 	const savedList = getInfo.illlist;
 	const savedSet = getInfo.illSet;
 	getInfo.illlist = [];
@@ -568,7 +567,6 @@ test("a file R2 fails to send keeps the last complete set and is the only one fe
 		keys.push(key);
 		if (key === INFO_STATE_KEY) return Buffer.from(state);
 		if (key === "info/info.csv") return Buffer.from("new-csv");
-		// R2 5xx: fetchR2Object resolves undefined
 		if (key === "info/tips.txt")
 			return tipsUp ? Buffer.from("new-tips") : undefined;
 		throw new Error(`unexpected fetch ${key}`);
@@ -752,7 +750,6 @@ function special(id: string): FoolsSong {
 	};
 }
 
-/** Info files whose only song is the SP `Special.One` */
 function spAssets(): string {
 	const assets = tmp();
 	mkdirSync(join(assets, "info"), { recursive: true });
@@ -764,7 +761,6 @@ function spAssets(): string {
 	return assets;
 }
 
-/** A catalog whose only song is the SP `Special.One`; returns the jacket root */
 async function spCatalog(): Promise<string> {
 	await getInfo.init(spAssets());
 	return getInfo.originalIll;
@@ -844,7 +840,6 @@ test("the cold start also waits for the songs with a jacket per difficulty, so t
 	const root = await spCatalog();
 	try {
 		const started = performance.now();
-		// The 4/1 read finishes at once; the cold start still holds for the other manifest
 		await syncFools(async () => [], 1_000);
 		assert.equal(foolsPending(started), false);
 		assert.equal(

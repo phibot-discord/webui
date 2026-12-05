@@ -192,16 +192,13 @@ const COPY = {
 
 export type SummaryCopy = (typeof COPY)["en"];
 
-// Geometry the text fitting relies on; keep in step with update-summary.css
 export const CARD_WIDTH = 800;
 const NAME_W = 420;
 const GAIN_TITLE_W = 206;
-// Full-width gain tile (fewer than 3 tiles): 736 − 312 jacket − 46 padding
 const WIDE_TITLE_W = 374;
 const ROW_TITLE_W = 244;
 const MOVE_TITLE_W = 246;
 const BEST_TITLE_W = 143;
-/** Synthesized weights and Aldrich run wider than text-fit's table */
 const SLACK = 0.92;
 
 const TOP_GAINS_FULL = 6;
@@ -209,7 +206,6 @@ const TOP_GAINS_MIN = 3;
 const MOVE_ROWS = 6;
 const SPARK_W = 143;
 const SPARK_H = 30;
-/** Share of the sparkline width given to the dimmed stretch before the period */
 const SPARK_LEAD = 0.2;
 const SYNC_BARS = 30;
 const BAR_W = 12;
@@ -243,7 +239,6 @@ function fmtTime(t: unknown, format: string) {
 }
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/;
-// Dashes / tildes wrap a subtitle; the rest must not open or close a line
 const NO_CUT = /[-~～ー・、。，．：；？！（）「」『』【】〔〕〈〉《》()[\]]/;
 
 export function splitTitle(text: string): [string, string] {
@@ -314,7 +309,6 @@ export function fitTitle(
 	};
 }
 
-// Entities counted the way decodeHtml decodes them
 function htmlUnits(text: string) {
 	return text.match(/&(?:lt|gt|quot|amp|#39|#\d+);|[\s\S]/gu) ?? [];
 }
@@ -419,7 +413,6 @@ export function fitPlayerName(html: string, widthPx = NAME_W) {
 	);
 	if (!/</.test(raw))
 		return { px: wrapPx, html: `${escapeHtml(head)}<br>${escapeHtml(tail)}` };
-	// Positions in the untrimmed decoded text, which is what breakRichHtml counts
 	const full = [...decodeHtml(raw.replace(/<[^>]*>/g, ""))];
 	const lead = full.length - [...full.join("").trimStart()].length;
 	const headLen = [...head].length;
@@ -438,7 +431,6 @@ export function difficultyChip(rank: string, level?: number): Chip {
 	};
 }
 
-// Recovers the chart constant from rks = constant × ((acc − 55) / 45)² (or uses an explicit difficulty)
 export function tileLevel(t: UpdateTile): number | undefined {
 	const explicit = num(t.difficulty);
 	if (explicit != null && explicit > 0) return Math.round(explicit * 10) / 10;
@@ -470,7 +462,6 @@ export function fmtScore(score: number | undefined) {
 
 type Group = { date: string; total: number; tiles: UpdateTile[] };
 
-// A box with `date` opens a group
 export function regroup(boxLine: unknown): Group[] {
 	return regroupBoxes<UpdateTile>(boxLine);
 }
@@ -558,7 +549,6 @@ export function pickTopGains(changes: ChartChange[]) {
 	return { top: pool.slice(0, n), best: improved[0] };
 }
 
-// Every stamp comes from the same formatter, so reading wall-clock time as UTC keeps them comparable
 export function parseStamp(s: unknown): number | undefined {
 	const m =
 		/^(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(
@@ -596,7 +586,6 @@ export function rksBefore(
 	let idx = 0;
 	if (startMs != null && d0 != null && d1 != null && d1 > d0) {
 		const at = ((startMs - d0) / (d1 - d0)) * 100;
-		// A minute of slack: the record written by the period's first sync is not "before"
 		const slack = (60_000 / (d1 - d0)) * 100;
 		pts.forEach((p, i) => {
 			if (p.x < at - slack) idx = i;
@@ -674,7 +663,6 @@ export function sparkline(pts: LinePt[], from = 0, w = SPARK_W, h = SPARK_H) {
 	return out.join("");
 }
 
-// `totals` is newest first, like box_line; drawn oldest on the left
 export function syncBars(totals: number[], w = SPARK_W, h = SPARK_H) {
 	const list = totals.slice(0, SYNC_BARS).reverse();
 	if (list.length < 2) return "";
@@ -937,7 +925,6 @@ export function summaryView(
 			: null;
 	const rksNum = num(data.Rks);
 
-	// From the last RKS before the period's first sync to the header's current RKS
 	const snaps = Array.isArray(data.hisb30Snaps)
 		? (data.hisb30Snaps as Snap[])
 		: [];

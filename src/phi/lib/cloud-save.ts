@@ -4,9 +4,13 @@ import { logger } from "@/server/logger";
 import { cloudSyncUrl } from "./cloud-sync";
 import { cloudRegion } from "./phigros";
 import { fetchSaveFile } from "./save-host";
-import { QINIU_HOST, TAPAPI_SAVE_TIMEOUT_MS, tapFetch } from "./tapapi";
+import {
+	externalSafeAgent,
+	QINIU_HOST,
+	TAPAPI_SAVE_TIMEOUT_MS,
+	tapFetch,
+} from "./tapapi";
 
-/** The five members every `.save` ZIP from the game holds */
 export const SAVE_ENTRIES = [
 	"gameKey",
 	"gameProgress",
@@ -26,7 +30,6 @@ class CloudSaveError extends Error {
 	}
 }
 
-/** `users/me` turned the session away: it is not an account of this server */
 export class CloudSessionError extends CloudSaveError {
 	constructor(message: string, status?: number) {
 		super(message, status);
@@ -34,7 +37,6 @@ export class CloudSessionError extends CloudSaveError {
 	}
 }
 
-/** The save row may have been written: LeanCloud did not answer, or answered without the new row */
 export class CloudWriteError extends CloudSaveError {
 	constructor(message: string) {
 		super(message);
@@ -111,12 +113,10 @@ function rowTime(row: CloudRow): number {
 	return Number.isFinite(t) ? t : 0;
 }
 
-/** The row the game reads: the newest one */
 export function latestRow(rows: CloudRow[]): CloudRow | undefined {
 	return [...rows].sort((a, b) => rowTime(b) - rowTime(a))[0];
 }
 
-/** The account and its `_GameSave` rows as LeanCloud stores them; the summary stays base64 */
 export async function readCloudSave(
 	session: string,
 	global: boolean,
@@ -210,7 +210,6 @@ export async function downloadSaveZip(
 	return zip;
 }
 
-/** Qiniu keeps the `=` padding that `base64url` drops */
 export function qiniuObjectName(key: string): string {
 	return Buffer.from(key, "utf8")
 		.toString("base64")
@@ -225,7 +224,7 @@ function qiniuOrigin(raw: string): string {
 	} catch {
 		throw new CloudSaveError("upload host is not a URL");
 	}
-	if (url.protocol !== "https:" || !QINIU_HOST.test(url.hostname))
+	if (url.protocol !== "https:" || url.port || !QINIU_HOST.test(url.hostname))
 		throw new CloudSaveError(`upload host ${url.hostname} is not Qiniu`);
 	return url.origin;
 }
@@ -238,7 +237,6 @@ async function qiniuCall<T>(
 	return jsonOrThrow<T>(await tapFetch(url, init, timeoutMs), "Qiniu");
 }
 
-/** Resumable upload v2 in one part, as the game sends it */
 async function qiniuPut(
 	file: { token: string; key: string; bucket: string; upload_url: string },
 	zip: Buffer,
@@ -269,9 +267,8 @@ async function qiniuPut(
 }
 
 const PRIVATE_HOST =
-	/^(?:localhost|127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?fe80:|\[?fc|\[?fd)/i;
+	/^(?:localhost|127\.|10\.|0\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|192\.168\.|198\.1[89]\.|172\.(?:1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?fe80:|\[?fc|\[?fd)/i;
 
-/** A presigned PUT, as the LeanCloud SDKs send to S3; not seen from Phigros itself */
 async function s3Put(raw: string, mime: string | undefined, zip: Buffer) {
 	let url: URL;
 	try {
@@ -293,6 +290,7 @@ async function s3Put(raw: string, mime: string | undefined, zip: Buffer) {
 		{
 			method: "PUT",
 			redirect: "manual",
+			dispatcher: externalSafeAgent,
 			headers: { "Content-Type": mime || "application/octet-stream" },
 			body: new Uint8Array(zip),
 		},
@@ -325,7 +323,6 @@ function hostOf(raw: string | undefined): string {
 	}
 }
 
-/** Without `rowId` a `_GameSave` row is created, which needs a `name`; the game's own rows say "save" */
 export type SaveUpload = {
 	userId: string;
 	rowId?: string;
@@ -334,7 +331,6 @@ export type SaveUpload = {
 	summary: string;
 };
 
-/** Uploads the ZIP as a new `_File`, then points the `_GameSave` row at it; only that last write changes the save */
 export async function uploadCloudSave(
 	session: string,
 	global: boolean,
@@ -409,7 +405,6 @@ export async function uploadCloudSave(
 	}
 }
 
-/** The row must point at the upload; its file is compared byte for byte when it downloads at all */
 export async function verifyCloudSave(
 	session: string,
 	global: boolean,
@@ -427,10 +422,37 @@ export async function verifyCloudSave(
 		? await fetchSaveFile(url, global).catch(() => undefined)
 		: undefined;
 	if (!res?.ok) {
+		await res?.body?.cancel().catch(() => undefined);
 		logger.warn(`uploaded save not re-read: ${res?.status ?? "no response"}`);
 		return row;
 	}
-	if (!Buffer.from(await res.arrayBuffer()).equals(save.zip))
+	if (Number(res.headers.get("content-length")) > SAVE_DOWNLOAD_MAX) {
+		await res.body?.cancel().catch(() => undefined);
+		throw new CloudSaveError("the uploaded save differs");
+	}
+	let actual: Buffer;
+	if (!res.body) {
+		const ab = await res.arrayBuffer();
+		if (ab.byteLength > SAVE_DOWNLOAD_MAX)
+			throw new CloudSaveError("the uploaded save differs");
+		actual = Buffer.from(ab);
+	} else {
+		const reader = res.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > SAVE_DOWNLOAD_MAX) {
+				await reader.cancel().catch(() => undefined);
+				throw new CloudSaveError("the uploaded save differs");
+			}
+			chunks.push(value);
+		}
+		actual = Buffer.concat(chunks, total);
+	}
+	if (!actual.equals(save.zip))
 		throw new CloudSaveError("the uploaded save differs");
 	return row;
 }

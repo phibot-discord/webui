@@ -1222,7 +1222,6 @@ export type ClientMessages = ToolsMessages & {
 	};
 };
 
-/** Everything the server renders with; pages pass the files sections to client parts as props */
 export type Messages = ClientMessages & FilesMessages & FigureMessages;
 
 export const en: ClientMessages = {

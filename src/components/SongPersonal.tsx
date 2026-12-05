@@ -92,7 +92,7 @@ export function SongCardAction({
 	if (personal.state !== "ok") return null;
 	return (
 		<Link
-			className="btn btn-ghost"
+			className="btn btn-ghost btn-sm"
 			href={`/me/song?chart=${encodeURIComponent(id)}&level=${top}`}
 			prefetch={false}
 		>
@@ -146,30 +146,35 @@ export function SongPersonalSections({
 			{scored ? (
 				<>
 					<section className="song-section" aria-labelledby="song-yours">
-						<h2 id="song-yours">{t.yoursTitle}</h2>
-						{personal.state === "signed-out" ? (
-							<p className="callout">
-								{t.yoursSignedOut}{" "}
-								<Link href={signInHref} prefetch={false}>
-									{t.signIn}
-								</Link>
-							</p>
-						) : personal.state === "unbound" ? (
-							<p className="callout">
-								{t.yoursNotBound}{" "}
-								<Link href="/me" prefetch={false}>
-									{m.nav.cards}
-								</Link>
-							</p>
-						) : personal.rows.length ? (
-							<SongYourScores
-								id={id}
-								rows={personal.rows}
-								practiceRanks={personal.practiceRanks}
-							/>
-						) : (
-							<p className="callout">{t.yoursNone}</p>
-						)}
+						<div className="song-section-head">
+							<h2 id="song-yours">{t.yoursTitle}</h2>
+							<SongCardAction id={id} top={top} label={t.songCard} />
+						</div>
+						<div className="song-yours-body">
+							{personal.state === "signed-out" ? (
+								<p className="callout">
+									{t.yoursSignedOut}{" "}
+									<Link href={signInHref} prefetch={false}>
+										{t.signIn}
+									</Link>
+								</p>
+							) : personal.state === "unbound" ? (
+								<p className="callout">
+									{t.yoursNotBound}{" "}
+									<Link href="/me" prefetch={false}>
+										{m.nav.cards}
+									</Link>
+								</p>
+							) : personal.rows.length ? (
+								<SongYourScores
+									id={id}
+									rows={personal.rows}
+									practiceRanks={personal.practiceRanks}
+								/>
+							) : (
+								<p className="callout">{t.yoursNone}</p>
+							)}
+						</div>
 					</section>
 
 					<RankCurve

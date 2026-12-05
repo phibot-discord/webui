@@ -14,9 +14,9 @@ import { logger } from "./logger";
 const KEEP_MS = 60 * 86_400_000;
 const BOARD_MEMO_MS = 60_000;
 export const BOARD_MEMO_MAX = 32;
-/** KV lists can lag a write by up to 60 s; this instance's own writes cover the gap */
 const RECENT_MS = 90_000;
 const RECENT_MAX_DAYS = 32;
+const RECENT_MAX_USERS = 1_000;
 
 const SPACE: Record<GuessGame, string[]> = { jacket: [], ear: ["ear"] };
 const RUN = (game: GuessGame, day: string, user: string) =>
@@ -121,7 +121,9 @@ function noteLocal(
 	for (const [u, hit] of mine) {
 		if (now - hit.at > RECENT_MS) mine.delete(u);
 	}
+	mine.delete(user);
 	mine.set(user, { entry, at: now });
+	evictOldest(mine, RECENT_MAX_USERS);
 	recent.delete(day);
 	recent.set(day, mine);
 	evictOldest(recent, RECENT_MAX_DAYS);

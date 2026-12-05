@@ -11,7 +11,6 @@ export function tapWaitNdjson(
 ): Response {
 	const encoder = new TextEncoder();
 	const fresh = freshBatch();
-	// A client that aborts mid-stream (a QR poll on cancel) cancels it; the work still finishes, unheard
 	let gone = false;
 	const stream = new ReadableStream<Uint8Array>({
 		async start(controller) {

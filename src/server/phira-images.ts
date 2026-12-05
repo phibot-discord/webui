@@ -1,14 +1,17 @@
 import { phiraThumbUrl } from "@/lib/phira-account";
 import { PROXY_KEY_HEADER } from "@/phi/lib/const";
+import { evictOldest } from "@/phi/lib/lru";
 import { outgoingAgent, outgoingFetch, socketTimeouts } from "./outgoing";
 import { phiraApiBase, shouldProxyPhiraUrl } from "./phira-api";
 import {
 	type PhiraR2Store,
 	phiraImageR2Key,
 	readPhiraR2,
+	resetPhiraR2MemCacheForTest,
 	writePhiraR2,
 } from "./phira-r2-cache";
 import { poolAll } from "./pool";
+import { registerMemImage, resetMemImagesForTest } from "./render/mem-images";
 
 const FETCH_TIMEOUT_MS = 25_000;
 const IMG_MAX_ATTEMPTS = 2;
@@ -37,7 +40,7 @@ const phiraImgAgent = outgoingAgent(
 		bodyTimeout: FETCH_TIMEOUT_MS,
 		...socketTimeouts(FETCH_TIMEOUT_MS),
 	},
-	{ retry: false },
+	{ retry: false, blockPrivateIps: true },
 );
 
 const ALLOWED_HOSTS = new Set([
@@ -55,8 +58,28 @@ const ALLOWED_HOST_SUFFIXES = [
 	".mivik.cn",
 ];
 
-/** Deduplicates simultaneous requests for the same URL during a single render; never retains bytes */
-const locating = new Map<string, Promise<string | undefined>>();
+const PERMANENT_MISS_STATUS = new Set([404, 410]);
+const MISSING_TTL_MS = 15 * 60 * 1000;
+const MISSING_MAX = 2_000;
+
+type ImageOutcome = { src?: string; permanent?: boolean };
+
+const locating = new Map<string, Promise<ImageOutcome>>();
+const missingImages = new Map<string, number>();
+
+function isKnownMissing(url: string): boolean {
+	const until = missingImages.get(url);
+	if (until == null) return false;
+	if (until > Date.now()) return true;
+	missingImages.delete(url);
+	return false;
+}
+
+function rememberMissing(url: string): void {
+	missingImages.delete(url);
+	missingImages.set(url, Date.now() + MISSING_TTL_MS);
+	evictOldest(missingImages, MISSING_MAX);
+}
 
 export function isAllowedPhiraImageUrl(
 	raw: string,
@@ -91,7 +114,6 @@ function startsWith(bytes: Uint8Array, sig: number[], at = 0): boolean {
 	return sig.every((v, i) => bytes[at + i] === v);
 }
 
-/** Sniffs image format from magic bytes because Phira CDN serves images as application/octet-stream */
 export function detectImageExt(bytes: Uint8Array): PhiraImageExt | undefined {
 	if (
 		startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
@@ -195,37 +217,41 @@ async function fetchHopWithRetry(
 	return undefined;
 }
 
+type FetchImageResult =
+	| { ok: true; bytes: Buffer; ext: PhiraImageExt }
+	| { ok: false; permanent: boolean };
+
 async function fetchAllowedImage(
 	url: string,
 	fetchFn?: FetchLike,
-): Promise<{ bytes: Buffer; ext: PhiraImageExt } | undefined> {
+): Promise<FetchImageResult> {
 	let current = url;
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-		if (!isAllowedPhiraImageUrl(current)) return undefined;
+		if (!isAllowedPhiraImageUrl(current)) return { ok: false, permanent: true };
 		const res = await fetchHopWithRetry(current, fetchFn);
-		if (!res) return undefined;
+		if (!res) return { ok: false, permanent: false };
 		if (res.status >= 300 && res.status < 400) {
 			const loc = res.headers.get("location");
 			await res.body?.cancel().catch(() => {});
-			if (!loc) return undefined;
+			if (!loc) return { ok: false, permanent: false };
 			try {
 				current = new URL(loc, current).href;
 			} catch {
-				return undefined;
+				return { ok: false, permanent: true };
 			}
 			continue;
 		}
 		if (!res.ok) {
 			await res.body?.cancel().catch(() => {});
-			return undefined;
+			return { ok: false, permanent: PERMANENT_MISS_STATUS.has(res.status) };
 		}
 		const bytes = await readCapped(res, MAX_IMAGE_BYTES);
-		if (!bytes) return undefined;
+		if (!bytes) return { ok: false, permanent: false };
 		const ext = detectImageExt(bytes);
-		if (!ext) return undefined;
-		return { bytes, ext };
+		if (!ext) return { ok: false, permanent: false };
+		return { ok: true, bytes, ext };
 	}
-	return undefined;
+	return { ok: false, permanent: false };
 }
 
 async function readR2Image(
@@ -238,34 +264,55 @@ async function readR2Image(
 	return ext ? { bytes, ext } : undefined;
 }
 
+function formatResolvedImage(
+	key: string,
+	img: { bytes: Buffer; ext: PhiraImageExt },
+	ref?: boolean,
+): string {
+	if (ref) {
+		const memUrl = registerMemImage(key, img.bytes, img.ext);
+		if (memUrl) return memUrl;
+	}
+	return toDataUri(img.bytes, img.ext);
+}
+
 async function resolveImage(
 	raw: string,
-	opts: { thumb?: boolean; fetchFn?: FetchLike; r2?: PhiraR2Store },
-): Promise<string | undefined> {
-	if (!isAllowedPhiraImageUrl(raw)) return undefined;
+	opts: {
+		thumb?: boolean;
+		ref?: boolean;
+		fetchFn?: FetchLike;
+		r2?: PhiraR2Store;
+	},
+): Promise<ImageOutcome> {
+	if (!isAllowedPhiraImageUrl(raw)) return { permanent: true };
 	const thumbUrl = opts.thumb ? phiraThumbUrl(raw) : "";
 	const hasThumb = Boolean(thumbUrl && thumbUrl !== raw);
 	const primaryUrl = hasThumb ? thumbUrl : raw;
+	const memKey = `phira:${primaryUrl}`;
+	const negativeKey = hasThumb ? `${primaryUrl}\0${raw}` : primaryUrl;
+	const useNeg = !opts.r2 && !opts.fetchFn;
 
-	// 1. Permanent R2 cache check for primary target
-	const cachedPrimary = await readR2Image(primaryUrl, opts.r2);
-	if (cachedPrimary) {
-		return toDataUri(cachedPrimary.bytes, cachedPrimary.ext);
+	if (useNeg && isKnownMissing(negativeKey)) {
+		return { permanent: true };
 	}
 
-	// 2. Fetch primary from Phira CDN and persist permanently to R2
+	const cachedPrimary = await readR2Image(primaryUrl, opts.r2);
+	if (cachedPrimary) {
+		return { src: formatResolvedImage(memKey, cachedPrimary, opts.ref) };
+	}
+
 	const fetchedPrimary = await fetchAllowedImage(primaryUrl, opts.fetchFn);
-	if (fetchedPrimary) {
+	if (fetchedPrimary.ok) {
 		void writePhiraR2(
 			phiraImageR2Key(primaryUrl),
 			fetchedPrimary.bytes,
 			MIME_BY_EXT[fetchedPrimary.ext],
 			opts.r2,
 		);
-		return toDataUri(fetchedPrimary.bytes, fetchedPrimary.ext);
+		return { src: formatResolvedImage(memKey, fetchedPrimary, opts.ref) };
 	}
 
-	// 3. Thumbnail fallback: try R2 then Phira for full-resolution URL
 	if (hasThumb) {
 		const cachedFull = await readR2Image(raw, opts.r2);
 		if (cachedFull) {
@@ -275,10 +322,10 @@ async function resolveImage(
 				MIME_BY_EXT[cachedFull.ext],
 				opts.r2,
 			);
-			return toDataUri(cachedFull.bytes, cachedFull.ext);
+			return { src: formatResolvedImage(memKey, cachedFull, opts.ref) };
 		}
 		const fetchedFull = await fetchAllowedImage(raw, opts.fetchFn);
-		if (fetchedFull) {
+		if (fetchedFull.ok) {
 			const mime = MIME_BY_EXT[fetchedFull.ext];
 			void writePhiraR2(phiraImageR2Key(raw), fetchedFull.bytes, mime, opts.r2);
 			void writePhiraR2(
@@ -287,26 +334,30 @@ async function resolveImage(
 				mime,
 				opts.r2,
 			);
-			return toDataUri(fetchedFull.bytes, fetchedFull.ext);
+			return { src: formatResolvedImage(memKey, fetchedFull, opts.ref) };
 		}
+		const permanent = fetchedPrimary.permanent && fetchedFull.permanent;
+		if (permanent && useNeg) rememberMissing(negativeKey);
+		return { permanent };
 	}
-	return undefined;
+	if (fetchedPrimary.permanent && useNeg) rememberMissing(negativeKey);
+	return { permanent: fetchedPrimary.permanent };
 }
 
-/**
- * Loads a Phira image from permanent R2 cache, or fetches from Phira CDN and caches to R2.
- * Returns an inline `data:` URI so card renders never rely on ephemeral Vercel disk cache.
- */
-export async function cachePhiraImage(
+async function cachePhiraImageOutcome(
 	url: string | null | undefined,
-	opts: { thumb?: boolean; fetchFn?: FetchLike; r2?: PhiraR2Store } = {},
-): Promise<string | undefined> {
+	opts: {
+		thumb?: boolean;
+		ref?: boolean;
+		fetchFn?: FetchLike;
+		r2?: PhiraR2Store;
+	} = {},
+): Promise<ImageOutcome> {
 	const raw = url?.trim();
-	if (!raw || !isAllowedPhiraImageUrl(raw)) return undefined;
-	// Avoid sharing in-flight map across custom test stores
+	if (!raw || !isAllowedPhiraImageUrl(raw)) return { permanent: true };
 	if (opts.r2 || opts.fetchFn) return resolveImage(raw, opts);
 
-	const key = phiraImageKey(raw, opts.thumb);
+	const key = `${opts.ref ? "ref:" : "data:"}${phiraImageKey(raw, opts.thumb)}`;
 	const pending = locating.get(key);
 	if (pending) return pending;
 
@@ -315,23 +366,36 @@ export async function cachePhiraImage(
 	return job;
 }
 
+export async function cachePhiraImage(
+	url: string | null | undefined,
+	opts: {
+		thumb?: boolean;
+		ref?: boolean;
+		fetchFn?: FetchLike;
+		r2?: PhiraR2Store;
+	} = {},
+): Promise<string | undefined> {
+	return (await cachePhiraImageOutcome(url, opts)).src;
+}
+
 export type PhiraImageRequest = {
 	url: string;
 	thumb?: boolean;
 };
 
-/**
- * Fetches a batch of Phira illustrations/avatars in parallel (R2 first, Phira CDN on miss).
- * Map values are inline `data:image/...;base64,...` URIs keyed by `phiraImageKey(url, thumb)`.
- */
 export async function prefetchPhiraImages(
 	items: PhiraImageRequest[],
 	opts: {
 		concurrency?: number;
+		ref?: boolean;
 		fetchFn?: FetchLike;
 		r2?: PhiraR2Store;
 	} = {},
-): Promise<{ map: Map<string, string>; failed: number }> {
+): Promise<{
+	map: Map<string, string>;
+	failed: number;
+	transientFailed: number;
+}> {
 	const unique = new Map<string, PhiraImageRequest>();
 	for (const item of items) {
 		const url = item.url?.trim();
@@ -340,26 +404,29 @@ export async function prefetchPhiraImages(
 		if (!unique.has(key)) unique.set(key, { url, thumb: item.thumb });
 	}
 	const map = new Map<string, string>();
-	if (!unique.size) return { map, failed: 0 };
+	if (!unique.size) return { map, failed: 0, transientFailed: 0 };
 
 	let failed = 0;
+	let transientFailed = 0;
 	await poolAll(
 		[...unique.entries()],
 		opts.concurrency ?? DEFAULT_CONCURRENCY,
 		async ([key, req]) => {
-			const dataUri = await cachePhiraImage(req.url, {
+			const res = await cachePhiraImageOutcome(req.url, {
 				thumb: req.thumb,
+				ref: opts.ref,
 				fetchFn: opts.fetchFn,
 				r2: opts.r2,
 			});
-			if (dataUri) {
-				map.set(key, dataUri);
+			if (res.src) {
+				map.set(key, res.src);
 			} else {
 				failed += 1;
+				if (!res.permanent) transientFailed += 1;
 			}
 		},
 	);
-	return { map, failed };
+	return { map, failed, transientFailed };
 }
 
 export function phiraImageKey(url: string, thumb = false): string {
@@ -368,4 +435,7 @@ export function phiraImageKey(url: string, thumb = false): string {
 
 export function resetPhiraImageCacheForTest() {
 	locating.clear();
+	missingImages.clear();
+	resetPhiraR2MemCacheForTest();
+	resetMemImagesForTest();
 }

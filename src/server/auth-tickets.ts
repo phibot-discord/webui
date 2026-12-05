@@ -78,7 +78,6 @@ export type TicketUser = {
 	proof?: string;
 };
 
-/** Proof that QR sign-in `loginId` finished as `user`; only that browser's cookie can redeem it */
 export function sealTapTicket(
 	loginId: string,
 	user: TicketUser,

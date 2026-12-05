@@ -30,7 +30,6 @@ export function paintStream() {
 	return {
 		response(headers: Headers = new Headers()) {
 			headers.set("Content-Type", CARD_PROGRESS_TYPE);
-			// Partial or not, the next view asks again: a 200 from the card cache or a 304 then
 			headers.set("Cache-Control", "no-store, no-transform");
 			headers.set("X-Accel-Buffering", "no");
 			return new Response(stream, { status: 200, headers });

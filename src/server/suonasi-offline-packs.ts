@@ -18,6 +18,7 @@ import {
 	r2Config,
 	r2WriteReady,
 } from "./r2-base";
+import { Semaphore } from "./render-lock";
 import {
 	fetchSuonasiCatalog,
 	fetchSuonasiOfflineChartMeta,
@@ -79,6 +80,7 @@ const mirrorInflight = new Map<
 	string,
 	Promise<{ filename: string; size: number; r2Key?: string; bytes?: Buffer }>
 >();
+const mirrorLock = new Semaphore(2);
 
 export function resetSuonasiOfflinePacksForTest() {
 	memList = null;
@@ -112,7 +114,6 @@ export function phiraCachePublicUrl(
 	cfg: Pick<R2Config, "publicBase"> = r2Config(),
 ): string | undefined {
 	if (!cfg.publicBase) return undefined;
-	// `?v=1` hits Cache Rule 6 (1y edge TTL for 200; 4xx expires in 60s)
 	return `${cfg.publicBase}/${encodeKeyPath(key)}?v=1`;
 }
 
@@ -158,12 +159,22 @@ async function writeKvJson(
 			ttlMs: Math.max(60_000, ttlMs),
 			background: true,
 		});
-	} catch {
-		/* best-effort cache */
-	}
+	} catch {}
 }
 
 async function defaultHeadR2(key: string, cfg = r2Config()): Promise<boolean> {
+	if (r2WriteReady(cfg)) {
+		try {
+			const req = objectRequest(cfg, "HEAD", key);
+			const res = await cfFetch(req.url, {
+				method: "HEAD",
+				headers: req.headers,
+				timeoutMs: HEAD_TIMEOUT_MS,
+			});
+			await res.body?.cancel().catch(() => undefined);
+			return res.ok;
+		} catch {}
+	}
 	if (cfg.publicBase) {
 		const url = phiraCachePublicUrl(key, cfg);
 		if (url) {
@@ -175,24 +186,10 @@ async function defaultHeadR2(key: string, cfg = r2Config()): Promise<boolean> {
 				await res.body?.cancel().catch(() => undefined);
 				if (res.ok) return true;
 				if (res.status === 404) return false;
-			} catch {
-				/* fall back to private API HEAD */
-			}
+			} catch {}
 		}
 	}
-	if (!r2WriteReady(cfg)) return false;
-	try {
-		const req = objectRequest(cfg, "HEAD", key);
-		const res = await cfFetch(req.url, {
-			method: "HEAD",
-			headers: req.headers,
-			timeoutMs: HEAD_TIMEOUT_MS,
-		});
-		await res.body?.cancel().catch(() => undefined);
-		return res.ok;
-	} catch {
-		return false;
-	}
+	return false;
 }
 
 function defaultR2Ops(): OfflinePackR2Ops {
@@ -269,6 +266,7 @@ export async function listSuonasiOfflinePacks(
 			(c) => c.isOffline && suonasiOfflineCoverPath(c.coverUrl) !== null,
 		);
 		const items: SuonasiOfflinePackItem[] = [];
+		let metaErrors = 0;
 		await poolAll(candidates, 6, async (chart) => {
 			try {
 				const meta = await fetchSuonasiOfflineChartMeta(chart.id, {
@@ -292,6 +290,7 @@ export async function listSuonasiOfflinePacks(
 					updatedAt: meta.updatedAt || chart.updatedAt,
 				});
 			} catch (err) {
+				metaErrors += 1;
 				logger.warn(
 					`suonasi offline meta failed for ${chart.id}: ${err instanceof Error ? err.message : err}`,
 				);
@@ -311,10 +310,14 @@ export async function listSuonasiOfflinePacks(
 			charts: items,
 			fetchedAt: new Date().toISOString(),
 		};
-		if (!custom) {
-			memList = { list, expiresAt: Date.now() + LIST_MEM_TTL_MS };
+		if (metaErrors === 0) {
+			if (!custom) {
+				memList = { list, expiresAt: Date.now() + LIST_MEM_TTL_MS };
+			}
+			await writeKvJson(store, suonasiOfflineListKey(), list, LIST_KV_TTL_MS);
+		} else if (!custom && items.length > 0) {
+			memList = { list, expiresAt: Date.now() + 2 * 60 * 1000 };
 		}
-		await writeKvJson(store, suonasiOfflineListKey(), list, LIST_KV_TTL_MS);
 		return list;
 	};
 
@@ -383,7 +386,6 @@ export async function resolveSuonasiOfflinePack(
 	const store = await resolveStore(opts.store);
 	const ptrKey = suonasiOfflinePackKey(item.id);
 
-	// 1. Fast path: KV pointer confirms this exact version is already mirrored in R2
 	const ptr = await readKvJson<StoredPackPointer>(store, ptrKey);
 	if (ptr && ptr.r2Key === r2Key) {
 		return {
@@ -395,7 +397,6 @@ export async function resolveSuonasiOfflinePack(
 		};
 	}
 
-	// 2. Check R2 HEAD before pulling bytes from Suonasi again
 	if (await r2.head(r2Key)) {
 		const nextPtr: StoredPackPointer = {
 			r2Key,
@@ -413,7 +414,6 @@ export async function resolveSuonasiOfflinePack(
 		};
 	}
 
-	// 3. Cold miss: fetch ZIP from Suonasi and mirror permanently to R2 (deduplicated)
 	const custom = Boolean(opts.store || opts.r2 || opts.fetchFn || opts.env);
 	const mirror = async () => {
 		const bytes = await fetchSuonasiOfflinePackBytes(item.downloadPath, {
@@ -454,11 +454,13 @@ export async function resolveSuonasiOfflinePack(
 		} else {
 			let job = mirrorInflight.get(r2Key);
 			if (!job) {
-				job = (async () => {
-					const got = await mirror();
-					if (!got) throw new Error("missing_pack");
-					return got;
-				})().finally(() => mirrorInflight.delete(r2Key));
+				job = mirrorLock
+					.run(async () => {
+						const got = await mirror();
+						if (!got) throw new Error("missing_pack");
+						return got;
+					})
+					.finally(() => mirrorInflight.delete(r2Key));
 				mirrorInflight.set(r2Key, job);
 			}
 			mirrored = await job;

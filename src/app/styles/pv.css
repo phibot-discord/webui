@@ -11,7 +11,7 @@
 .pv-video,
 .pv-failed {
 	display: block;
-	width: min(100%, max(20rem, calc((100dvh - var(--nav-h) - 22rem) * 16 / 9)));
+	width: min(100%, max(20rem, calc((100svh - var(--nav-h) - 22rem) * 16 / 9)));
 	aspect-ratio: 16 / 9;
 	border-radius: var(--radius-md);
 	background: #000;
@@ -231,7 +231,7 @@
 	.pv-failed {
 		width: min(
 			100%,
-			max(24rem, calc((100dvh - var(--nav-h) - 16rem) * 16 / 9))
+			max(24rem, calc((100svh - var(--nav-h) - 16rem) * 16 / 9))
 		);
 	}
 

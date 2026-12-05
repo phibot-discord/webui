@@ -1,5 +1,3 @@
-// Figure captions and legends: only server components read them, so the client bundle leaves them out
-
 export type FigureMessages = {
 	figures: {
 		label: string;

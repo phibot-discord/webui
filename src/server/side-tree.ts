@@ -4,11 +4,8 @@ import { withDotZero } from "@/phi/lib/get-info";
 import type { AliasIndex } from "./aliases";
 import type { ChartSummary } from "./charts";
 
-// Shared parsing for the extra trees (`4-1/`, `removed/`, `history/`): `{ v: 1, songs: [...] }` manifests
-
 type Row = Record<string, unknown>;
 
-/** The manifest's song rows; a bad body gives none */
 export function songRows(raw: unknown): Row[] {
 	const songs = v1Body(raw)?.songs;
 	if (!Array.isArray(songs)) return [];
@@ -17,7 +14,6 @@ export function songRows(raw: unknown): Row[] {
 	);
 }
 
-/** A row's `charts` map as level → entry, keeping only object entries */
 export function chartRows(r: Row): [string, Row][] {
 	const levels = r.charts && typeof r.charts === "object" ? r.charts : {};
 	return Object.entries(levels).filter((e): e is [string, Row] =>
@@ -34,7 +30,6 @@ export function chartBase(c: Row) {
 	};
 }
 
-/** The catalog id (with `.0`) and the file stem, which defaults to the bare id */
 export function songIds(id: string, stem: unknown) {
 	return { id: withDotZero(id), stem: text(stem).trim() || bareId(id) };
 }
@@ -47,7 +42,6 @@ export function findSong<T extends { id: string }>(
 	return songs.find((s) => bareId(s.id) === want);
 }
 
-/** A catalog row for a side-tree song; callers add their own extra fields */
 export function sideSummary(
 	s: { id: string; stem: string; song: string; composer: string },
 	charts: ChartSummary["charts"],

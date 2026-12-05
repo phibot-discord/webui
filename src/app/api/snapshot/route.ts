@@ -5,6 +5,7 @@ import { reviewYear } from "@/lib/review-window";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { saveSourceOf } from "@/phi/lib/cloud-sync";
 import { loadSaveHistory } from "@/phi/lib/history";
+import { TtlLru } from "@/phi/lib/lru";
 import { authed } from "@/server/authed";
 import { loadBound, saveRevision } from "@/server/bound";
 import { cardEtag } from "@/server/cache";
@@ -14,6 +15,7 @@ import { etagMatches } from "@/server/http";
 import { localizedError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import { clientIp, rateLimit } from "@/server/rate-limit";
+import { SharedInflight } from "@/server/render-lock";
 import { reviewPhaseNow } from "@/server/review";
 import {
 	achievementsSnap,
@@ -30,6 +32,18 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const PAINT_MS = 30_000;
+const SNAP_CACHE_TTL_MS = 60_000;
+const SNAP_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+
+type CachedSnap = {
+	bytes: Buffer;
+	mime: string;
+	ext: string;
+	name: string;
+};
+
+const snapCache = new TtlLru<CachedSnap>(16);
+const snapInflight = new SharedInflight<CachedSnap | null>();
 
 export async function GET(request: Request) {
 	return authed(async (userId) => {
@@ -118,24 +132,46 @@ export async function GET(request: Request) {
 			}
 		};
 		try {
-			const snap = await draw();
-			if (!snap) return localizedError(404, "unknown_card");
-			const img = await host.render(snap.id, snap.data, {
-				height: snap.height,
-				badge: saveSourceOf(bound.token) === "phibot",
-				signal: AbortSignal.any([
+			let rendered = snapCache.get(etag);
+			if (!rendered) {
+				const { value } = await snapInflight.run(
+					etag,
 					request.signal,
-					AbortSignal.timeout(PAINT_MS),
-				]),
-			});
-			const name = "level" in snap.data ? `${view}-${snap.data.level}` : view;
-			return new Response(new Uint8Array(img.bytes), {
+					async (sharedSignal) => {
+						const snap = await draw();
+						if (!snap) return null;
+						const img = await host.render(snap.id, snap.data, {
+							height: snap.height,
+							badge: saveSourceOf(bound.token) === "phibot",
+							signal: AbortSignal.any([
+								sharedSignal,
+								AbortSignal.timeout(PAINT_MS),
+							]),
+						});
+						const name =
+							"level" in snap.data ? `${view}-${snap.data.level}` : view;
+						const built: CachedSnap = {
+							bytes: img.bytes,
+							mime: img.mime,
+							ext: img.ext,
+							name,
+						};
+						if (built.bytes.byteLength <= SNAP_CACHE_MAX_BYTES) {
+							snapCache.set(etag, built, SNAP_CACHE_TTL_MS);
+						}
+						return built;
+					},
+				);
+				rendered = value ?? undefined;
+			}
+			if (!rendered) return localizedError(404, "unknown_card");
+			return new Response(new Uint8Array(rendered.bytes), {
 				headers: {
-					"Content-Type": img.mime,
-					"Content-Length": String(img.bytes.byteLength),
+					"Content-Type": rendered.mime,
+					"Content-Length": String(rendered.bytes.byteLength),
 					ETag: `"${etag}"`,
 					"Cache-Control": "private, no-cache",
-					"Content-Disposition": `${download ? "attachment" : "inline"}; filename="phibot-${name}-${day}.${img.ext}"`,
+					"Content-Disposition": `${download ? "attachment" : "inline"}; filename="phibot-${rendered.name}-${day}.${rendered.ext}"`,
 				},
 			});
 		} catch (err) {

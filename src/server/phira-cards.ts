@@ -64,9 +64,9 @@ import {
 	type PhiraHistory,
 	resolvePhiraCardEpoch,
 } from "./phira-bound";
-import { r2ErrorSince } from "./r2";
+import { r2ErrorSince, withR2ErrorScope } from "./r2";
 import { cardLinksReady } from "./r2-base";
-import { withTimeout } from "./render-lock";
+import { SharedInflight, withTimeout } from "./render-lock";
 import { formatExt, formatMime } from "./sdk";
 
 const DISPLAY_MIME = formatMime(CARD_DISPLAY.format);
@@ -170,7 +170,7 @@ async function preparePhiraCardCache(
 	let chartId: number | undefined;
 	if (kind === "song") {
 		const raw = Number(String(opts.chart ?? "").trim());
-		if (Number.isInteger(raw) && raw > 0) {
+		if (Number.isInteger(raw) && raw > 0 && raw <= 2_147_483_647) {
 			chartId = raw;
 		} else {
 			chartId =
@@ -202,6 +202,7 @@ async function preparePhiraCardCache(
 		style,
 		extra,
 		source: "phira",
+		includeAvg: false,
 	});
 	const etag = cardEtag(
 		cardCacheParts(cacheInput, cardEncodingPart(CARD_DISPLAY)),
@@ -279,7 +280,7 @@ function hitResult(
 	};
 }
 
-const inflight = new Map<string, Promise<PhiraRenderOk | PhiraBoundErr>>();
+const inflight = new SharedInflight<PhiraRenderOk | PhiraBoundErr>();
 const HELD_MS = 60_000;
 const HELD_MAX_BYTES = 4 * 1024 * 1024;
 const heldCards = new TtlLru<PhiraRenderOk>(16);
@@ -363,14 +364,12 @@ async function sharedPhiraCard(
 			},
 		};
 	}
-	let job = inflight.get(prep.key);
-	const joined = job != null;
-	if (!job) {
-		job = lookupOrPaint(prep, hooks).finally(() => inflight.delete(prep.key));
-		inflight.set(prep.key, job);
-	}
 	const tWait = performance.now();
-	const out = await job;
+	const { value: out, joined } = await inflight.run(
+		prep.key,
+		prep.signal,
+		(sharedSignal) => lookupOrPaint({ ...prep, signal: sharedSignal }, hooks),
+	);
 	if (!joined || "error" in out) return out;
 	const stats: CardStats = {
 		cache: out.stats.cache,
@@ -390,6 +389,12 @@ async function sharedPhiraCard(
 				bytes: filled.bytes,
 				stats,
 			};
+		}
+	}
+	if (!out.link && prep.direct && out.stats.cache === "hit" && !out.transient) {
+		if ((await isCardStored(prep.slot)) === "stored") {
+			const linked = linkResult(prep, out.stats.store ?? "r2", stats.cacheMs);
+			if (linked) return { ...linked, stats };
 		}
 	}
 	return { ...out, stats };
@@ -451,11 +456,13 @@ async function lookupOrPaint(
 		readCachedHeight(prep.data.store, prep.heightId),
 	);
 	await warmHost;
-	return paintFreshPhiraCard(
-		prep,
-		Math.round(performance.now() - tCache),
-		cachedHeight,
-		hooks,
+	return withR2ErrorScope(() =>
+		paintFreshPhiraCard(
+			prep,
+			Math.round(performance.now() - tCache),
+			cachedHeight,
+			hooks,
+		),
 	);
 }
 

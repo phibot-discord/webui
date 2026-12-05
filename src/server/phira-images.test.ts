@@ -13,6 +13,7 @@ import {
 	phiraImageR2Key,
 	waitPhiraR2Writes,
 } from "./phira-r2-cache";
+import { isMemImageUrl, readMemImage } from "./render/mem-images";
 
 const WEBP_HEADER = Buffer.from([
 	0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
@@ -96,7 +97,6 @@ test("cachePhiraImage caches permanently in R2, handles octet-stream WebP, thumb
 
 	const expectedUri = `data:image/webp;base64,${WEBP_HEADER.toString("base64")}`;
 
-	// Thumbnail 404 falls back to full URL, persists both keys to R2, and returns inline data URI
 	const uri1 = await cachePhiraImage("https://files.phira.cn/chart-1", {
 		thumb: true,
 		r2: store,
@@ -116,7 +116,6 @@ test("cachePhiraImage caches permanently in R2, handles octet-stream WebP, thumb
 		map.has(phiraImageR2Key("https://files.phira.cn/chart-1.thumbnail")),
 	);
 
-	// Subsequent requests (both full & thumb, even on a different machine) hit R2 with zero Phira network calls
 	const countBefore = requested.length;
 	const uriFull = await cachePhiraImage("https://files.phira.cn/chart-1", {
 		thumb: false,
@@ -132,14 +131,12 @@ test("cachePhiraImage caches permanently in R2, handles octet-stream WebP, thumb
 	assert.equal(uriThumb, expectedUri);
 	assert.equal(requested.length, countBefore);
 
-	// Redirect to disallowed host is blocked
 	const blocked = await cachePhiraImage(
 		"https://files.phira.cn/redirect-evil",
 		{ r2: store, fetchFn: mockFetch },
 	);
 	assert.equal(blocked, undefined);
 
-	// Batch prefetch reads cached items from R2 and counts rejected hosts as failed
 	const countBeforeBatch = requested.length;
 	const batch = await prefetchPhiraImages(
 		[
@@ -154,4 +151,40 @@ test("cachePhiraImage caches permanently in R2, handles octet-stream WebP, thumb
 	);
 	assert.equal(batch.failed, 1);
 	assert.equal(requested.length, countBeforeBatch);
+
+	const refBatch = await prefetchPhiraImages(
+		[{ url: "https://files.phira.cn/chart-1", thumb: false }],
+		{ r2: store, fetchFn: mockFetch, ref: true },
+	);
+	const memRef = refBatch.map.get(
+		phiraImageKey("https://files.phira.cn/chart-1", false),
+	);
+	assert.ok(memRef && isMemImageUrl(memRef));
+	assert.deepEqual(readMemImage(memRef), WEBP_HEADER);
+});
+
+test("prefetchPhiraImages distinguishes permanent 404/disallowed misses from transient 5xx failures", async () => {
+	resetPhiraImageCacheForTest();
+	const { store } = memoryR2();
+	const mockFetch = async (
+		input: string | URL | Request,
+	): Promise<Response> => {
+		const url = typeof input === "string" ? input : input.toString();
+		if (url.includes("gone")) return new Response("not found", { status: 404 });
+		if (url.includes("flaky")) return new Response("busy", { status: 503 });
+		return new Response(WEBP_HEADER, { status: 200 });
+	};
+
+	const res = await prefetchPhiraImages(
+		[
+			{ url: "https://files.phira.cn/ok", thumb: false },
+			{ url: "https://files.phira.cn/gone", thumb: true },
+			{ url: "https://evil.example/disallowed.png", thumb: false },
+			{ url: "https://files.phira.cn/flaky", thumb: false },
+		],
+		{ r2: store, fetchFn: mockFetch },
+	);
+	assert.equal(res.map.size, 1);
+	assert.equal(res.failed, 3);
+	assert.equal(res.transientFailed, 1);
 });

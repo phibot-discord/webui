@@ -30,7 +30,6 @@ const EMPTY: TimelineData = {
 	terms: [],
 };
 
-/** Built views kept per locale, thread and community; a full one is several MB */
 const MEMO_MAX = 6;
 
 const timeline = jsonLoader(TIMELINE_KEY, parseTimelineData, EMPTY);

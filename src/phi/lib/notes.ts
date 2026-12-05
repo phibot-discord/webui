@@ -9,7 +9,6 @@ import {
 import { kvKey } from "./const";
 import { evictOldest } from "./lru";
 
-/** No "b30": phib19 answers it with no figures, so a stored "b30" reads as "all" */
 export const B30_AVG_KINDS = ["all", "top", "rank", "none"] as const;
 export type B30AvgKind = (typeof B30_AVG_KINDS)[number];
 
@@ -30,7 +29,6 @@ export function b30AvgColorOf(
 	return isB30AvgColor(notes.b30AvgColor) ? notes.b30AvgColor : "blue";
 }
 
-/** "band": players near the user's RKS (±0.05) */
 const RANK_SCOPES = ["all", "band", "both"] as const;
 export type RankScope = (typeof RANK_SCOPES)[number];
 
@@ -55,7 +53,6 @@ export function rankBandShowOf(
 	return isRankBandShow(notes.rankBandShow) ? notes.rankBandShow : "place";
 }
 
-/** Badge mode; values only the bot knows read as "all" */
 export function b30AvgKindOf(notes: Pick<UserNotes, "b30AvgKind">): B30AvgKind {
 	return isB30AvgKind(notes.b30AvgKind) ? notes.b30AvgKind : "all";
 }

@@ -12,7 +12,6 @@ type Body = Record<string, unknown> & {
 	minRks?: number;
 };
 
-// Stand-in phib19: 1000 records per chart (250 in an RKS band), better = 100 − ⌊acc⌋
 function fakePhib19() {
 	const calls: { path: string; body: Body }[] = [];
 	const post = async (path: string, raw: unknown) => {
@@ -161,7 +160,6 @@ test("the card places the record overall and in the player's RKS band, with AP/F
 		flick: 80,
 	});
 	assert.equal(card.record?.acc, 99.25);
-	// acc + ε is asked: 1 record strictly better → #2 of 1001
 	assert.equal(card.overall?.rank, 2);
 	assert.equal(card.overall?.of, 1001);
 	assert.equal(card.band?.of, 251);

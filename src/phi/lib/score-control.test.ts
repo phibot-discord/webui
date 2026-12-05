@@ -29,7 +29,6 @@ function checkPlans(total: number, target: number, mode: ScoreMode) {
 }
 
 test("Spasmodic AT 999058: the real FC + 5 Good split is listed with its exact values", () => {
-	// In game: 1671 notes, score 999058, accuracy shown as 99.90
 	const { plans } = planScore(1671, 999_058);
 	const mine = plans.find((p) => p.perfect === 1666 && p.good === 5);
 	assert.ok(mine, "split missing");
@@ -90,7 +89,6 @@ test("a combo of N with a broken note is impossible", () => {
 	assert.equal(comboFeasible(999, 0, 1, 1000, 1000), false);
 	assert.equal(comboFeasible(999, 0, 1, 999, 1000), true);
 	assert.equal(comboFeasible(1000, 0, 0, 999, 1000), false);
-	// 2 breaks split 998 hits into 3 runs → longest run ≥ 333
 	assert.equal(comboFeasible(998, 0, 2, 332, 1000), false);
 	assert.equal(comboFeasible(998, 0, 2, 333, 1000), true);
 });
@@ -154,7 +152,6 @@ test("every reachable score is found for a mid-size chart", () => {
 });
 
 test("unreachable targets report the nearest reachable scores", () => {
-	// 1000 notes: FC with one Good is exactly 999685; nothing lies near 999999
 	const res = planScore(1000, 999_999);
 	assert.equal(res.plans.length, 0);
 	assert.ok(res.nearest);
@@ -163,8 +160,6 @@ test("unreachable targets report the nearest reachable scores", () => {
 });
 
 test("planAccuracy computes FC Good budget, break budget, and tradeoff rows", () => {
-	// 1000 notes, target 99.50% -> floor((1 - 0.995) * 1000 / 0.35) = floor(14.2857) = 14 Goods (FC)
-	// max Bad/Miss = floor(0.005 * 1000) = 5 breaks
 	const res = planAccuracy(1000, 99.5);
 	assert.ok(res);
 	assert.equal(res.maxGoodsFc, 14);
@@ -185,7 +180,6 @@ test("planAccuracy computes FC Good budget, break budget, and tradeoff rows", ()
 	for (const row of res.rows) {
 		assert.ok(row.acc >= 99.5 - 1e-9);
 		assert.equal(row.perfect + row.maxGood + row.badMiss, 1000);
-		// Adding one more Good should drop below targetAcc
 		if (row.perfect > 0) {
 			assert.ok(
 				accuracyOf(row.perfect - 1, row.maxGood + 1, 1000) < 99.5,

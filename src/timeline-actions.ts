@@ -4,7 +4,6 @@ import { isLocale } from "@/i18n/config";
 import type { EventDetails, TermDetails, ThreadDetails } from "@/lib/timeline";
 import { timelineDetails } from "@/server/timeline";
 
-/** Runs in the files page's own function, so it reads the view that page just built */
 export async function loadTimelineDetails(
 	lang: string,
 	community: boolean,

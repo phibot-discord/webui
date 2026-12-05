@@ -41,11 +41,22 @@ function blockWindowMs(retryAfter: string | null): number {
 	return blockMs;
 }
 
+function blockKey(url: string): string {
+	const u = new URL(url);
+	const p = u.pathname;
+	if (p.includes("/storage/kv/")) return `${u.host}|kv`;
+	if (p.includes("/r2/buckets/")) return `${u.host}|r2`;
+	if (p.startsWith("/kv/")) return `${u.host}|kv-proxy`;
+	return u.host;
+}
+
 function blockedResponse(): CfResponse {
 	return {
 		ok: false,
 		status: 429,
-		headers: { get: () => null },
+		headers: {
+			get: (name) => (name.toLowerCase() === "x-phi-blocked" ? "1" : null),
+		},
 		body: null,
 		arrayBuffer: async () => new ArrayBuffer(0),
 		text: async () => "rate limited",
@@ -65,12 +76,10 @@ export const cfAgent = {
 	...socketTimeouts(CF_TIMEOUT_MS, { minVersion: "TLSv1.3" }),
 };
 
-// cfFetch is the only retry layer for Cloudflare: no undici retry interceptor here
 const agent = outgoingAgent(cfAgent, { retry: false });
 
 const timeoutDispatchers = new Map<number, Dispatcher>();
 
-/** undici's headersTimeout also runs while the body is still being sent, so a longer budget must lift it too */
 function withHeadersTimeout(ms: number): Dispatcher {
 	let hit = timeoutDispatchers.get(ms);
 	if (!hit) {
@@ -106,7 +115,6 @@ export type CfResponse = {
 	json: () => Promise<unknown>;
 };
 
-/** Reads the body and throws `<label> failed: <status> <body>`, capped at 500 characters */
 export async function cfFail(res: CfResponse, label: string): Promise<never> {
 	const text = await res.text().catch(() => "");
 	throw new Error(`${label} failed: ${res.status} ${text}`.slice(0, 500));
@@ -158,12 +166,12 @@ export async function cfFetch(
 	init: CfFetchInit = {},
 ): Promise<CfResponse> {
 	const isRead = (init.method ?? "GET").toUpperCase() === "GET";
-	const host = new URL(url).host;
+	const key = blockKey(url);
 	if (isRead) {
-		const until = blockedUntil.get(host);
+		const until = blockedUntil.get(key);
 		if (until !== undefined) {
 			if (Date.now() < until) return blockedResponse();
-			blockedUntil.delete(host);
+			blockedUntil.delete(key);
 		}
 	}
 	const timeoutMs = init.timeoutMs || CF_TIMEOUT_MS;
@@ -178,11 +186,11 @@ export async function cfFetch(
 				method: init.method,
 				headers: init.headers,
 				body: init.body,
+				redirect: "manual",
 				signal: init.stream ? undefined : AbortSignal.timeout(timeoutMs),
 				dispatcher,
 			});
 		} catch (err) {
-			// KV/R2 PUTs are idempotent, so retrying any method once is safe
 			if (netRetries < CF_NET_RETRIES && isNoResponseError(err)) {
 				netRetries += 1;
 				continue;
@@ -202,7 +210,7 @@ export async function cfFetch(
 		}
 		if (isRead && res.status === 429) {
 			blockedUntil.set(
-				host,
+				key,
 				Date.now() + blockWindowMs(res.headers.get("retry-after")),
 			);
 		}

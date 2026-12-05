@@ -2,14 +2,14 @@ import "@/app/styles/songs.css";
 import "@/app/styles/chart-player.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { preconnect } from "react-dom";
+import { preconnect, preload } from "react-dom";
 import { sessionUserId } from "@/auth";
 import { ChartPreview } from "@/components/ChartPreview";
 import { ChartVersions } from "@/components/ChartVersions";
+import { JsonLd } from "@/components/JsonLd";
 import Link from "@/components/LocaleLink";
 import { SongDownloads } from "@/components/SongDownloads";
 import {
-	SongCardAction,
 	type SongPersonalData,
 	SongPersonalProvider,
 	SongPersonalSections,
@@ -33,7 +33,7 @@ import { loadBound } from "@/server/bound";
 import { readDare } from "@/server/dare";
 import { getDataHost } from "@/server/data-host";
 import { logger } from "@/server/logger";
-import { pageMetadata } from "@/server/og-meta";
+import { pageMetadata, songJsonLd } from "@/server/og-meta";
 import {
 	type PlayedChart,
 	type SongFilesView,
@@ -182,8 +182,12 @@ export async function renderSongPage(
 		getMessages(),
 	]);
 	if (!view) notFound();
-	if (view.jacket && /^https?:\/\//.test(view.jacket))
-		preconnect(new URL(view.jacket).origin);
+	if (view.jacket) {
+		if (/^https?:\/\//.test(view.jacket)) {
+			preconnect(new URL(view.jacket).origin);
+		}
+		preload(view.jacket, { as: "image", fetchPriority: "high" });
+	}
 	const t = m.songPage;
 	const filesJob = filesOf(view, localeTag(locale));
 	const yours: Yours | undefined = viewerJob
@@ -235,8 +239,11 @@ export async function renderSongPage(
 			: { state: yours.state, rows: [] }
 		: undefined;
 
+	const structured = await songJsonLd(view);
+
 	return (
 		<main id="content" className="page song-page">
+			<JsonLd data={structured} />
 			<SongPersonalProvider
 				id={view.id}
 				scored={view.scored}
@@ -295,9 +302,6 @@ export async function renderSongPage(
 								>
 									{t.score}
 								</Link>
-							) : null}
-							{view.scored ? (
-								<SongCardAction id={view.id} top={top} label={t.songCard} />
 							) : null}
 						</div>
 					</div>

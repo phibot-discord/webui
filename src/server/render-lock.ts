@@ -4,7 +4,6 @@ export class Semaphore {
 
 	constructor(private readonly max: number) {}
 
-	/** An abort while queued leaves the queue without taking a slot */
 	async run<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
 		signal?.throwIfAborted();
 		while (this.active >= this.max) {
@@ -66,3 +65,52 @@ export function withTimeout<T>(
 }
 
 export const renderLock = new Semaphore(2);
+
+type SharedJob<T> = {
+	promise: Promise<T>;
+	controller: AbortController;
+	waiters: number;
+};
+
+export class SharedInflight<T> {
+	private readonly jobs = new Map<string, SharedJob<T>>();
+
+	async run(
+		key: string,
+		signal: AbortSignal | undefined,
+		fn: (sharedSignal: AbortSignal) => Promise<T>,
+	): Promise<{ value: T; joined: boolean }> {
+		let entry = this.jobs.get(key);
+		const joined = entry != null;
+		if (!entry) {
+			const controller = new AbortController();
+			const created: SharedJob<T> = {
+				controller,
+				waiters: 0,
+				promise: Promise.resolve().then(() => fn(controller.signal)),
+			};
+			created.promise = created.promise.finally(() => {
+				if (this.jobs.get(key) === created) this.jobs.delete(key);
+			});
+			entry = created;
+			this.jobs.set(key, entry);
+		}
+		entry.waiters += 1;
+		let dropped = false;
+		const drop = () => {
+			if (dropped) return;
+			dropped = true;
+			entry.waiters -= 1;
+			if (entry.waiters <= 0) entry.controller.abort();
+		};
+		if (signal) {
+			if (signal.aborted) drop();
+			else signal.addEventListener("abort", drop, { once: true });
+		}
+		try {
+			return { value: await entry.promise, joined };
+		} finally {
+			signal?.removeEventListener("abort", drop);
+		}
+	}
+}

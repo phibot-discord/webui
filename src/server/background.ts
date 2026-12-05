@@ -10,7 +10,5 @@ export function runInBackground(
 	);
 	try {
 		after(() => settled);
-	} catch {
-		/* no request scope */
-	}
+	} catch {}
 }

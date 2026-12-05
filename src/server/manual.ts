@@ -42,11 +42,9 @@ export type ManualErr = {
 	detail?: string;
 };
 
-/** 10 s per process, so the card request right after a page view reads KV once */
 const manualMem = new Map<string, { raw: string; at: number }>();
 const MANUAL_MEMO_MS = 10_000;
 const MANUAL_MEM_MAX = 256;
-/** Bumped by every write and delete: a read already on the wire then is not remembered */
 let manualGen = 0;
 
 function rememberManual(userId: string, raw: string) {
@@ -64,7 +62,6 @@ export function resetManualMemForTest() {
 	manualMem.clear();
 }
 
-/** `opts.memo` is for the card route and share views only: owner pages must see other instances' writes */
 export async function loadManual(
 	db: Pick<Kv, "get" | "pointed">,
 	userId: string,
@@ -257,7 +254,6 @@ export function manualSavePayload(
 	};
 }
 
-/** Without the catalog the stored RKS is shown: pages that only print the header do not load it */
 export function manualSave(
 	rt: PhiRuntime,
 	data: ManualSaveData,
@@ -328,7 +324,6 @@ export async function clearManual(
 	const had = await hasManual(host.db, userId);
 	if (!had) return false;
 	await host.db.del(MANUAL(userId));
-	// A read that started before the delete must not bring the profile back
 	forgetManual(userId);
 	const kept =
 		bindStarted == null

@@ -1,14 +1,14 @@
 import type { ImageSource, Node } from "@takumi-rs/core";
 import { extractEmojis } from "takumi-js/helpers/emoji";
+import { poolAll } from "../pool";
 
-/** One emoji SVG is a few KB; jsdelivr answers in well under a second when it is up */
 const FETCH_TIMEOUT_MS = 3_000;
-/** Noto emoji SVGs are 1–30 KB; a body past this is not an emoji */
 const MAX_BYTES = 128 * 1024;
 const RETRY_MS = 10 * 60_000;
 const CACHE_MAX = 512;
-/** One card's emoji are well under 1 MB */
 const CACHE_MAX_BYTES = 8 * 1024 * 1024;
+const MAX_EMOJIS_PER_RENDER = 32;
+const EMOJI_FETCH_CONCURRENCY = 6;
 
 export type FetchImage = (url: string) => Promise<Uint8Array | undefined>;
 
@@ -46,7 +46,6 @@ export function looksLikeImage(bytes: Uint8Array): boolean {
 		startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
 	)
 		return true;
-	// TextDecoder drops a leading BOM
 	const text = new TextDecoder().decode(bytes).trim();
 	return (
 		/^<(svg[\s>]|\?xml|!--)/i.test(text) &&
@@ -179,7 +178,6 @@ export function mayHaveEmoji(html: string): boolean {
 	return /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(html);
 }
 
-/** Emoji become such images only once `extractEmojis` ran */
 export function remoteImageUrls(node: Node): string[] {
 	const out = new Set<string>();
 	const walk = (n: Node) => {
@@ -205,10 +203,9 @@ export function dropRemoteImages(node: Node, gone: Set<string>): Node {
 	};
 }
 
-/** Runs before the raster lock; an unfetchable emoji is left out, never fails the render */
 export async function withRemoteImages(
 	tree: Node,
-	opts: { emoji?: boolean; fetchOne?: FetchImage } = {},
+	opts: { emoji?: boolean; fetchOne?: FetchImage; signal?: AbortSignal } = {},
 ): Promise<{ node: Node; images: ImageSource[] }> {
 	const fetchOne = opts.fetchOne ?? fetchImage;
 	const node =
@@ -218,15 +215,25 @@ export async function withRemoteImages(
 	const allowed: string[] = [];
 	const gone = new Set<string>();
 	for (const src of urls) {
-		if (isEmojiImageUrl(src)) allowed.push(src);
-		else gone.add(src);
+		if (isEmojiImageUrl(src) && allowed.length < MAX_EMOJIS_PER_RENDER) {
+			allowed.push(src);
+		} else {
+			gone.add(src);
+		}
 	}
-	const fetched = await Promise.all(
-		allowed.map(async (src) => ({
+	const fetched: { src: string; data: Uint8Array | undefined }[] = new Array(
+		allowed.length,
+	);
+	await poolAll(allowed, EMOJI_FETCH_CONCURRENCY, async (src, idx) => {
+		if (opts.signal?.aborted) {
+			fetched[idx] = { src, data: undefined };
+			return;
+		}
+		fetched[idx] = {
 			src,
 			data: await remoteImageBytes(src, fetchOne),
-		})),
-	);
+		};
+	});
 	const images: ImageSource[] = [];
 	for (const { src, data } of fetched) {
 		if (data) images.push({ src, data });

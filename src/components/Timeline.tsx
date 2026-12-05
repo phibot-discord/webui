@@ -300,8 +300,13 @@ function StoryMap({
 					<h2 id="tl-map-title">{t.mapTitle}</h2>
 					<p>{t.mapLede}</p>
 				</div>
-				<div className="tl-zoom" data-tl-map-zoom-box="" hidden>
-					<button type="button" data-tl-map-zoom="-1" aria-label={t.mapZoomOut}>
+				<div className="tl-zoom" data-tl-map-zoom-box="">
+					<button
+						type="button"
+						data-tl-map-zoom="-1"
+						aria-label={t.mapZoomOut}
+						disabled
+					>
 						<span aria-hidden="true">−</span>
 					</button>
 					<span className="tl-zoom-level">
@@ -525,7 +530,7 @@ function TrackTab({
 							))}
 						</ul>
 						<div className="tl-tools">
-							<div className="tl-zoom" data-tl-zoom-box="" hidden>
+							<div className="tl-zoom" data-tl-zoom-box="">
 								<button type="button" data-tl-zoom="-1" aria-label={t.zoomOut}>
 									<span aria-hidden="true">−</span>
 								</button>

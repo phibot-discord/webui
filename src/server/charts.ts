@@ -11,7 +11,6 @@ import {
 	removedSummaries,
 } from "./removed";
 
-/** [constant, notes, label?]: a label stands in for the constant on charts that have none (4/1 specials) */
 export type ChartCell = [number, number | null, label?: string];
 export type ChartSummary = {
 	id: string;
@@ -37,7 +36,6 @@ export type ChartSnapshot = {
 
 let snapshot: ChartSnapshot | undefined;
 
-/** A chart with a positive constant as a catalog cell; undefined when the chart is missing or has no constant */
 export function cellOf(
 	chart: { difficulty?: unknown; combo?: unknown } | undefined,
 ): ChartCell | undefined {
@@ -68,7 +66,6 @@ function build(aliases: AliasIndex["byId"]): ChartSummary[] {
 		if (!any) continue;
 		const seen = byId.get(song.id);
 		if (seen) {
-			// Introduction.0 is in both ori_info and sp_info: merge it so ids stay unique
 			seen.composer ||= song.composer || "";
 			for (const level of LEVEL) {
 				const cell = charts[level];
@@ -101,7 +98,6 @@ export function buildChartSnapshot(
 export async function chartCatalog(): Promise<
 	ChartSnapshot & { aliases: AliasIndex }
 > {
-	// Waits for the song catalog too; `aliases.rev` includes the revision getInfo holds
 	const aliases = await ensureAliases();
 	if (snapshot?.rev !== aliases.rev) {
 		snapshot = buildChartSnapshot(aliases.rev, aliases.byId);
@@ -109,7 +105,6 @@ export async function chartCatalog(): Promise<
 	return { ...snapshot, aliases };
 }
 
-/** A side tree's catalog rows, built from its manifest's `songs` */
 export type SideRows = {
 	songs: readonly object[];
 	rows: (aliases: AliasIndex["byId"]) => ChartSummary[];
@@ -124,7 +119,6 @@ let withSides:
 	  }
 	| undefined;
 
-/** `list` plus the side trees' rows; reused while `list`, `aliases` and every tree's songs are the same objects */
 export function withSideTrees(
 	list: readonly ChartSummary[],
 	aliases: AliasIndex["byId"],
@@ -138,7 +132,6 @@ export function withSideTrees(
 	) {
 		return withSides.snapshot;
 	}
-	// Copies: `list` is the scoring catalog, which leaves out the illustrator only the files page shows
 	const out = list.map((song) => {
 		const by =
 			getInfo.ori_info[song.id]?.illustrator ||
@@ -180,7 +173,6 @@ export function withSideTrees(
 	return withSides.snapshot;
 }
 
-/** The catalog plus the 4/1 specials and removed songs, for pages that download or browse, never scoring */
 export async function chartCatalogWithFools(): Promise<
 	Pick<ChartSnapshot, "json" | "etag"> & { aliases: AliasIndex }
 > {

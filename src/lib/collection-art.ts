@@ -11,7 +11,6 @@ import { positiveInt, v1Body } from "./parse";
 import { splitWords } from "./unlock";
 
 export const COLLECTION_ART_KEY = "collection-art/index.json";
-/** phi-specials' overlay: the fields only the Chapter 9 passcode or the game's code gives, by entry id */
 export const COLLECTION_ART_SPECIALS_KEY = "collection-art/specials.json";
 
 const ART_FILE = /^collection-art\/[^/]+\.jpg$/;
@@ -112,7 +111,6 @@ function beforeOf(v: unknown): EntryBefore | null {
 
 export type ArtRow = Record<string, unknown>;
 
-/** A manifest's entries, phi-unpackd's or phi-specials': `{ v: 1, entries: [...] }` */
 export function artRows(raw: unknown): ArtRow[] | undefined {
 	const body = v1Body(raw);
 	if (!body) return undefined;
@@ -123,7 +121,6 @@ export function artRows(raw: unknown): ArtRow[] | undefined {
 	);
 }
 
-/** Each overlay entry replaces the fields it gives on the entry with the same `id`, or is added as it is */
 export function mergeArtRows(
 	base: readonly ArtRow[],
 	overlay: readonly ArtRow[],

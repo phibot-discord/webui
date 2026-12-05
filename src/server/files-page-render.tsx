@@ -20,6 +20,7 @@ import {
 	type TextsSectionNav,
 } from "@/components/GameTexts";
 import { HiddenSong } from "@/components/HiddenSong";
+import { JsonLd } from "@/components/JsonLd";
 import { Pv } from "@/components/Pv";
 import { Timeline, timelineToc } from "@/components/Timeline";
 import { UnlocksProvider } from "@/components/Unlocks";
@@ -60,7 +61,7 @@ import {
 } from "@/server/files-page";
 import { afterFlush } from "@/server/flush";
 import { illKey } from "@/server/ill";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 import { r2Config } from "@/server/r2";
 import { ensureSongInfo } from "@/server/song-info";
 import { loadStoryGroups, loadTips, viewTextGroups } from "@/server/texts";
@@ -105,12 +106,27 @@ export async function renderFilesPage(
 	opts: { dynamic: boolean },
 ) {
 	const { locale, m } = await getMessages();
-	const view = navView(parseView(params.view));
+	const rawView = parseView(params.view);
+	const view = navView(rawView);
+	const meta = await filesPageMeta(m, locale, rawView, params);
+	const structured = meta.noindex
+		? undefined
+		: await pageJsonLd(rawView, {
+				path: meta.path ?? viewHref(rawView),
+				type: "CollectionPage",
+				title: meta.title,
+				description: meta.description,
+				trail:
+					rawView === "files"
+						? undefined
+						: [{ name: m.files.views.files, path: "/files" }],
+			});
 	const body = (
 		<FilesBody params={params} locale={locale} m={m} dynamic={opts.dynamic} />
 	);
 	return (
 		<UnlocksProvider>
+			{structured ? <JsonLd data={structured} /> : null}
 			<FilesFrame
 				nav={<FilesViews view={view} t={m.files} />}
 				loading={m.files.loading}

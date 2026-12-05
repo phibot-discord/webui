@@ -16,5 +16,5 @@ export async function POST(request: Request) {
 			epoch: result.epoch,
 			cooldownMs: result.cooldownMs,
 		});
-	});
+	}, request);
 }

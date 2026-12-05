@@ -17,7 +17,6 @@ import {
 } from "./const";
 
 export const CHART_TAG_TIMEOUT_MS = 60_000;
-/** The attempt keeps running this long after the render gives up, to fill the cache */
 export const CHART_TAG_BACKGROUND_MS = 30_000;
 
 export const chartTagAgent = {
@@ -76,6 +75,7 @@ export async function chartTagJsonFetchOnce(
 	try {
 		const res = await outgoingFetch(url, {
 			method,
+			redirect: "manual",
 			body:
 				method === "GET" || method === "HEAD"
 					? undefined
@@ -95,7 +95,6 @@ export async function chartTagJsonFetchOnce(
 			);
 		}
 		logger.info(`chart-tag ${method} ${url} ${res.status} ${ms}`);
-		// Awaited here so a body cut off mid-stream is classified too
 		return await res.json();
 	} catch (err) {
 		if (err instanceof Error && err.message.startsWith("chart-tag ")) {
@@ -110,7 +109,6 @@ export async function chartTagJsonFetchOnce(
 	}
 }
 
-/** `work` keeps running past the budget to fill the cache */
 export async function withChartTagBudget<T>(
 	work: Promise<T>,
 	budgetMs: number,

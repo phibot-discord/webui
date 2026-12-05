@@ -31,6 +31,17 @@ export async function generateMetadata(): Promise<Metadata> {
 		title: { default: m.meta.title, template: `%s · ${m.brand}` },
 		description: m.meta.description,
 		applicationName: m.brand,
+		robots: {
+			index: true,
+			follow: true,
+			googleBot: {
+				index: true,
+				follow: true,
+				"max-image-preview": "large",
+				"max-snippet": -1,
+				"max-video-preview": -1,
+			},
+		},
 		...(await pageOg("home", {
 			title: m.meta.title,
 			description: m.meta.description,

@@ -145,7 +145,6 @@ test("a blur-cache hit moves the mtime at most once an hour", () => {
 	const now = Math.floor(Date.now() / 1000) * 1000;
 	const recent = new Date(now - 10 * 60_000);
 	utimesSync(file, recent, recent);
-	// The asset and luma caches key on mtime: a hit must not change it every render
 	assert.equal(markBlurUsed(file, now), false);
 	assert.equal(Math.round(statSync(file).mtimeMs), recent.getTime());
 	const old = new Date(now - 2 * 60 * 60_000);
@@ -156,7 +155,6 @@ test("a blur-cache hit moves the mtime at most once an hour", () => {
 });
 
 test("a blurred background keeps its luma sample when a hit touches it", async () => {
-	// Blur-cache paths are content-hashed; a scratch dir keeps the dev server's pruning out of this test
 	const dir = mkdtempSync(join(tmpdir(), "phi-blur-"));
 	const cached = join(dir, "luma-test.png");
 	const plain = join(mkdtempSync(join(tmpdir(), "phi-ink-")), "bg.png");

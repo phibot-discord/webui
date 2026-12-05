@@ -153,6 +153,10 @@ class LevelRecord {
 	acc = 0;
 }
 
+const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_GAME_RECORDS = 4_000;
+const MAX_ZIP_ENTRIES = 64;
+
 class GameRecord {
 	static version = 1;
 	data: BlockReader;
@@ -166,7 +170,10 @@ class GameRecord {
 	async init() {
 		if (!this.data.remaining()) return;
 		this.songsnum = this.data.getVarInt();
+		let count = 0;
 		while (this.data.remaining() > 0) {
+			if (++count > MAX_GAME_RECORDS)
+				throw new SaveFormatError("too many songs in gameRecord");
 			const key = this.data.getString();
 			const size = this.data.getVarInt();
 			const start = this.data.position;
@@ -192,7 +199,7 @@ class GameRecord {
 				throw new SaveFormatError(
 					`song length does not match its levels at byte ${start}`,
 				);
-			this.Record[key] = song;
+			if (!UNSAFE_OBJECT_KEYS.has(key)) this.Record[key] = song;
 		}
 	}
 }
@@ -365,7 +372,7 @@ export function readUnlocks(member: Buffer | undefined): SaveUnlocks {
 	}
 }
 
-const SAVE_ENTRY_MAX_BYTES = 16 * 1024 * 1024;
+const SAVE_ENTRY_MAX_BYTES = 4 * 1024 * 1024;
 
 async function readZipEntryCapped(
 	file: JSZip.JSZipObject,
@@ -390,6 +397,8 @@ async function readZipEntryCapped(
 			if (total > SAVE_ENTRY_MAX_BYTES) {
 				aborted = true;
 				stream.pause();
+				const destroyable = stream as unknown as { destroy?: () => void };
+				if (typeof destroyable.destroy === "function") destroyable.destroy();
 				reject(new Error(`存档条目过大: ${name}`));
 				return;
 			}
@@ -549,8 +558,11 @@ class SaveManager {
 	}
 
 	async saveArray(session: string, objectId: string) {
+		if (!objectId) return [];
 		const where = encodeURIComponent(
-			`{"user":{"__type":"Pointer","className":"_User","objectId":"${objectId}"}}`,
+			JSON.stringify({
+				user: { __type: "Pointer", className: "_User", objectId },
+			}),
 		);
 		const data = await jsonGet<{ results?: RawCloudSave[] }>(
 			cloudSyncUrl(
@@ -645,6 +657,9 @@ export class PhigrosUser {
 		} catch (err) {
 			throw new Error(`解压zip文件失败！ ${err}`);
 		}
+		if (Object.keys(savezip.files).length > MAX_ZIP_ENTRIES) {
+			throw new Error("存档文件条目过多");
+		}
 		this.Recordver = 1;
 
 		const entry = async (name: string): Promise<SaveMember> => {
@@ -693,6 +708,8 @@ export async function readSaveRecordsFromZip(
 	const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
 	if (buf.byteLength > SAVE_MAX_BYTES) throw new Error("存档文件过大");
 	const zip = await JSZip.loadAsync(buf);
+	if (Object.keys(zip.files).length > MAX_ZIP_ENTRIES)
+		throw new Error("存档文件条目过多");
 	const file = zip.file("gameRecord");
 	if (!file) throw new Error("存档缺少 gameRecord");
 	const entry = await readZipEntryCapped(file, "gameRecord");

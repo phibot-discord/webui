@@ -23,7 +23,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
 const PUBLIC_CACHE = "public, s-maxage=300, stale-while-revalidate=86400";
-/** Short-lived CDN cache without SWR so signed Worker links are never served near expiry */
 const PUBLIC_LINK_CACHE = "public, s-maxage=300";
 
 export async function GET(
@@ -38,7 +37,6 @@ export async function GET(
 	});
 	if (junk) return junk;
 	if (!isPublicKind(kind)) return localizedError(404, "unknown_card");
-	// Before the slug lookup, so guessing slugs is limited too
 	const limited = rateLimit({ ip: clientIp(request.headers) });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	const userId = await userIdForSlug(slug);
@@ -58,6 +56,7 @@ export async function GET(
 			direct: cardLinksReady(),
 			linkCacheControl: "public, max-age=3600",
 			style: url.searchParams.get("style") ?? undefined,
+			signal: request.signal,
 		});
 		if ("error" in result) return localizedRenderError(result);
 		if (result.link) {

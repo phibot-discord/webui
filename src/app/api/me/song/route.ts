@@ -16,7 +16,7 @@ import { songPageView, songSimilar } from "@/server/song-page";
 
 export const dynamic = "force-dynamic";
 
-const CACHE = "private, max-age=30";
+const CACHE = "private, no-cache";
 const HISTORY_POINTS = 60;
 
 export async function GET(request: Request) {

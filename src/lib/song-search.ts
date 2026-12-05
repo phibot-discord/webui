@@ -1,4 +1,3 @@
-// Shared by the browser (ChartSearch and other components) and the /songs page: keep it free of node imports
 import { JARO_PUNCT, jaroWinkler } from "@/phi/lib/jaro";
 
 export type SearchableSong = {
@@ -28,9 +27,7 @@ type Entry = {
 	words?: string[];
 };
 
-/** phi-plugin's default cut for `fuzzysongsnick` */
 const FUZZY_MIN = 0.85;
-/** Below 3 characters Jaro-Winkler passes 0.85 on a single shared letter (`70` vs `7`) */
 const FUZZY_MIN_QUERY = 3;
 const ALIAS_CONTAINS_MIN = 2;
 const KIND_ORDER: Record<MatchKind, number> = {
@@ -40,12 +37,10 @@ const KIND_ORDER: Record<MatchKind, number> = {
 	composer: 3,
 };
 
-/** Exact-match form: `＞w＜` and `>w<` stay distinct from `w` */
 export function looseFold(s: string): string {
 	return s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 }
 
-/** Keeps the loose form when stripping leaves under 2 characters or under half (`＞w＜`, `+E`) */
 function entryFuzzy(loose: string): string {
 	const stripped = loose.replace(JARO_PUNCT, "");
 	return stripped.length < 2 || stripped.length * 2 < loose.length
@@ -108,7 +103,6 @@ function matchEntry(
 	q: Query,
 	exactOnly: boolean,
 ): { tier: MatchTier; score: number } | undefined {
-	// Ids embed the composer (`DiamondDust.MasahiroGodspeedAoki`): exact only
 	if (e.kind === "id")
 		return e.loose === q.id ? { tier: 0, score: 1 } : undefined;
 	if (e.kind !== "composer" && e.loose === q.loose)
@@ -117,7 +111,6 @@ function matchEntry(
 	if (exactOnly || !q.text || !hay) return;
 	const score = q.text.length / hay.length;
 	if (e.kind === "composer") {
-		// Latin names match at a word start (`aoki`, not `asa` in Masahiro); CJK names have no spaces to split on
 		const hit = /^[a-z0-9]/.test(q.text)
 			? q.folded && e.words?.some((w) => w.startsWith(q.text))
 			: hay.includes(q.text);
@@ -147,7 +140,6 @@ function compare(a: SongMatch, b: SongMatch): number {
 	);
 }
 
-/** Best match per song: exact, prefix, contains, composer, then Jaro-Winkler ≥ 0.85 */
 export function rankSongs<T extends SearchableSong>(
 	list: readonly T[],
 	query: string,
@@ -157,7 +149,6 @@ export function rankSongs<T extends SearchableSong>(
 	const loose = looseFold(query);
 	if (!loose || limit <= 0) return [];
 	const fuzzy = loose.replace(JARO_PUNCT, "");
-	// `＞w＜` folds to `w`: when punctuation is most of the query, match it as typed
 	const folded = fuzzy.length * 2 > loose.length;
 	const q: Query = {
 		loose,
@@ -182,7 +173,6 @@ export function rankSongs<T extends SearchableSong>(
 	}
 	const out: SongMatch[] = [];
 	for (const match of best.values()) {
-		// A title in the same tier says more than the nickname that scored higher
 		const title = titles.get(match.song);
 		out.push(
 			title && title.tier === match.tier && match.via.kind !== "title"

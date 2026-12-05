@@ -18,7 +18,22 @@ type AuthOriginStore = {
 	__phiAuthOrigins?: string[];
 	__phiAuthUrlBase?: { value: string | undefined };
 	__phiAuthUrlTail?: Promise<void>;
+	__phiAuthUrlOwner?: symbol;
 };
+
+function isLocalOrigin(origin: string): boolean {
+	try {
+		const { hostname } = new URL(origin);
+		return (
+			hostname === "localhost" ||
+			hostname === "127.0.0.1" ||
+			hostname === "::1" ||
+			hostname === "[::1]"
+		);
+	} catch {
+		return false;
+	}
+}
 
 function envOrigins(): string[] {
 	return [
@@ -31,15 +46,18 @@ function parseAuthOrigins(): string[] {
 	const g = globalThis as AuthOriginStore;
 	if (g.__phiAuthOrigins) return g.__phiAuthOrigins;
 	const seen = new Set<string>();
-	const out: string[] = [];
+	const all: string[] = [];
 	for (const raw of envOrigins()) {
 		const origin = toOrigin(raw);
 		if (!origin) continue;
 		const key = origin.toLowerCase();
 		if (seen.has(key)) continue;
 		seen.add(key);
-		out.push(origin);
+		all.push(origin);
 	}
+	const prod = process.env.NODE_ENV === "production";
+	const nonLocal = prod ? all.filter((o) => !isLocalOrigin(o)) : all;
+	const out = nonLocal.length ? nonLocal : all;
 	g.__phiAuthOrigins = out;
 	return out;
 }
@@ -57,13 +75,13 @@ export function resetAuthOriginsForTest(
 	delete g.__phiAuthOrigins;
 	delete g.__phiAuthUrlBase;
 	delete g.__phiAuthUrlTail;
+	delete g.__phiAuthUrlOwner;
 }
 
 export function configuredAuthOrigins(): readonly string[] {
 	return parseAuthOrigins();
 }
 
-/** Auth.js parses AUTH_URL as a single origin. Drop it when several are set */
 export function stripCanonicalAuthUrlIfMany() {
 	const g = globalThis as AuthOriginStore;
 	if (g.__phiAuthUrlBase) return;
@@ -129,13 +147,17 @@ export async function withBoundAuthUrl<T>(
 	const { promise: done, resolve: release } = Promise.withResolvers<void>();
 	g.__phiAuthUrlTail = done;
 	await waitAtMost(prior, waitMs);
+	const owner = Symbol("auth-url");
+	g.__phiAuthUrlOwner = owner;
 	try {
 		const origin = resolveAuthOrigin(headers);
 		if (origin) process.env.AUTH_URL = origin;
 		return await fn();
 	} finally {
-		if (base === undefined) delete process.env.AUTH_URL;
-		else process.env.AUTH_URL = base;
+		if (g.__phiAuthUrlOwner === owner) {
+			if (base === undefined) delete process.env.AUTH_URL;
+			else process.env.AUTH_URL = base;
+		}
 		release();
 	}
 }

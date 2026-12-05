@@ -4,7 +4,6 @@ import type { AddressInfo } from "node:net";
 import test from "node:test";
 import type { ScoreAvgSong } from "./score-avg";
 
-// PHI_CHART_TAG_API is read at import, so score-avg is imported after it is set
 test("a peer-average lookup answered with HTTP 200 {error} is a failure, and not retried on every render", async () => {
 	let hits = 0;
 	const server = http.createServer((req, res) => {

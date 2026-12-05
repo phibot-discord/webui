@@ -1,4 +1,3 @@
-// Tips are pre-broken into lines (fitTip): a CSS clamp puts each colour emoji on its own line
 import { fmtCount, fmtTopPercent } from "../leaderboard";
 import type { AccRankBadge } from "../score-avg";
 import { textEm } from "../text-fit";
@@ -20,7 +19,6 @@ const MODIFIED = /^\p{Emoji_Modifier_Base}\p{Emoji_Modifier}/u;
 const FLAG = /^(?:\p{Regional_Indicator}){1,2}$/u;
 const KEYCAP = /^[#*0-9]\uFE0F?\u20E3$/u;
 
-// Same test as extractEmojis: whether Takumi swaps this grapheme for an emoji image
 export function isEmojiImage(g: string): boolean {
 	if (g.includes("\uFE0E")) return false;
 	if (FLAG.test(g) || KEYCAP.test(g)) return true;
@@ -33,7 +31,6 @@ export function isEmojiImage(g: string): boolean {
 	);
 }
 
-/** An emoji image is 1em wide plus 0.15em of margin */
 const EMOJI_EM = 1.15;
 const INVISIBLE = /[\u200B-\u200D\u2060]|\uFE0E|\uFE0F/g;
 
@@ -106,7 +103,6 @@ export function wrapLines(
 			lines.push(gs.slice(i).join("").trimEnd());
 			break;
 		}
-		// Break at the overflow when allowed, else at the last break unless under 1/3 full, else mid-word
 		const end = j === brk ? j : brk > i && brkEm >= widthEm / 3 ? brk : j;
 		lines.push(
 			gs

@@ -48,7 +48,7 @@ export async function GET(request: Request) {
 		await earClip(puzzle, step),
 		kind === "daily"
 			? "public, max-age=3600, s-maxage=86400"
-			: "public, max-age=86400, s-maxage=604800",
+			: "private, max-age=3600",
 	);
 }
 

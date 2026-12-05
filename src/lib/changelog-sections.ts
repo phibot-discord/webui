@@ -1,7 +1,75 @@
 import type { ChangeRelease } from "./changelog";
 
-/** Every release's items, newest first, loaded only when the dialog opens */
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
+	{
+		date: "2026-12-05",
+		sections: [
+			{
+				heading: {
+					en: "Phira Community",
+					zh: "Phira 社区定数",
+					ja: "Phira コミュニティ定数",
+				},
+				items: [
+					{
+						en: "Added a Phira Community tab powered by the live Suonasi community rating table: reuse your bound Phira account to draw Best 30 (P3 + B27 / 30 RKS), FC30 and X30 cards with live first-visit scan progress.",
+						zh: "新增基于 Suonasi 社区定数表的「Phira 社区定数」成绩图页签：复用已绑定的 Phira 账号即可生成 B30（P3 + B27 / 30 RKS）、FC30 与 X30 成绩图，并在首次访问时实时显示扫描进度。",
+						ja: "Suonasi コミュニティ定数表に対応した「Phira コミュニティ定数」タブを追加しました。連携済みの Phira アカウントで B30（P3＋B27／30 RKS）、FC30、X30 カードを生成でき、初回スキャンの進捗もリアルタイムで確認できます。",
+						href: "/me/phira-community/b30",
+					},
+					{
+						en: "Unlisted offline charts from the Suonasi table can now be entered manually in the collapsible Offline charts panel (with cover previews and existing Suonasi entries pre-filled) and downloaded straight from the Phira page via cached chart packs.",
+						zh: "未上架 Phira 的 Suonasi 离线谱现可在折叠的「离线谱面」面板中查看曲绘并手动填写成绩（自动带入 Suonasi 已有手动记录），也可在 Phira 页面直接下载缓存好的社区离线谱面包。",
+						ja: "Phira 未公開の Suonasi オフライン譜面は、折りたたみ式の「オフライン譜面」パネルでジャケット付きのまま手動入力でき（既存の Suonasi 手動記録も読み込み）、Phira ページからキャッシュ済みの譜面パックを直接ダウンロードできます。",
+						href: "/phira",
+					},
+				],
+			},
+			{
+				heading: { en: "Speed", zh: "速度", ja: "速度" },
+				items: [
+					{
+						en: "Score card rendering is faster across Phigros, Phira and Phira Community — especially when several cards render at once — while producing smaller WebP files with the same visual quality.",
+						zh: "全面加速了 Phigros、Phira 与 Phira 社区定数成绩图的绘制速度（多图并发时提升尤为明显），并在保持画质不变的前提下进一步减小了 WebP 图片体积。",
+						ja: "Phigros・Phira・Phira コミュニティ定数のカード描画をさらに高速化しました（複数カードの同時生成で特に効果が大きくなります）。画質を落とさずに WebP ファイルサイズも小さくなっています。",
+						href: "/me/b30",
+					},
+					{
+						en: "Phira and Phira Community covers now reuse an in-memory cache instead of re-encoding into large HTML payloads; custom card background blurring, Guess the song puzzles and chart preview video exports also run faster.",
+						zh: "Phira 与社区成绩图曲绘改用内存缓存复用，省去大体积 Base64 编解码；自定义背景模糊、猜曲绘拼图与谱面预览视频导出也一并提速。",
+						ja: "Phira・コミュニティカードのジャケットをメモリキャッシュから再利用して重い Base64 変換を省きました。カスタム背景のぼかし、曲あてクイズの生成、譜面プレビューの動画書き出しも高速化しています。",
+						href: "/me/phira/b30",
+					},
+				],
+			},
+			{
+				heading: {
+					en: "Reliability and safety",
+					zh: "稳定与安全",
+					ja: "安定性と安全性",
+				},
+				items: [
+					{
+						en: "Improved Phira and Phira Community card caching and initial sync reliability so newly synced scores appear immediately and Phigros, Phira and Community card caches no longer clear each other.",
+						zh: "优化了 Phira 与 Phira 社区定数成绩图的缓存与首次同步稳定性：同步完成后最新成绩立即生效，Phigros、Phira 与社区定数缓存互不干扰。",
+						ja: "Phira および Phira コミュニティ定数カードのキャッシュと初回同期の安定性を改善しました。同期直後に最新スコアが反映され、Phigros・Phira・コミュニティの各キャッシュが互いに消去されなくなりました。",
+						href: "/me/phira/b30",
+					},
+					{
+						en: "Hardened account sign-in, TapTap-to-Discord linking, save migration, PhiBot Save auto-claim and Practice list updates against race conditions, carrying Phira bindings across linked accounts.",
+						zh: "加固了账号登录、TapTap 关联 Discord、存档迁移、PhiBot Save 自动认领与练习列表写入的并发一致性，并在关联账号时一并保留已绑定的 Phira 账号。",
+						ja: "サインイン、TapTap と Discord の連携、セーブデータ移行、PhiBot Save の自動紐づけ、練習リスト更新の競合対策を強化し、アカウント連携時に Phira 連携も引き継がれるようになりました。",
+						href: "/account",
+					},
+					{
+						en: "Tightened session, cross-site request and outbound network protections across API routes, save downloads, offline chart mirrors and card rendering, and kept save history compact over long runs.",
+						zh: "全面强化了会话校验、跨站请求防护、存档与离线谱面包下载以及成绩图渲染链路的安全与限流保护，并优化了长期存档历史记录的存储体积。",
+						ja: "セッション検証・クロスサイトリクエスト対策・セーブデータやオフライン譜面パックの取得・カード描画パイプラインの保護とレート制限を強化し、長期の履歴データもコンパクトに保たれるようになりました。",
+					},
+				],
+			},
+		],
+	},
 	{
 		date: "2026-12-04",
 		sections: [

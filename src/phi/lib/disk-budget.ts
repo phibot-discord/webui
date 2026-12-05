@@ -203,6 +203,7 @@ export function pruneToBudget(
 	maxBytes: number,
 	files: CacheFiles,
 	now = Date.now(),
+	emergency = false,
 ): number | undefined {
 	const unsafe = refusal(dir, files);
 	if (unsafe) {
@@ -221,13 +222,24 @@ export function pruneToBudget(
 	}
 	let total = own.reduce((sum, item) => sum + item.size, 0);
 	own.sort((a, b) => a.at - b.at);
+	const keptRecent: Listed[] = [];
 	for (const item of own) {
 		if (total <= maxBytes || deleted >= PRUNE_MAX_DELETES) break;
-		if (now - Math.max(item.at, usedAt.get(item.path) ?? 0) < KEEP_RECENT_MS)
+		if (now - Math.max(item.at, usedAt.get(item.path) ?? 0) < KEEP_RECENT_MS) {
+			if (emergency) keptRecent.push(item);
 			continue;
+		}
 		if (!removeIfUnchanged(item)) continue;
 		total -= item.size;
 		deleted += 1;
+	}
+	if (emergency && total > maxBytes) {
+		for (const item of keptRecent) {
+			if (total <= maxBytes || deleted >= PRUNE_MAX_DELETES) break;
+			if (!removeIfUnchanged(item)) continue;
+			total -= item.size;
+			deleted += 1;
+		}
 	}
 	return total;
 }

@@ -779,6 +779,8 @@ export function ChartPreview({
 									src={`${poster}${poster.includes("?") ? "&" : "?"}cors=1`}
 									crossOrigin="anonymous"
 									alt=""
+									width={1280}
+									height={720}
 									loading="lazy"
 									decoding="async"
 									fetchPriority="low"

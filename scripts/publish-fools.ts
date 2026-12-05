@@ -1,5 +1,3 @@
-// Builds the 4/1 specials' R2 tree (`4-1/…`) from unpacked APKs; nothing is uploaded without --upload
-//   node --env-file=.env.local --import tsx scripts/publish-fools.ts <unpack root> <out dir> [--upload [--no-manifest|--manifest-only|--only=<keys> [--manifest]]]
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -15,7 +13,6 @@ type Special = {
 	override?: Pick<SpSong, "composer" | "illustrator">;
 };
 
-// Every special is published as SP, whichever level the game files it under
 const SPECIALS: Special[] = [
 	{
 		key: "Christmas",
@@ -154,7 +151,6 @@ const spinfo = JSON.parse(
 	await readFile(join("phi-assets", "info", "spinfo.json"), "utf8"),
 ) as Record<string, SpSong>;
 
-/** `special` is the key of the special a file belongs to; index.json has none */
 const files = new Map<
 	string,
 	{ body: Uint8Array; type: string; special?: string }
@@ -172,7 +168,6 @@ for (const special of SPECIALS) {
 		track("original_ill", dir, `${stem}.png`),
 	);
 	const jacket = jackets.every((p) => existsSync(p));
-	// The pack's in-game background: the low-res jacket like the ripper's packs, else whichever one there is
 	const pictureFile = [jackets[1], jackets[0], jackets[2]].find(
 		(p): p is string => !!p && existsSync(p),
 	);
@@ -262,7 +257,6 @@ for (const [name, { body }] of files) {
 }
 
 if (upload) {
-	// index.json names every special, so with --only it waits for --manifest: a listed special without its pack 404s
 	const sendManifest = !skipManifest && (!only || withManifest);
 	await uploadTree(
 		FOOLS_PREFIX,

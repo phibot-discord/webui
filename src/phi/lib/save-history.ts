@@ -72,10 +72,6 @@ function mergeDated<T>(
 	return out;
 }
 
-/**
- * Compresses consecutive equal-value runs (keeping run start and end) without
- * collapsing V/A peaks like [A, B, A], and maps into percentage [x1, y1, x2, y2] segments.
- */
 export function buildPolyline(points: readonly { t: number; value: number }[]) {
 	const kept: { t: number; value: number }[] = [];
 	let minVal = Number.POSITIVE_INFINITY;
@@ -114,6 +110,12 @@ export function buildPolyline(points: readonly { t: number; value: number }[]) {
 	return { segs, range, dateSpan };
 }
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function nullRecord<T>(): Record<string, T> {
+	return Object.create(null) as Record<string, T>;
+}
+
 export class SaveHistory {
 	version: number;
 	scoreHistory: Record<string, Partial<Record<string, ScoreDetail[]>>>;
@@ -123,20 +125,26 @@ export class SaveHistory {
 
 	constructor(raw: SaveHistoryRaw | null | undefined) {
 		const data = raw || {};
+		const cleanHistory = nullRecord<Partial<Record<string, ScoreDetail[]>>>();
 		const ids = Object.keys(data.scoreHistory || {});
 		for (const id of ids) {
+			if (UNSAFE_KEYS.has(id)) continue;
 			const record = data.scoreHistory?.[id];
-			if (!record) continue;
+			if (!record || typeof record !== "object") continue;
+			const byLevel = nullRecord<ScoreDetail[]>();
 			for (const level of ALL_LEVEL) {
+				if (!Object.hasOwn(record, level)) continue;
 				const list = record[level];
-				if (!list) continue;
+				if (!Array.isArray(list)) continue;
 				for (const item of list) item[2] = new Date(item[2]);
 				list.sort(
 					(a, b) => (a[2] as Date).getTime() - (b[2] as Date).getTime() || 0,
 				);
+				byLevel[level] = list;
 			}
+			cleanHistory[id] = byLevel;
 		}
-		this.scoreHistory = data.scoreHistory || {};
+		this.scoreHistory = cleanHistory;
 		this.data = (data.data || []).map((item) => ({
 			date: new Date(item.date),
 			value: item.value,
@@ -153,7 +161,7 @@ export class SaveHistory {
 		if (!this.version || this.version < 2) {
 			if (this.scoreHistory) {
 				for (const i in this.scoreHistory) {
-					if (!i.includes(".0")) this.scoreHistory = {};
+					if (!i.includes(".0")) this.scoreHistory = nullRecord();
 					break;
 				}
 			}
@@ -168,9 +176,13 @@ export class SaveHistory {
 	update(save: Save) {
 		const ids = Object.keys(save.gameRecord || {});
 		for (const id of ids) {
-			this.scoreHistory[id] ||= {};
+			if (UNSAFE_KEYS.has(id)) continue;
+			if (!Object.hasOwn(this.scoreHistory, id)) {
+				this.scoreHistory[id] = nullRecord();
+			}
 			for (const i in save.gameRecord[id]) {
-				const level = ALL_LEVEL[Number(i)]!;
+				const level = ALL_LEVEL[Number(i)];
+				if (!level) continue;
 				let now = save.gameRecord[id]![Number(i)] as
 					| (LevelRecordInfo & { date?: Date })
 					| null;
@@ -243,41 +255,55 @@ export class SaveHistory {
 			}
 		}
 		const iso = save.saveInfo.modifiedAt.iso;
+		const rksVal = save.saveInfo.summary.rankingScore;
 		for (let i = this.rks.length - 1; i >= 0; i--) {
 			if (iso > new Date(this.rks[i]!.date)) {
 				if (
+					!this.rks[i + 1] &&
+					i >= 1 &&
+					this.rks[i]!.value === rksVal &&
+					this.rks[i - 1]!.value === rksVal
+				) {
+					this.rks[i]!.date = iso;
+				} else if (
 					!this.rks[i + 1] ||
-					this.rks[i]!.value !== save.saveInfo.summary.rankingScore ||
-					this.rks[i + 1]?.value !== save.saveInfo.summary.rankingScore
+					this.rks[i]!.value !== rksVal ||
+					this.rks[i + 1]?.value !== rksVal
 				) {
 					this.rks.splice(i + 1, 0, {
 						date: iso,
-						value: save.saveInfo.summary.rankingScore,
+						value: rksVal,
 					});
 				}
 				break;
 			}
 		}
-		if (!this.rks.length)
-			this.rks.push({ date: iso, value: save.saveInfo.summary.rankingScore });
+		if (!this.rks.length) this.rks.push({ date: iso, value: rksVal });
 		if (!save.moneyUnread) {
+			const moneyVal = save.gameProgress.money;
 			for (let i = this.data.length - 1; i >= 0; i--) {
 				if (iso > new Date(this.data[i]!.date)) {
 					if (
+						!this.data[i + 1] &&
+						i >= 1 &&
+						checkValue(this.data[i]!.value, moneyVal) &&
+						checkValue(this.data[i - 1]!.value, moneyVal)
+					) {
+						this.data[i]!.date = iso;
+					} else if (
 						!this.data[i + 1] ||
-						!checkValue(this.data[i]!.value, save.gameProgress.money) ||
-						!checkValue(this.data[i + 1]?.value, save.gameProgress.money)
+						!checkValue(this.data[i]!.value, moneyVal) ||
+						!checkValue(this.data[i + 1]?.value, moneyVal)
 					) {
 						this.data.splice(i + 1, 0, {
 							date: iso,
-							value: save.gameProgress.money,
+							value: moneyVal,
 						});
 					}
 					break;
 				}
 			}
-			if (!this.data.length)
-				this.data.push({ date: iso, value: save.gameProgress.money });
+			if (!this.data.length) this.data.push({ date: iso, value: moneyVal });
 		}
 		const clg = save.saveInfo.summary.challengeModeRank;
 		for (let i = this.challengeModeRank.length - 1; i >= 0; i--) {
@@ -297,9 +323,13 @@ export class SaveHistory {
 
 	merge(other: SaveHistory): this {
 		for (const [id, byLevel] of Object.entries(other.scoreHistory || {})) {
-			if (!byLevel) continue;
-			this.scoreHistory[id] ||= {};
+			if (UNSAFE_KEYS.has(id) || !byLevel || typeof byLevel !== "object")
+				continue;
+			if (!Object.hasOwn(this.scoreHistory, id)) {
+				this.scoreHistory[id] = nullRecord();
+			}
 			for (const level of ALL_LEVEL) {
+				if (!Object.hasOwn(byLevel, level)) continue;
 				const incoming = byLevel[level];
 				if (!incoming?.length) continue;
 				const combined: ScoreDetail[] = [

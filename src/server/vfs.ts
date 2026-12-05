@@ -40,7 +40,6 @@ export function readFile(p: string, encoding: "utf8"): string;
 export function readFile(p: string, encoding?: "utf8"): Buffer | string {
 	const data = lookup(p);
 	if (data) {
-		// View over the mounted bytes; callers treat asset buffers as read-only
 		const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 		return encoding === "utf8" ? buf.toString("utf8") : buf;
 	}

@@ -848,14 +848,18 @@ export function SongSimulation({
 										<span className="manual-label">{t.chartRks} </span>
 										{edit ? (
 											<>
-												{row.realRks != null ? fmtRks(row.realRks) : "—"}
+												<span className="sim-rks-val">
+													{row.realRks != null ? fmtRks(row.realRks) : "—"}
+												</span>
 												<span aria-hidden="true">→</span>
-												{afterRks != null ? fmtRks(afterRks) : "—"}
+												<span className="sim-rks-val">
+													{afterRks != null ? fmtRks(afterRks) : "—"}
+												</span>
 											</>
-										) : row.realRks != null ? (
-											fmtRks(row.realRks)
 										) : (
-											"—"
+											<span className="sim-rks-val">
+												{row.realRks != null ? fmtRks(row.realRks) : "—"}
+											</span>
 										)}
 									</p>
 									<p className="sim-after" data-kind={after.kind}>

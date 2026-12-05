@@ -1,5 +1,3 @@
-// Uploads a directory tree to R2, every index.json last; .cache directories are skipped
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… CLOUDFLARE_R2_BUCKET=… node r2-upload.mjs <dir> [--dry-run] [--root-index]
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 

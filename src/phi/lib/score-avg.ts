@@ -99,7 +99,6 @@ export function rksAvgBandUp(comRks: number) {
 	return { minRks: lo / 20, maxRks: hi / 20 };
 }
 
-// phib19 reports some failures as HTTP 200 `{error}`
 function unwrapData<T>(raw: unknown): T | null {
 	if (!raw || typeof raw !== "object" || "error" in raw) return null;
 	const nested = "data" in raw ? (raw as { data: unknown }).data : raw;
@@ -200,7 +199,6 @@ export function applyAccRank(
 	}
 }
 
-// Without it the two populations' badges look alike
 export const RANK_BAND_TAG = "±0.05";
 
 function rankBadge(
@@ -293,7 +291,6 @@ type ScoreAvgFetchers = {
 	peekRankRows?: (queries: RankQuery[], band?: RksBand) => RankRowsResult;
 };
 
-// The same B30 is re-rendered per count, quality and language: cache answers, and failures briefly
 const AVG_TTL_MS = 10 * 60 * 1000;
 const AVG_FAIL_TTL_MS = 90 * 1000;
 const AVG_MAX = 128;
@@ -307,7 +304,6 @@ function avgKey(name: string, params: object) {
 	)}`;
 }
 
-// Resolves to null on any failure, never rejects
 export function memo<P extends object, R>(
 	name: string,
 	fn: (params: P) => Promise<R | null>,
@@ -327,7 +323,6 @@ export function memo<P extends object, R>(
 			})
 			.then((res) => {
 				if (res == null && avgMem.peek(key) === value) {
-					// A full local queue says nothing about phib19: the next render asks again
 					if (busy) avgMem.delete(key);
 					else avgMem.set(key, Promise.resolve(null), AVG_FAIL_TTL_MS);
 				}
@@ -377,7 +372,6 @@ function outcome(missing: boolean, stale: boolean): AvgOutcome {
 	};
 }
 
-// A partial result without counts counts as missing
 function rankGaps(res: RankRowsResult | undefined) {
 	return {
 		missing: Boolean(res?.partial) && (res?.missing ?? 1) > 0,
@@ -411,7 +405,6 @@ async function rankBadges(
 	const scope = option.rankScope ?? "all";
 	const range = rankBand(payload.com_rks);
 	const queries = rankQueries(rows);
-	// Never reject: a failed chunk still returns the rows that arrived
 	const [all, near] = await Promise.all([
 		scope === "band" ? undefined : get(queries),
 		scope === "all" ? undefined : get(queries, range),
@@ -429,7 +422,6 @@ async function rankBadges(
 	};
 }
 
-// Writes nothing to rows, so a late answer can't touch a card being drawn
 async function lookupAvg(
 	avgType: string,
 	payload: AvgPayload,
@@ -443,8 +435,6 @@ async function lookupAvg(
 		const res = await allAccAvg({ songIds, ...band });
 		if (!res) throw new Error("avg-getAllSongAccAvg failed");
 		const fmt = { prefix: "Avg:" };
-		// Check whether every matched B27 row beats the peer average without cloning rows;
-		// if zero rows matched (empty map), don't waste a second up-band fetch.
 		let matched = 0;
 		let allHigher = true;
 		const limit = Math.min(payload.b19_list.length, 27);
@@ -520,7 +510,6 @@ async function lookupAvg(
 			lookup(queries, band ? { ...cache, band } : cache),
 		);
 	}
-	// A mode the webui doesn't know (the Discord bot may store others): no badges
 	return { apply: () => undefined, ...COMPLETE };
 }
 
@@ -544,7 +533,6 @@ export async function attachB19AccAvg(
 	} catch (err) {
 		logger.warn(`b30 avg skip: ${err instanceof Error ? err.message : err}`);
 		if (avgType === "rank") {
-			// Often every row is there, from ranks past their 6 h: then nothing is missing
 			const { apply, ...result } = await rankBadges(
 				payload,
 				option,

@@ -1,5 +1,3 @@
-// Offline card render from data/raw-save.json; rerun `pnpm codegen` after template edits
-//   node --import tsx scripts/render-card-local.ts <b30|x30|fc30|ct30|hisb30|info|song> [out.jpg]
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { LevelRecordInfo } from "../src/phi/lib/level-record";
@@ -46,7 +44,6 @@ const { store, db } = createKv({
 
 const resources = assetsDir();
 const res = resources.replace(/\\/g, "/");
-// avatar/ and otherimg/ are gitignored in webui; mount the local copies
 for (const dir of ["avatar", "otherimg"]) {
 	const src = join(LOCAL, "html", dir);
 	if (!existsSync(src)) continue;
@@ -54,7 +51,6 @@ for (const dir of ["avatar", "otherimg"]) {
 		mountBytes(join(resources, "html", dir, f), readFileSync(join(src, f)));
 }
 
-// Same wiring as host.ts bootRender, on the in-memory KV
 hydrateCss(PHI_CSS);
 const engine = new RenderEngine();
 const templates = new Map<string, TemplateDefinition>();
@@ -97,7 +93,6 @@ const locale: "en" | "ja" | "zh" =
 			? "ja"
 			: "en";
 const style = parseCardStyle(KIND, STYLE);
-// Fresh Save per render: getB19 / getBestWithLimit mutate rows
 const save = new Save(
 	JSON.parse(readFileSync(process.env.SAVE || "data/raw-save.json", "utf8")),
 );
@@ -113,7 +108,6 @@ const notes = {
 let id: string;
 let data: Record<string, unknown>;
 if (KIND === "info") {
-	// Seed 12 weeks of RKS + data history and two B30 snapshots so the charts have something to draw
 	const { infoCard } = await import("../src/phi/lib/cards");
 	const empty = process.env.EMPTY_HISTORY === "1";
 	const token = "localinfotoken00000000000";
@@ -173,7 +167,6 @@ if (KIND === "info") {
 	const sc = built.data.songCard as { state: unknown };
 	console.log("song card state", sc.state, "partial", built.data.renderPartial);
 } else if (KIND === "hisb30") {
-	// raw-save has no score history: synthesize two entries per chart over 12 days
 	const now = new Date(save.saveInfo.modifiedAt.iso).getTime();
 	const day = 86_400_000;
 	const scoreHistory: Record<string, Record<string, unknown>> = {};
@@ -213,7 +206,6 @@ if (KIND === "info") {
 		data: [],
 		challengeModeRank: [],
 	} as never);
-	// Like snapshotB30: the current B30 and an older one with 3 other low B27 charts, so "entered / left B30" has data
 	const b30 = new Save(
 		JSON.parse(readFileSync(process.env.SAVE || "data/raw-save.json", "utf8")),
 	).getB19(33);
@@ -251,7 +243,6 @@ if (KIND === "info") {
 } else {
 	const avg = process.env.AVG;
 	if (avg) {
-		// Warm the badges with a long budget so the card's own 2.5 s wait is answered from memory
 		const { attachB19AccAvg } = await import("../src/phi/lib/score-avg");
 		const warm = new Save(
 			JSON.parse(
@@ -305,7 +296,7 @@ console.log(
 	img.timings,
 );
 if (LB_KV) {
-	await new Promise((r) => setTimeout(r, 300)); // background KV writes
+	await new Promise((r) => setTimeout(r, 300));
 	writeFileSync(LB_KV, JSON.stringify([...mem]));
 }
-process.exit(0); // undici agents / timers keep the loop alive otherwise
+process.exit(0);

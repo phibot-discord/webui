@@ -61,7 +61,6 @@ function blurred(seed: number, width: number): Float32Array {
 	return standardize(v);
 }
 
-// Tileable 256x256 RG texture: R is a flow field with the grain of the game's displacement map, G a sparse speckle like its spark map
 export function noiseData(): Uint8Array {
 	const n = NOISE_SIZE * NOISE_SIZE;
 	const fine = blurred(11, FINE.width);

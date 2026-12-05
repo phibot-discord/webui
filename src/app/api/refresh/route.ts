@@ -27,5 +27,5 @@ export async function POST(request: Request) {
 			},
 			"refresh_failed",
 		);
-	});
+	}, request);
 }

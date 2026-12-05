@@ -1,5 +1,3 @@
-// Dev only: prints a NextAuth session cookie for the PHI_LOCAL_DATA user (pair with `pnpm dev:local`)
-//   node --env-file=.env.local --import tsx scripts/dev-session.ts [uid]
 import { encode } from "next-auth/jwt";
 
 const secret = process.env.AUTH_SECRET;

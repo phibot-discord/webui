@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { kvKey } from "@/phi/lib/const";
+import { getToken } from "@/phi/lib/saves";
 import type { TapLogin } from "@/phi/lib/taptap";
 import { noteTokenUser, tapSignInUser } from "./account-link";
-import { sealTapTicket } from "./auth-tickets";
+import { isTapUserId, sealTapTicket, tapUserId } from "./auth-tickets";
 import { signInAvatar } from "./avatar";
 import {
 	asServer,
@@ -23,9 +24,7 @@ import { withDiscordUid } from "./logger";
 import { proofFor } from "./session-proof";
 import { ensureSongInfo } from "./song-info";
 
-/** Keyed by a random id that only the visitor's httpOnly cookie holds */
 const LOGIN_KEY = (loginId: string) => kvKey("webTapLogin", loginId);
-/** Held while one poll turns the scan into a token and a bound save */
 const LOGIN_LOCK = (loginId: string) => kvKey("webTapLoginLock", loginId);
 const LOGIN_LOCK_MS = 3 * 60_000;
 
@@ -69,7 +68,6 @@ export async function finishTapLogin(
 		ttlMs: LOGIN_LOCK_MS,
 	});
 	if (locked !== "OK") return { error: "qr_busy", status: 409 };
-	// The catalog (needed to build the Save) loads during the TapTap login
 	const songInfo = ensureSongInfo();
 	songInfo.catch(() => undefined);
 	try {
@@ -85,9 +83,12 @@ export async function finishTapLogin(
 		const objectId = login.objectId;
 		if (!objectId)
 			return failBind(new Error("TapTap sign-in returned no Phigros account."));
-		const userId = await tapSignInUser(objectId, token);
+		let userId = await tapSignInUser(objectId, token);
+		if (!isTapUserId(userId)) {
+			const held = await getToken(host.rt, userId);
+			if (held && held !== token) userId = tapUserId(objectId);
+		}
 		return await withDiscordUid(userId, async () => {
-			// Read while the save binds; signInAvatar never rejects
 			const image = signInAvatar(userId, login.avatar);
 			try {
 				await songInfo;

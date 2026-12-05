@@ -209,7 +209,6 @@ test("composers match in the composer tier, Latin names at a word start", () => 
 			["SATELLITE.かめりあ.0", 3, "composer"],
 		],
 	);
-	// Diamond Dust's id and composer hold "Masahiro", which contains "asa"
 	assert.equal(
 		ids("asa").includes("DiamondDust.MasahiroGodspeedAoki.0"),
 		false,
@@ -238,7 +237,6 @@ test("alias contains needs two characters; titles and fuzzy rules still apply", 
 	const [hit] = rankSongs(SONGS, "限光");
 	assert.equal(hit?.song.id, "000AinSophAur.Yumeji.0");
 	assert.equal(hit?.tier, 2);
-	// Both contain 群星; the shorter alias covers more of itself and ranks first
 	assert.deepEqual(ids("群星"), [
 		"FixationsTowardtheStars.Foodbot.0",
 		"Adastraperaspera.RabbitHouse.0",

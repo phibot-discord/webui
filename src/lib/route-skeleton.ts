@@ -15,6 +15,8 @@ export type RouteSkeletonCopy =
 	| "manual"
 	| "wrapped";
 
+export type RouteSkeletonGame = "phigros" | "phira" | "community";
+
 export type RouteSkeletonSpec =
 	| {
 			type: "desk";
@@ -23,6 +25,7 @@ export type RouteSkeletonSpec =
 			publicOnly?: boolean;
 			cardsOnly?: boolean;
 			kinds?: readonly CardKind[];
+			game?: RouteSkeletonGame;
 	  }
 	| {
 			type: "page";
@@ -79,6 +82,7 @@ export function routeSkeletonSpec(
 					kind,
 					styleParam: params?.get("style") ?? null,
 					cardsOnly: true,
+					game: "phira",
 				};
 			}
 		}
@@ -99,6 +103,7 @@ export function routeSkeletonSpec(
 					styleParam: params?.get("style") ?? null,
 					cardsOnly: true,
 					kinds: PHIRA_COMMUNITY_KINDS,
+					game: "community",
 				};
 			}
 		}
@@ -115,6 +120,7 @@ export function routeSkeletonSpec(
 				type: "desk",
 				kind: sub,
 				styleParam: params?.get("style") ?? null,
+				game: "phigros",
 			};
 		}
 	}

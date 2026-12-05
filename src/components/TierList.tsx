@@ -454,6 +454,14 @@ export function TierList({
 				<div className="tier-tray-head">
 					<h2>{t.unsorted}</h2>
 					<div className="tier-tray-controls">
+						<button
+							type="button"
+							className="btn btn-ghost btn-sm"
+							disabled={!held.size}
+							onClick={unplace}
+						>
+							{t.moveBack}
+						</button>
 						{hasMine ? (
 							<label className="opt-check tier-played-check">
 								<input
@@ -464,14 +472,6 @@ export function TierList({
 								{t.playedOnly}
 							</label>
 						) : null}
-						<button
-							type="button"
-							className="btn btn-ghost btn-sm"
-							disabled={!held.size}
-							onClick={unplace}
-						>
-							{t.moveBack}
-						</button>
 					</div>
 				</div>
 				{looseShown.length ? (
@@ -483,6 +483,24 @@ export function TierList({
 				)}
 			</section>
 			<div className="tier-actions">
+				<button type="button" className="btn btn-ghost" onClick={clear}>
+					{t.clear}
+				</button>
+				<button
+					type="button"
+					className="btn btn-ghost"
+					onClick={() => void copy()}
+				>
+					{t.copy}
+				</button>
+				<button
+					type="button"
+					className="btn btn-primary"
+					disabled={picture === "busy"}
+					onClick={() => void download()}
+				>
+					{t.image}
+				</button>
 				{mine ? (
 					<button
 						type="button"
@@ -502,24 +520,6 @@ export function TierList({
 						{t.fromProfile}
 					</Link>
 				) : null}
-				<button type="button" className="btn btn-ghost" onClick={clear}>
-					{t.clear}
-				</button>
-				<button
-					type="button"
-					className="btn btn-ghost"
-					onClick={() => void copy()}
-				>
-					{t.copy}
-				</button>
-				<button
-					type="button"
-					className="btn btn-primary"
-					disabled={picture === "busy"}
-					onClick={() => void download()}
-				>
-					{t.image}
-				</button>
 			</div>
 			<p className="field-hint" role="status">
 				{note}

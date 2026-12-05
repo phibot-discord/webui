@@ -21,7 +21,6 @@ export type PlayerEvents = {
 
 export type PlayerSource = { chart: string; pack: boolean; music?: string };
 
-// Only the music in use stays decoded: a decoded song is tens of megabytes
 const DECODED_KEPT = 1;
 
 const EMPTY = new Float32Array(0);

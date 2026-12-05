@@ -144,7 +144,6 @@ test("clean public pages rewrite transparently to their ISR targets across local
 		assert.equal(isRewrite(res), true, path);
 		assert.equal(target(getRewrittenUrl(res)), want, path);
 	}
-	// Signed-in /versions and /guess stay on their dynamic routes
 	assert.equal(
 		target(getRewrittenUrl(await send("/versions", "GET", SIGNED_IN))),
 		"/en/versions",

@@ -19,7 +19,6 @@ export const SITEMAP_PAGES = [
 	"/tos",
 ];
 
-/** Next writes these into the XML as they are */
 const absolute = (path: string) =>
 	`${SITE_ORIGIN}${path}`.replaceAll("&", "&amp;");
 

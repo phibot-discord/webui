@@ -39,7 +39,6 @@ let merged:
 	| { rows: readonly ArtRow[]; extra: readonly ArtRow[]; index: ArtIndex }
 	| undefined;
 
-/** phi-unpackd's manifest with phi-specials' overlay laid over it; without the overlay, the manifest alone */
 export async function loadCollectionArt(): Promise<ArtIndex> {
 	const [rows, extra] = await Promise.all([arts.load(), specials.load()]);
 	if (merged?.rows !== rows || merged.extra !== extra) {

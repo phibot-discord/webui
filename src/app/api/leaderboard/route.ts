@@ -7,16 +7,12 @@ import { clientIp, rateLimit } from "@/server/rate-limit";
 import { ensureSongInfo } from "@/server/song-info";
 
 export const dynamic = "force-dynamic";
-/** A late lookup keeps running after the 503 (after()): one phib19 attempt is ≤ 25 s */
 export const maxDuration = 60;
 
-/** Ranks move slowly; one answer per (chart, level, acc) is fine to share for minutes */
 const CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
 const CACHE_NO_DATA = "public, max-age=60, s-maxage=300";
-/** phib19 often needs seconds; past this the lookup keeps filling the cache and we answer 503 */
 const BUDGET_MS = 6_000;
 
-/** Upstream trouble or too many uncached lookups is a 503, never a 500 */
 export async function GET(request: Request) {
 	const junk = unknownQueryRedirect(request, [
 		"chart",
@@ -26,7 +22,6 @@ export async function GET(request: Request) {
 		"maxRks",
 	]);
 	if (junk) return junk;
-	// Its own bucket: a page calling this repeatedly must not use up the IP's card renders
 	const limited = rateLimit({ ip: `lb:${clientIp(request.headers)}` });
 	if (!limited.ok) return localizedRetryAfter(limited.retryAfter, "rate_limit");
 	try {

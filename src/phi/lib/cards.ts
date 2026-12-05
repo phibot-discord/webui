@@ -70,7 +70,6 @@ function iconImages(
 	return out;
 }
 
-/** With notes.peerWait a slow phib19 lookup may use whatever is left until `peerDeadline`, otherwise `floorMs` */
 export function lookupBudgetMs(
 	notes: UserNotes,
 	peerDeadline: number | undefined,
@@ -242,7 +241,6 @@ export async function b19Card(
 		background,
 		...iconImages(rt, save, rows),
 	]);
-	// P1–P3 + B1–B27 of the displayed list: the histogram and the header ± SD share them
 	const slots = getB30AnalysisRecords(save_b19);
 	const crossList = extra.mode === "ct30";
 	const [b30Analysis, avgResult] = await Promise.all([
@@ -333,9 +331,7 @@ export async function infoCard(
 	let backgroundurl = "";
 	try {
 		backgroundurl = await rt.fCompute.getBackground(save.gameuser.background);
-	} catch {
-		/* optional */
-	}
+	} catch {}
 	if (!backgroundurl || /^(https?:|data:)/i.test(backgroundurl)) {
 		backgroundurl =
 			chosenIll(catalog, notes.cardBackground, "low") ||
@@ -360,9 +356,7 @@ export async function infoCard(
 	};
 	try {
 		acc = accRksLines(save);
-	} catch {
-		/* chart stays empty */
-	}
+	} catch {}
 	let rks_history: number[][] = [];
 	let data_history: number[][] = [];
 	let rks_range: number[] = [0, 1];
@@ -393,9 +387,7 @@ export async function infoCard(
 					: "",
 			];
 		}
-	} catch {
-		/* charts stay empty */
-	}
+	} catch {}
 	return {
 		gameuser,
 		userstats: stats,

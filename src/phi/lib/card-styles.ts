@@ -1,5 +1,3 @@
-/** Card layouts per kind; pure, since the client imports it */
-
 export const CARD_STYLES = {
 	b30: ["classic", "table", "portrait"],
 	x30: ["classic", "table", "portrait"],
@@ -30,7 +28,6 @@ export function parseCardStyle(kind: string, raw: unknown): CardStyle {
 		: DEFAULT_CARD_STYLE;
 }
 
-/** Keeps only valid kind → style pairs: stored notes may be stale or hand-edited */
 export function sanitizeCardStyles(
 	raw: unknown,
 ): Partial<Record<StyledKind, CardStyle>> | undefined {
@@ -57,7 +54,6 @@ export function cardStyleTemplate(
 		: `phi/b19/b19-${style}`;
 }
 
-/** The classic layout a kind falls back to when its chosen layout fails */
 export function classicCardTemplate(kind: string): string {
 	if (kind === "info") return "phi/userinfo/info-classic";
 	if (kind === "hisb30") return "phi/update/update";

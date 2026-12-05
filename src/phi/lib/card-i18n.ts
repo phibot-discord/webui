@@ -416,7 +416,6 @@ function poolRange(analysis: TagPoolInfo | null | undefined) {
 		: undefined;
 }
 
-/** Tag panel meta line, as upstream b19.art (f908bb31) */
 export function tagAnalysisMeta(
 	analysis: TagPoolInfo | null | undefined,
 	t: CardCopy,

@@ -12,36 +12,27 @@ import { kvKey } from "./const";
 import { getInfo } from "./get-info";
 import { TtlLru } from "./lru";
 
-/** Anonymous per-chart standings from phib19.top: only aggregates and anonymous lists are read, never player names */
-
 export const LB_LEVELS = ["EZ", "HD", "IN", "AT"] as const;
 export type LbLevel = (typeof LB_LEVELS)[number];
 
 const LB_FETCH_MS = 25_000;
-/** songAccList sends every record of a chart (70k rows on popular ones); it only ever finishes in the background */
 const LB_LIST_FETCH_MS = 45_000;
 export const LB_ROW_BUDGET_MS = 2_500;
 export const LB_CARD_BUDGET_MS = 8_000;
 const LB_BREAKER_MS = 90_000;
-/** A 401/403/404/405 (a proxy that doesn't route the path, or a bad key) isn't asked again for this long */
 const LB_OFF_MS = 15 * 60 * 1000;
 const RANK_TTL_MS = 6 * 60 * 60 * 1000;
-/** Past RANK_TTL_MS a row is asked again, but still drawn for this long when the new answer is late */
 const RANK_STALE_MS = 7 * 24 * 60 * 60 * 1000;
-/** Newest rank rows kept per user, across every row set and band */
 const RANK_BLOB_MAX = 600;
 const NULL_ROW_TTL_MS = 5 * 60 * 1000;
-/** No chunk starts past this, so the job (plus one LB_FETCH_MS) ends inside the card route's 90 s maxDuration */
 const RANK_JOB_MS = 55_000;
 const BLOB_WRITE_GAP_MS = 5_000;
 export const LB_API_FRESH_MAX = 4;
 const APFC_TTL_MS = 6 * 60 * 60 * 1000;
 const BOARD_TTL_MS = 12 * 60 * 60 * 1000;
 const BAD_ID_TTL_MS = 6 * 60 * 60 * 1000;
-/** Cold allAccRank costs phib19 ~0.5–1 s per query; 10 keeps a chunk inside the Worker's 25 s */
 const CHUNK = 10;
 const IN_FLIGHT = 2;
-/** Below the float32 step of an acc in [64, 128) (2⁻¹⁷ ≈ 7.6e-6): no record lies in (acc, acc + ε] */
 const EPS = 1e-6;
 const HIST_BINS = 40;
 const HIST_STEPS = [0.05, 0.1, 0.25, 0.5, 1, 2.5];
@@ -93,7 +84,6 @@ export type LbDeps = {
 
 type KvLike = Pick<Kv, "get" | "set">;
 
-/** "busy": this instance's own queue is full; phib19 wasn't asked, so nothing is cached or tripped */
 export type LeaderboardErrorCode =
 	| "breaker"
 	| "busy"
@@ -127,7 +117,6 @@ export function clampAcc(acc: unknown): number {
 	return Math.min(100, Math.max(0, n));
 }
 
-/** acc < 100 asks for acc + ε (strictly better count); an AP asks for 100 (the AP tie group) */
 export function rankQueryAcc(acc: unknown): number {
 	const a = clampAcc(acc);
 	return a >= 100 ? 100 : Math.min(100, a + EPS);
@@ -157,7 +146,6 @@ export function fmtTopPercent(p: number): string {
 	return v < 1 ? v.toFixed(2) : v.toFixed(1);
 }
 
-/** Requests in flight per pool; waiting happens here, so fetch timeouts start on send */
 const RANK_SLOTS = 4;
 const LIST_SLOTS = 2;
 const MAX_WAITING = 48;
@@ -175,7 +163,6 @@ function lbAgent(slots: number, ms: number) {
 }
 
 const rankAgent = lbAgent(RANK_SLOTS, LB_FETCH_MS);
-/** songAccList: whole charts (MBs, up to 45 s), kept off the rank sockets */
 const listAgent = lbAgent(LIST_SLOTS, LB_LIST_FETCH_MS);
 
 export function slotGate(limit: number, maxWaiting = MAX_WAITING) {
@@ -199,13 +186,13 @@ export function slotGate(limit: number, maxWaiting = MAX_WAITING) {
 const rankGate = slotGate(RANK_SLOTS);
 const listGate = slotGate(LIST_SLOTS);
 
-/** One attempt; a 400 body is still parsed (it names the unknown song ids) */
 const phib19Post: Transport = async (path, body) => {
 	const url = chartTagUrl(path);
 	const list = path === PATH_LIST;
 	const started = performance.now();
 	const res = await outgoingFetch(url, {
 		method: "POST",
+		redirect: "manual",
 		body: JSON.stringify(body),
 		headers: chartTagHeaders(url),
 		signal: AbortSignal.timeout(list ? LB_LIST_FETCH_MS : LB_FETCH_MS),
@@ -259,7 +246,6 @@ function isBadId(id: string) {
 }
 
 function catalogKnows(songId: string) {
-	// Before the catalog loads nothing is filtered; drop-and-retry still covers it
 	if (!getInfo.idList.length) return true;
 	return Boolean(getInfo.ori_info[songId]);
 }
@@ -268,7 +254,6 @@ function songKnown(id: string, deps: LbDeps) {
 	return (deps.known ?? catalogKnows)(id) && !isBadId(id);
 }
 
-/** A single-song 400 that names `songId` (`path: ["songId"]`): phib19 doesn't know the song */
 export function namesUnknownSong(body: unknown): boolean {
 	const details = (body as { details?: unknown } | null)?.details;
 	if (!Array.isArray(details)) return false;
@@ -291,7 +276,6 @@ function forgetSong(id: string, err: unknown) {
 	return true;
 }
 
-/** A 200 `{error}` body counts as a failure, like a 5xx, a timeout or a bad shape */
 async function lbPost(path: string, body: unknown, deps: LbDeps) {
 	const open = breakerOpen(path);
 	if (open) throw skipped(open, `leaderboard ${path} recently failed`);
@@ -301,7 +285,6 @@ async function lbPost(path: string, body: unknown, deps: LbDeps) {
 }
 
 async function lbPostNow(path: string, body: unknown, deps: LbDeps) {
-	// The endpoint may have failed while this request waited for a slot
 	const open = breakerOpen(path);
 	if (open) throw skipped(open, `leaderboard ${path} recently failed`);
 	let res: { status: number; body: unknown };
@@ -343,7 +326,6 @@ async function lbPostNow(path: string, body: unknown, deps: LbDeps) {
 function asRankRow(raw: unknown, want?: RankQuery): AccRankRow | null {
 	if (!raw || typeof raw !== "object") return null;
 	const r = raw as Record<string, unknown>;
-	// Rows come back in query order; a mismatch means the order assumption broke
 	if (want && typeof r.songId === "string" && r.songId !== want.songId) {
 		return null;
 	}
@@ -358,7 +340,6 @@ function asRankRow(raw: unknown, want?: RankQuery): AccRankRow | null {
 	return { better: Math.min(better, total), total };
 }
 
-/** allAccRank answers `{all:[…], b30:[…]}` for several dimensions but a bare array for one */
 export function normalizeAccRank(
 	data: unknown,
 	dims: readonly RankDim[],
@@ -382,7 +363,6 @@ export function normalizeAccRank(
 	return any ? out : null;
 }
 
-/** Query indexes a 400 names as unknown song ids (`path: ["queries", i, "songId"]`) */
 export function badQueryIndexes(body: unknown): Set<number> {
 	const out = new Set<number>();
 	const details = (body as { details?: unknown } | null)?.details;
@@ -423,7 +403,6 @@ async function rankChunk(
 		}
 		const bad = badQueryIndexes(err.body);
 		if (!bad.size) throw err;
-		// A brand-new song the catalog has but phib19 doesn't: drop it and retry the rest once
 		for (const i of bad) {
 			const id = queries[i]?.songId;
 			if (id) badIds.set(id, true, BAD_ID_TTL_MS);
@@ -539,12 +518,10 @@ export async function fetchAccRanks(
 }
 
 type RankCell = { row: AccRankRow | null; at: number };
-/** A null row is kept briefly so it isn't asked on every render */
 const rowMem = new TtlLru<RankCell>(4096);
 const staleMem = new TtlLru<RankCell>(4096);
 const boardMem = new TtlLru<Board>(64);
 const apfcMem = new TtlLru<ApFcCounts>(256);
-/** Loads that just failed: not retried on every render (the breaker covers whole endpoints) */
 const failMem = new TtlLru<{ code: LeaderboardErrorCode; message: string }>(
 	512,
 );
@@ -562,7 +539,6 @@ function shared<T>(key: string, run: () => Promise<T>): Promise<T> {
 	};
 	job.then(done, (err) => {
 		const code = err instanceof LeaderboardError ? err.code : "upstream";
-		// A full local queue says nothing about phib19: the next render asks again
 		if (code !== "busy") {
 			failMem.set(
 				key,
@@ -615,7 +591,6 @@ function bandKey(band?: RksBand) {
 	return band ? `${band.minRks.toFixed(2)}-${band.maxRks.toFixed(2)}` : "all";
 }
 
-/** From the user's acc; the ε is applied inside */
 export function rankKey(q: RankQuery, band?: RksBand) {
 	return `${apiSongId(q.songId)}|${q.rank}|${rankQueryAcc(q.acc).toFixed(6)}|${bandKey(band)}`;
 }
@@ -691,7 +666,6 @@ function rankBlobKey(keys: string[], opts: { band?: RksBand; owner?: string }) {
 		: kvKey("lb", "rank", "v2", hashKeys(keys));
 }
 
-/** Anything but a v2 blob (an old v1 blob, a bad value) reads as empty */
 function blobRows(blob: unknown): RankBlob["rows"] {
 	const rows = (blob as Partial<RankBlob> | undefined)?.rows;
 	if ((blob as Partial<RankBlob> | undefined)?.v !== 2 || !rows) return {};
@@ -725,7 +699,6 @@ function mergeBlobRows(...sources: RankBlob["rows"][]): RankBlob["rows"] {
 	return Object.fromEntries(kept);
 }
 
-/** Never rejects (`partial` marks gaps); with `db` the answers go to KV for later cards on any instance */
 export async function rankRows(
 	queries: readonly RankQuery[],
 	opts: { band?: RksBand; db?: KvLike; owner?: string } = {},
@@ -735,7 +708,6 @@ export async function rankRows(
 	const keys = [...wanted.keys()];
 	let error: LeaderboardError | undefined;
 	if (keys.some((key) => !rowMem.has(key))) {
-		// One job per row set; the blob may be shared by several (another count)
 		const jobKey = `rank:${hashKeys(keys)}:${bandKey(opts.band)}:${opts.owner ?? ""}`;
 		try {
 			await shared(jobKey, () =>
@@ -750,7 +722,6 @@ export async function rankRows(
 	return out.partial && error ? { ...out, error } : out;
 }
 
-/** Read-merge-write serialized per blobKey so concurrent chunk flushes never overwrite each other */
 function writeRankBlob(
 	db: KvLike,
 	blobKey: string,
@@ -821,14 +792,12 @@ async function fillRows(
 			deps,
 		);
 	} finally {
-		// Also after a failed chunk: keep what arrived, so the next try asks for the rest
 		save(true);
 	}
 }
 
 type AccListRow = { acc: number; score: number; fc: boolean };
 
-/** `[["acc","score","fc"], [99.1, 990000, 0], …]` → rows; null for any other shape */
 export function parseSongAccList(data: unknown): AccListRow[] | null {
 	if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
 	const head = (data[0] as unknown[]).map(String);
@@ -856,7 +825,6 @@ function round4(n: number) {
 	return Math.round(n * 1e4) / 1e4;
 }
 
-/** O(N) quickselect for the k-th largest element in `arr` (mutates `arr`) */
 function nthLargest(arr: number[], k: number): number {
 	let lo = 0;
 	let hi = arr.length - 1;
@@ -883,7 +851,6 @@ function nthLargest(arr: number[], k: number): number {
 	return arr[k]!;
 }
 
-/** Kept in KV; the raw list is never stored */
 export function summarizeBoard(
 	rows: readonly AccListRow[],
 	at = Date.now(),
@@ -901,7 +868,7 @@ export function summarizeBoard(
 		else nonAp.push(r.acc);
 		if (isAp || r.fc) fc++;
 	}
-	accs.sort(); // native Float64Array ascending sort (~3x faster than JS comparator); read from end
+	accs.sort();
 	const q: number[] = [];
 	for (let k = 0; k <= QUANTILES; k++) {
 		if (!n) break;
@@ -909,7 +876,6 @@ export function summarizeBoard(
 			k === 0 ? 0 : Math.min(n - 1, Math.ceil((k / QUANTILES) * n) - 1);
 		q.push(round4(accs[n - 1 - idx]!));
 	}
-	// Bins cover the best 95 % of non-AP records; O(N) quickselect avoids a second 70k sort
 	const p95 = nonAp.length
 		? nthLargest(
 				nonAp,
@@ -945,7 +911,6 @@ function isBoard(v: unknown): v is Board {
 	);
 }
 
-/** A song phib19 doesn't know is an empty board (n 0), not a failure */
 export async function songBoard(
 	songId: string,
 	level: LbLevel,
@@ -1011,7 +976,6 @@ function apfcKey(id: string) {
 	return kvKey("lb", "apfc", "v1", id);
 }
 
-/** A song phib19 doesn't know has no levels ({}), not a failure */
 export async function songApFc(
 	songId: string,
 	opts: { db?: KvLike } = {},
@@ -1051,7 +1015,6 @@ export async function songApFc(
 	});
 }
 
-/** null: phib19 has no records there. Rejects when phib19 didn't answer */
 async function placeOnChart(
 	songId: string,
 	level: LbLevel,
@@ -1167,7 +1130,6 @@ function cachedQuery(q: LeaderboardQuery) {
 	);
 }
 
-/** Never throws: upstream trouble is a 503; late lookups finish in the background to fill the cache */
 export async function leaderboardJson(
 	q: LeaderboardQuery,
 	opts: {

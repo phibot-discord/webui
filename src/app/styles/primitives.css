@@ -285,10 +285,18 @@ html[lang="zh-CN"] .caps-label {
 
 .btn-steady-sizer > span {
 	grid-area: 1 / 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
 	white-space: nowrap;
 }
 
 .btn-steady-live {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
 	white-space: nowrap;
 }
 
@@ -655,7 +663,7 @@ body:has(.pv-back) .back-to-top {
 
 main[aria-busy="true"]:not([data-swap]),
 main:has(> .files-skeleton) {
-	min-height: 100vh;
+	min-height: calc(100svh - var(--nav-h));
 }
 
 .page-skeleton .sk-crumb {

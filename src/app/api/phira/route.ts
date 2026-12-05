@@ -72,7 +72,6 @@ export async function GET(request: Request) {
 		return codeError(built.error === "bad_level" ? 400 : 404, built.error, {
 			stable: true,
 		});
-	// Manifest ids are free text: a quote or backslash would end or escape the quoted name early
 	const ascii = built.filename
 		.replace(/[^\x20-\x7E]/g, "_")
 		.replace(/["\\]/g, "");
@@ -82,6 +81,5 @@ export async function GET(request: Request) {
 		"Cache-Control": "private, no-store",
 	};
 	if (built.length) headers["Content-Length"] = String(built.length);
-	// Piped straight from R2: a buffered body would hit the 4.5 MB function response limit
 	return new Response(built.body, { headers });
 }

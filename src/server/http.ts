@@ -1,9 +1,44 @@
 import { NextResponse } from "next/server";
+import { requestHost } from "@/lib/auth-url";
 import {
 	CARD_STATS_HEADER,
 	type CardStats,
 	encodeCardStats,
 } from "@/lib/card-stats";
+
+export function assertSameOrigin(request: Request): Response | undefined {
+	const method = request.method.toUpperCase();
+	if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+		return undefined;
+	}
+	const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+	if (site && site !== "same-origin" && site !== "none") {
+		return jsonError(403, "forbidden", "forbidden");
+	}
+	const origin = request.headers.get("origin")?.trim();
+	if (!origin) return undefined;
+	if (origin === "null") return jsonError(403, "forbidden", "forbidden");
+	const allowed = new Set<string>();
+	let fallbackProto = "https";
+	try {
+		const parsed = new URL(request.url);
+		allowed.add(parsed.origin.toLowerCase());
+		fallbackProto = parsed.protocol.replace(":", "") || "https";
+	} catch {}
+	const host = requestHost(request.headers);
+	if (host) {
+		const proto =
+			request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+			fallbackProto;
+		try {
+			allowed.add(new URL(`${proto}://${host}`).origin.toLowerCase());
+		} catch {}
+	}
+	if (!allowed.has(origin.toLowerCase())) {
+		return jsonError(403, "forbidden", "forbidden");
+	}
+	return undefined;
+}
 
 export function jsonError(status: number, error: string, code?: string) {
 	return NextResponse.json(code ? { error, code } : { error }, {
@@ -22,7 +57,6 @@ export function privateJson(
 	});
 }
 
-/** If-None-Match uses weak comparison: lists, W/ tags and `*` match */
 export function etagMatches(
 	ifNoneMatch: string | null | undefined,
 	etag: string,
@@ -35,7 +69,6 @@ export function etagMatches(
 	});
 }
 
-/** Only no-cache / Pragma counts; a plain revalidation does not */
 export function wantsReload(headers: Headers): boolean {
 	const cc = headers.get("cache-control") ?? "";
 	if (/(^|,)\s*no-cache\s*(,|$)/i.test(cc)) return true;
@@ -47,7 +80,6 @@ function attachmentDisposition(filename: string): string {
 	return `attachment; filename="${safe}"`;
 }
 
-/** Carries the stats so a revalidated view still reports them */
 function notModifiedResponse(opts: {
 	etag: string;
 	cacheControl: string;
@@ -63,7 +95,6 @@ function notModifiedResponse(opts: {
 	});
 }
 
-/** A matching If-None-Match gets a 304; `etag` is unquoted */
 export function jsonEtagResponse(
 	request: Request,
 	json: string,

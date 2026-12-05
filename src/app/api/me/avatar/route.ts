@@ -5,14 +5,12 @@ import { withDiscordUid } from "@/server/logger";
 
 export const dynamic = "force-dynamic";
 
-/** The signed-in user's avatar, served from here (`?v=` only versions it) */
 export async function GET() {
 	const session = await auth();
 	const userId = session?.user?.id;
 	const src = session?.user?.image;
 	if (!userId || !src) return new Response(null, { status: 404 });
 	return withDiscordUid(userId, async () => {
-		// A Discord session from before Discord avatars were kept fills the gap
 		runInBackground(rememberDiscordAvatar(userId, src, { replace: false }));
 		const image = await avatarImage(src);
 		if (!image)

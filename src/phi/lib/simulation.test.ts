@@ -17,7 +17,6 @@ import {
 const IN: LevelKind = "IN";
 const AT: LevelKind = "AT";
 
-/** 27 played charts of constant 15 at accs from 99 down, so B27 is a clear cut-off */
 function player(): SimBaseRecord[] {
 	return Array.from(
 		{ length: 27 },
@@ -70,7 +69,6 @@ test("an edit at or below the real best changes nothing", () => {
 		r.charts.map((c) => c.status),
 		["no_gain", "no_gain"],
 	);
-	// The simulated RKS of the chart is still reported, for the row
 	assert.ok((r.charts[0]?.newRks ?? 0) > 0);
 });
 
@@ -80,7 +78,6 @@ test("a better acc raises the RKS by its chart gain over 30", () => {
 	const old = 15 * ((97.5 - 55) / 45) ** 2;
 	const now = 15 * ((99.5 - 55) / 45) ** 2;
 	assert.ok(r.delta > 0);
-	// song-3 is in B27 and, being now the best chart, stays a B slot only
 	assert.ok(Math.abs(r.delta - (now - old) / 30) < 1e-9);
 	assert.equal(r.best[0]?.id, "song-3");
 	assert.equal(r.best[0]?.was, "B4");
@@ -95,7 +92,6 @@ test("an edit to 100 enters P3 and counts twice", () => {
 		[["P1", "song-5", undefined]],
 	);
 	const old = 15 * ((96.5 - 55) / 45) ** 2;
-	// 15 as a P slot plus the move within B27
 	assert.ok(Math.abs(r.delta - (15 + 15 - old) / 30) < 1e-9);
 	assert.equal(r.best[0]?.id, "song-5");
 });
@@ -126,7 +122,6 @@ test("a chart without a known difficulty, or with a bad acc, is ignored", () => 
 		["unknown", "invalid", "invalid"],
 	);
 	assert.equal(r.delta, 0);
-	// The difficulty remembered with the edit fills in until the catalog loads
 	const remembered = simulate(base, [
 		{ ...edit("new-song", AT, "99"), difficulty: 16 },
 	]);
@@ -134,7 +129,6 @@ test("a chart without a known difficulty, or with a bad acc, is ignored", () => 
 	assert.ok(remembered.delta > 0);
 });
 
-/** 27 charts of constant 15, and three APs of 16 / 15.5 / 15 */
 function withThreeAps(): SimBaseRecord[] {
 	return [
 		...player(),
@@ -146,7 +140,6 @@ function withThreeAps(): SimBaseRecord[] {
 
 test("marking a chart AP puts it in P3 when it beats one of the P slots", () => {
 	const base = withThreeAps();
-	// A played B chart whose AP value (15.3) is above the lowest P slot (15)
 	const r = simulate(
 		[...base, ["better", IN, 99.9, 15.3, 999_000]],
 		[withAp(edit("better", IN, ""), true)],
@@ -182,7 +175,6 @@ test("an AP below every P slot leaves P3 alone but still improves its B slot", (
 		[],
 	);
 	const old = 14 * ((99.5 - 55) / 45) ** 2;
-	// Its B slot, if it has one, moves from the chart value of 99.5 to 100
 	const inB = r.best.some((s) => s.id === "low");
 	assert.ok(r.delta >= 0);
 	if (inB) assert.ok(Math.abs(r.delta - (14 - old) / 30) < 1e-9);
@@ -193,7 +185,6 @@ test("a chart in P3 and in B27 counts in both, and only its P slot is displaced"
 	const r = simulate(base, [withAp(edit("better", IN, ""), true)], (id) =>
 		id === "better" ? 16.5 : undefined,
 	);
-	// 16.5 is the best AP: P1, and P3's old holder falls out of P only
 	assert.equal(r.phi[0]?.id, "better");
 	assert.equal(r.best[0]?.id, "better");
 	const ap = r.left.filter((s) => s.id === "ap-c");
@@ -222,17 +213,13 @@ test("the accuracy and the score move together", () => {
 	assert.equal(typed.score, "985000");
 	assert.equal(typed.acc, String(98.333333));
 	assert.equal(isBlank(typed), false);
-	// A blank score keeps the accuracy it set
 	const cleared = withScore(typed, "");
 	assert.equal(cleared.score, undefined);
 	assert.equal(cleared.acc, typed.acc);
-	// Typing the accuracy sets the score to its full-combo reading
 	const acc = withAcc(typed, "99.1a");
 	assert.deepEqual([acc.acc, acc.score], ["99.1", String(scoreFromAcc(99.1))]);
-	// A half-typed or empty accuracy has no score
 	assert.equal(withAcc(typed, "").score, undefined);
 	assert.equal(withAcc(typed, "101").score, undefined);
-	// 1,000,000 is an AP; an impossible score leaves the accuracy alone
 	assert.equal(withScore(blank, "1000000").acc, "100");
 	assert.equal(withScore(withAcc(blank, "97"), "1000001").acc, "97");
 	assert.equal(withAp(blank, true).acc, "100");

@@ -10,7 +10,7 @@ import { tapWaitNdjson } from "@/server/tap-stream";
 
 export const maxDuration = 180;
 
-export async function POST() {
+export async function POST(request?: Request) {
 	return authed(async (userId) => {
 		const limited = rateLimitBy(`poll:${userId}`, 60);
 		if (!limited.ok)
@@ -30,5 +30,5 @@ export async function POST() {
 		if ("error" in peeked) return localizedBindError(peeked);
 		if ("status" in peeked) return Response.json(peeked);
 		return Response.json({ status: "bound", ...peeked });
-	});
+	}, request);
 }

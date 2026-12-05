@@ -37,7 +37,6 @@ test("isEmojiImage follows Takumi's extractEmojis test", () => {
 		"👨\u200D👩\u200D👧",
 	])
 		assert.equal(isEmojiImage(g), true, g);
-	// Text-style pictographs stay glyphs: no emoji presentation, or U+FE0E
 	for (const g of ["♪", "↗", "©", "⬇\uFE0E", "→", "啊", "a"])
 		assert.equal(isEmojiImage(g), false, g);
 });
@@ -48,7 +47,6 @@ test("lineEm counts emoji as 1.15 em images and selectors as nothing", () => {
 	assert.equal(graphemeEm("♪"), 1);
 	assert.equal(lineEm("abc"), textEm("abc"));
 	assert.ok(Math.abs(lineEm("啊🤪") - 2.15) < 1e-9);
-	// text-fit alone counts the variation selector as a full em
 	assert.ok(textEm("⬇\uFE0F") > lineEm("⬇\uFE0F"));
 });
 

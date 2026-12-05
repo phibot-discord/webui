@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 
-// phib19 stand-in that is down (503); nothing here reaches the network or R2
 const posts: string[] = [];
 const server = createServer((req, res) => {
 	posts.push(`${req.method} ${req.url}`);
@@ -35,7 +34,6 @@ const phiRows: Row[] = [
 	{ id: "p2", rank: "AT", rks: 16.4 },
 	{ id: "p3", rank: "IN", rks: 16.3 },
 ];
-// 27 B slots, then 6 rows a 33-row card shows but RKS ignores
 const bestRows: Row[] = [
 	...Array.from({ length: 27 }, (_, i) => ({
 		id: `b${i}`,
@@ -253,7 +251,6 @@ test("the tag profile is worked out locally from the vote snapshot, never phib19
 });
 
 test("leaving P3 out of the SD drops only the P slots, in the header and the histogram alike", async () => {
-	// The P charts also sit in B1–B3, as they do in a real save
 	const listed = [...phiRows, ...bestRows.slice(0, 24), ...bestRows.slice(27)];
 	const sd = (values: number[]) => {
 		const mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -286,12 +283,10 @@ test("leaving P3 out of the SD drops only the P slots, in the header and the his
 	const analysis = (data: typeof all) =>
 		data.b30Analysis as unknown as Analysis;
 	assert.ok(Math.abs(all.rksStddev - sd([...p3, ...b27])) < 1e-12);
-	// B1–B3 still count, though they are the P charts
 	assert.ok(Math.abs(without.rksStddev - sd(b27)) < 1e-12);
 	assert.equal(analysis(all).histogram.stddev, all.rksStddev);
 	assert.equal(analysis(without).histogram.stddev, without.rksStddev);
 	assert.notEqual(without.rksStddev, all.rksStddev);
-	// The histogram still draws every slot
 	assert.equal(analysis(without).histogram.count, 30);
 });
 
@@ -370,7 +365,6 @@ test("rank badges draw no legend chip and keep the user's rows in KV", async () 
 		assert.deepEqual(data.missing, ["peers"]);
 		assert.equal(data.renderPartial, true);
 		assert.equal(typeof data.externalMs, "number");
-		// Only the first card reads the user's row blob; the second finds phib19 paused
 		if (locale === "en") {
 			assert.ok(
 				reads.includes("phi:lb:rank:v2:u1:all"),

@@ -11,6 +11,7 @@ import {
 	suonasiOfflineDownloadPath,
 } from "@/lib/phira-community";
 import { kvKey } from "@/phi/lib/const";
+import { evictOldest } from "@/phi/lib/lru";
 import { getDataHost } from "./data-host";
 import type { KvStore } from "./kv";
 import { logger } from "./logger";
@@ -30,9 +31,11 @@ import {
 	type PhiraR2Store,
 	phiraImageR2Key,
 	readPhiraR2,
+	resetPhiraR2MemCacheForTest,
 	writePhiraR2,
 } from "./phira-r2-cache";
 import { poolAll } from "./pool";
+import { registerMemImage, resetMemImagesForTest } from "./render/mem-images";
 
 const DEFAULT_SUONASI_API = "https://suonasios-api.07210700.xyz";
 const FETCH_TIMEOUT_MS = 20_000;
@@ -40,8 +43,11 @@ const API_MAX_ATTEMPTS = 2;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
 const ACCESS_REFRESH_BUFFER_MS = 2 * 60 * 1000;
 const RENEWAL_REFRESH_BUFFER_MS = 5 * 60 * 1000;
-const CATALOG_MEM_TTL_MS = 5 * 60 * 1000;
-const CATALOG_KV_TTL_MS = 10 * 60 * 1000;
+const CATALOG_MEM_TTL_MS = 15 * 60 * 1000;
+const CATALOG_KV_TTL_MS = 60 * 60 * 1000;
+const COVER_MISSING_TTL_MS = 15 * 60 * 1000;
+const COVER_MISSING_MAX = 1_000;
+const PERMANENT_COVER_MISS = new Set([404, 410]);
 const MAX_COVER_BYTES = 8 * 1024 * 1024;
 const PACK_FETCH_TIMEOUT_MS = 90_000;
 const MAX_PACK_BYTES = 50 * 1024 * 1024;
@@ -185,7 +191,6 @@ export type SuonasiPlayerPhiraScore = {
 	onlineChartId: number;
 	phiraRecordId: number;
 	score: number;
-	/** 0..100 percentage */
 	accuracy: number;
 	playedAt: string | null;
 };
@@ -199,21 +204,43 @@ export type SuonasiPlayerScores = {
 
 let memToken: StoredBotToken | null = null;
 let tokenInflight: Promise<StoredBotToken> | null = null;
+let tokenInflightForce = false;
 
 let memCatalog: { catalog: SuonasiCatalog; expiresAt: number } | null = null;
 let catalogInflight: Promise<SuonasiCatalog> | null = null;
 
-const coverInflight = new Map<
-	string,
-	Promise<{ bytes: Buffer; ext: PhiraImageExt } | undefined>
->();
+type CoverOutcome = {
+	img?: { bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string };
+	permanent?: boolean;
+};
+
+const coverInflight = new Map<string, Promise<CoverOutcome>>();
+const missingCovers = new Map<string, number>();
+
+function isCoverMissing(key: string): boolean {
+	const until = missingCovers.get(key);
+	if (until == null) return false;
+	if (until > Date.now()) return true;
+	missingCovers.delete(key);
+	return false;
+}
+
+function rememberCoverMissing(key: string): void {
+	missingCovers.delete(key);
+	missingCovers.set(key, Date.now() + COVER_MISSING_TTL_MS);
+	evictOldest(missingCovers, COVER_MISSING_MAX);
+}
 
 export function resetSuonasiCacheForTest() {
 	memToken = null;
 	tokenInflight = null;
+	tokenInflightForce = false;
 	memCatalog = null;
 	catalogInflight = null;
 	coverInflight.clear();
+	missingCovers.clear();
+	resetPhiraR2MemCacheForTest();
+	resetMemImagesForTest();
 }
 
 function isTokenFresh(
@@ -284,6 +311,7 @@ async function rawFetch(
 	}
 	return outgoingFetch(url, {
 		...init,
+		redirect: "manual",
 		signal,
 		dispatcher: opts.dispatcher ?? suonasiAgent,
 	});
@@ -328,9 +356,7 @@ async function writeKvJson(
 			ttlMs: Math.max(60_000, ttlMs),
 			background: true,
 		});
-	} catch {
-		/* best-effort cache */
-	}
+	} catch {}
 }
 
 async function postBotAuth(
@@ -483,17 +509,23 @@ export async function getSuonasiAccessToken(
 		});
 		return tok.accessToken;
 	}
-	if (opts.forceReissue) {
+	const force = opts.forceReissue === true;
+	if (force) {
 		memToken = null;
 	}
-	if (!tokenInflight) {
-		tokenInflight = acquireToken({
+	if (!tokenInflight || (force && !tokenInflightForce)) {
+		const job = acquireToken({
 			creds,
 			base,
-			forceReissue: opts.forceReissue === true,
+			forceReissue: force,
 		}).finally(() => {
-			tokenInflight = null;
+			if (tokenInflight === job) {
+				tokenInflight = null;
+				tokenInflightForce = false;
+			}
 		});
+		tokenInflight = job;
+		tokenInflightForce = force;
 	}
 	return (await tokenInflight).accessToken;
 }
@@ -853,6 +885,86 @@ export function suonasiLegacyCoverR2Key(stem: string): string {
 	return `${PHIRA_R2_PREFIX}/suonasi-legacy/${hash}`;
 }
 
+async function fetchSuonasiOfflineCoverOutcome(
+	rawCoverUrl: string | null | undefined,
+	opts: {
+		fetchFn?: FetchLike;
+		store?: KvStore;
+		r2?: PhiraR2Store;
+		base?: string;
+		env?: Record<string, string | undefined>;
+	} = {},
+): Promise<CoverOutcome> {
+	const path = suonasiOfflineCoverPath(rawCoverUrl);
+	const legacyStem = path ? null : suonasiLegacyCoverStem(rawCoverUrl);
+	if (!path && !legacyStem) return { permanent: true };
+	const custom = Boolean(opts.fetchFn || opts.store || opts.r2 || opts.env);
+
+	if (legacyStem) {
+		const r2Key = suonasiLegacyCoverR2Key(legacyStem);
+		if (!custom && isCoverMissing(r2Key)) return { permanent: true };
+		const cached = await readPhiraR2(r2Key, opts.r2);
+		if (!cached?.byteLength) {
+			if (!custom) rememberCoverMissing(r2Key);
+			return { permanent: true };
+		}
+		const ext = detectImageExt(cached);
+		if (!ext) return { permanent: true };
+		return {
+			img: { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key },
+		};
+	}
+
+	const apiPath = path!;
+	const base = opts.base ?? suonasiApiBase(opts.env);
+	const r2Key = suonasiOfflineCoverR2Key(apiPath, base);
+	if (!custom && isCoverMissing(r2Key)) return { permanent: true };
+
+	const load = async (): Promise<CoverOutcome> => {
+		const cached = await readPhiraR2(r2Key, opts.r2);
+		if (cached?.byteLength) {
+			const ext = detectImageExt(cached);
+			if (ext) {
+				return {
+					img: { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key },
+				};
+			}
+		}
+		let res: Response;
+		try {
+			res = await suonasiGetResponse(apiPath, {
+				accept: "image/*",
+				fetchFn: opts.fetchFn,
+				store: opts.store,
+				base,
+				env: opts.env,
+			});
+		} catch {
+			return { permanent: false };
+		}
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			const permanent = PERMANENT_COVER_MISS.has(res.status);
+			if (permanent && !custom) rememberCoverMissing(r2Key);
+			return { permanent };
+		}
+		const bytes = await readImageCapped(res, MAX_COVER_BYTES);
+		if (!bytes) return { permanent: false };
+		const ext = detectImageExt(bytes);
+		if (!ext) return { permanent: false };
+		void writePhiraR2(r2Key, bytes, mimeForImageExt(ext), opts.r2);
+		return { img: { bytes, ext, mime: mimeForImageExt(ext), r2Key } };
+	};
+
+	if (custom) return load();
+	let job = coverInflight.get(apiPath);
+	if (!job) {
+		job = load().finally(() => coverInflight.delete(apiPath));
+		coverInflight.set(apiPath, job);
+	}
+	return job;
+}
+
 export async function fetchSuonasiOfflineCover(
 	rawCoverUrl: string | null | undefined,
 	opts: {
@@ -865,69 +977,7 @@ export async function fetchSuonasiOfflineCover(
 ): Promise<
 	{ bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string } | undefined
 > {
-	const path = suonasiOfflineCoverPath(rawCoverUrl);
-	const legacyStem = path ? null : suonasiLegacyCoverStem(rawCoverUrl);
-	if (!path && !legacyStem) return undefined;
-
-	if (legacyStem) {
-		const r2Key = suonasiLegacyCoverR2Key(legacyStem);
-		const cached = await readPhiraR2(r2Key, opts.r2);
-		if (!cached?.byteLength) return undefined;
-		const ext = detectImageExt(cached);
-		if (!ext) return undefined;
-		return { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key };
-	}
-
-	const apiPath = path!;
-	const base = opts.base ?? suonasiApiBase(opts.env);
-	const r2Key = suonasiOfflineCoverR2Key(apiPath, base);
-	const custom = Boolean(opts.fetchFn || opts.store || opts.r2 || opts.env);
-
-	const load = async (): Promise<
-		{ bytes: Buffer; ext: PhiraImageExt } | undefined
-	> => {
-		const cached = await readPhiraR2(r2Key, opts.r2);
-		if (cached?.byteLength) {
-			const ext = detectImageExt(cached);
-			if (ext) return { bytes: cached, ext };
-		}
-		let res: Response;
-		try {
-			res = await suonasiGetResponse(apiPath, {
-				accept: "image/*",
-				fetchFn: opts.fetchFn,
-				store: opts.store,
-				base,
-				env: opts.env,
-			});
-		} catch {
-			return undefined;
-		}
-		if (!res.ok) {
-			await res.body?.cancel().catch(() => {});
-			return undefined;
-		}
-		const bytes = await readImageCapped(res, MAX_COVER_BYTES);
-		if (!bytes) return undefined;
-		const ext = detectImageExt(bytes);
-		if (!ext) return undefined;
-		void writePhiraR2(r2Key, bytes, mimeForImageExt(ext), opts.r2);
-		return { bytes, ext };
-	};
-
-	let got: { bytes: Buffer; ext: PhiraImageExt } | undefined;
-	if (custom) {
-		got = await load();
-	} else {
-		let job = coverInflight.get(apiPath);
-		if (!job) {
-			job = load().finally(() => coverInflight.delete(apiPath));
-			coverInflight.set(apiPath, job);
-		}
-		got = await job;
-	}
-	if (!got) return undefined;
-	return { ...got, mime: mimeForImageExt(got.ext), r2Key };
+	return (await fetchSuonasiOfflineCoverOutcome(rawCoverUrl, opts)).img;
 }
 
 type RawOfflineChartMeta = {
@@ -1049,33 +1099,45 @@ export async function prefetchSuonasiOfflineCovers(
 	coverUrls: readonly string[],
 	opts: {
 		concurrency?: number;
+		ref?: boolean;
 		fetchFn?: FetchLike;
 		store?: KvStore;
 		r2?: PhiraR2Store;
 		base?: string;
 		env?: Record<string, string | undefined>;
 	} = {},
-): Promise<{ map: Map<string, string>; failed: number }> {
+): Promise<{
+	map: Map<string, string>;
+	failed: number;
+	transientFailed: number;
+}> {
 	const unique = new Map<string, string>();
 	for (const raw of coverUrls) {
 		const key = suonasiOfflineCoverKey(raw);
 		if (key && !unique.has(key)) unique.set(key, raw);
 	}
 	const map = new Map<string, string>();
-	if (!unique.size) return { map, failed: 0 };
+	if (!unique.size) return { map, failed: 0, transientFailed: 0 };
 
 	let failed = 0;
+	let transientFailed = 0;
 	await poolAll(
 		[...unique.entries()],
 		opts.concurrency ?? 8,
 		async ([key, raw]) => {
-			const img = await fetchSuonasiOfflineCover(raw, opts);
-			if (img) {
-				map.set(key, `data:${img.mime};base64,${img.bytes.toString("base64")}`);
+			const res = await fetchSuonasiOfflineCoverOutcome(raw, opts);
+			if (res.img) {
+				const src =
+					(opts.ref
+						? registerMemImage(res.img.r2Key, res.img.bytes, res.img.ext)
+						: undefined) ??
+					`data:${res.img.mime};base64,${res.img.bytes.toString("base64")}`;
+				map.set(key, src);
 			} else {
 				failed += 1;
+				if (!res.permanent) transientFailed += 1;
 			}
 		},
 	);
-	return { map, failed };
+	return { map, failed, transientFailed };
 }

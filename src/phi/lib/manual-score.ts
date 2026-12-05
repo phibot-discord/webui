@@ -1,5 +1,3 @@
-/** "No account" mode: hand-typed scores; pure helpers shared by the browser editor and the server */
-
 import { LEVEL, type LevelKind } from "./const";
 import { fCompute } from "./fcompute";
 
@@ -44,7 +42,6 @@ export function validAcc(v: unknown): v is number {
 	return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
 }
 
-/** A typed accuracy: up to three integer digits and six decimals, 0–100 */
 export function parseAcc(raw: string): number | undefined {
 	if (!/^\d{1,3}(\.\d{0,6})?$/.test(raw)) return;
 	const n = Number(raw);
@@ -94,7 +91,6 @@ export function effectiveScore(
 	return rec.score || estimateScore(rec.acc, rec.fc === true || rec.acc >= 100);
 }
 
-/** In-game RKS: three best AP charts plus the best 27 overall, over 30 */
 export function rankingScoreOf(rows: { acc: number; rks: number }[]) {
 	const sorted = rows
 		.filter((r) => Number.isFinite(r.rks))

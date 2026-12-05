@@ -211,7 +211,6 @@ test("resolveCommunityEntries excludes non-Suonasi charts and applies manual ove
 				score: 1_000_000,
 				accuracy: 1.0,
 			}),
-			// Not in Suonasi catalog — MUST be ignored
 			"9999": makeRecord({
 				id: 11,
 				chart: 9999,
@@ -311,7 +310,6 @@ test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira 
 	const charts: SuonasiCatalog["charts"] = [];
 	const onlineRecords: Record<string, PhiraRecord> = {};
 
-	// 30 online charts with difficulties 19.0 down to 16.1
 	for (let i = 0; i < 30; i++) {
 		const id = String(1000 + i);
 		const diff = Number((19.0 - i * 0.1).toFixed(1));
@@ -326,7 +324,6 @@ test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira 
 			updatedAt: "2026-12-05T00:00:00Z",
 		});
 		if (i < 3) {
-			// Top 3 APs -> count in both P1..P3 AND B1..B3
 			onlineRecords[id] = makeRecord({
 				id: 5000 + i,
 				chart: 1000 + i,
@@ -338,7 +335,6 @@ test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira 
 				fullCombo: true,
 			});
 		} else if (i === 3) {
-			// Exact 1-Good X30 + FC30
 			onlineRecords[id] = makeRecord({
 				id: 5000 + i,
 				chart: 1000 + i,
@@ -350,7 +346,6 @@ test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira 
 				fullCombo: true,
 			});
 		} else {
-			// Non-FC play
 			onlineRecords[id] = makeRecord({
 				id: 5000 + i,
 				chart: 1000 + i,
@@ -387,7 +382,6 @@ test("computeCommunityPool matches Suonasi P3 + B27 / 30 with overlap and Phira 
 	const entries = resolveCommunityEntries(catalog, snapshot, null);
 	const pool = computeCommunityPool(entries);
 
-	// Expected RKS = (P1+P2+P3 + sum(B1..B27)) / 30
 	const expectedP3 = 19.0 + 18.9 + 18.8;
 	const expectedB27 = pool.entries
 		.slice(0, 27)

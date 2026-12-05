@@ -14,7 +14,6 @@ import {
 	songRows,
 } from "./side-tree";
 
-// Songs and charts the game no longer ships, under `removed/` in the normal layout (scripts/publish-removed.ts)
 const REMOVED_MANIFEST_KEY = `${REMOVED_PREFIX}/index.json`;
 
 type RemovedChart = {
@@ -41,7 +40,6 @@ const manifest = jsonLoader(
 	[] as RemovedSong[],
 );
 
-/** One bad song or chart is skipped, not the whole manifest. Ids get the catalog's `.0` */
 export function parseRemovedManifest(raw: unknown): RemovedSong[] {
 	const out: RemovedSong[] = [];
 	for (const r of songRows(raw)) {
@@ -67,7 +65,6 @@ export function parseRemovedManifest(raw: unknown): RemovedSong[] {
 	return out;
 }
 
-/** The manifest's songs, from memory for 5 min, like the 4/1 list */
 export function loadRemoved(): Promise<RemovedSong[]> {
 	return manifest.load();
 }
@@ -76,7 +73,6 @@ async function removedSong(id: string): Promise<RemovedSong | undefined> {
 	return findSong(await loadRemoved(), id);
 }
 
-/** Where the Phira pack for `id`'s `level` lives, when the manifest lists that chart */
 export async function removedPack(
 	id: string,
 	level: string,
@@ -89,13 +85,11 @@ export async function removedPack(
 	};
 }
 
-/** The removed levels the song list has no cell for (Legacy, BND and the like), for the Phira page's extra packs */
 export async function removedExtraLevels(id: string): Promise<string[]> {
 	const song = await removedSong(id);
 	return song ? Object.keys(song.charts).filter(isExtraPackLevel) : [];
 }
 
-/** Catalog rows for removed levels: difficulty 0, findable and downloadable but not scored */
 export function removedSummaries(
 	songs: readonly RemovedSong[],
 	aliases?: AliasIndex["byId"],

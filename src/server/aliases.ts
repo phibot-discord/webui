@@ -50,7 +50,6 @@ function invalid(why: string): never {
 	throw new Error(`invalid alias snapshot: ${why}`);
 }
 
-/** Like phi-plugin's `validateApprovedAliasSnapshot`: any bad entry rejects the whole snapshot */
 export function parseApprovedSnapshot(raw: unknown): ApprovedSnapshot {
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
 		invalid("not an object");
@@ -81,7 +80,6 @@ export function parseApprovedSnapshot(raw: unknown): ApprovedSnapshot {
 	};
 }
 
-/** Aliases are `String()`-coerced: the bundled yaml has a bare `7` */
 export function mergeAliasLayers(
 	layers: readonly { layer: AliasLayer; data: unknown }[],
 	known: (id: string) => boolean,
@@ -135,7 +133,6 @@ function freshState(): AliasState {
 	return { retryAt: 0 };
 }
 
-// Shared by every route bundle in the process, like `getInfo`
 const g = globalThis as typeof globalThis & { __phiAliases?: AliasState };
 function state(): AliasState {
 	g.__phiAliases ??= freshState();
@@ -199,7 +196,6 @@ async function loadApproved(want: string): Promise<void> {
 			st.retryAt = 0;
 			return;
 		}
-		// ill-sync writes aliases.json before _sync/info.json: stay `stale` until they agree, refetching an older file
 		logger.warn(
 			`aliases: aliases.json sha ${snap.sha.slice(0, 12)} != _sync aliasesSha ${want.slice(0, 12)}`,
 		);
@@ -257,7 +253,6 @@ function currentIndex(want: string | undefined): AliasIndex {
 	return { ...st.index, stale: want != null && want !== st.loadedFor };
 }
 
-/** Stale-while-revalidate; the first call waits `coldWaitMs`, then serves the bundled layer */
 export async function ensureAliases(): Promise<AliasIndex> {
 	await deps.ensureCatalog();
 	const st = state();

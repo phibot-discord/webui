@@ -33,12 +33,10 @@ async function resolveRequestLocale(): Promise<Locale> {
 	return (await segmentLocale()) ?? "en";
 }
 
-/** `path` in the locale of the page being rendered */
 export async function localeHref(path: string): Promise<string> {
 	return localePath(path, await getRequestLocale());
 }
 
-/** The landing page, which signs in and then opens `next`, in this page's locale */
 export async function signInHref(next: string): Promise<string> {
 	const locale = await getRequestLocale();
 	return `${localePath("/", locale)}?next=${encodeURIComponent(localePath(next, locale))}`;
@@ -53,7 +51,6 @@ export async function getMessages(): Promise<{ locale: Locale; m: Messages }> {
 	return { locale, m: catalogs[locale] };
 }
 
-/** The same cookie as `setLocaleCookie`, as a Set-Cookie value for a plain Response */
 export function localeSetCookie(locale: Locale): string {
 	return `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }

@@ -14,7 +14,6 @@ import type { CardPhase } from "@/phi/lib/external";
 const CARD_FETCH_REUSE_MS = 2_500;
 const CARD_FETCH_MAX = 8;
 const CARD_FETCH_TIMEOUT_MS = 80_000;
-/** Covers the server's 10 s per-process memo of the token and save, plus slack */
 const CARD_FRESH_MS = 15_000;
 const CARD_CACHE_NAME = "phi-cards-v1";
 const CARD_CACHE_MAX = 16;
@@ -100,7 +99,6 @@ async function clearBrowserCards(): Promise<void> {
 	} catch {}
 }
 
-/** `fresh` also skips the browser cache and the server memo briefly */
 export function clearCardBlobs(opts: { fresh?: boolean } = {}) {
 	for (const slot of slots.values()) {
 		if (slot.value) forgetUrl(slot.value.url);
@@ -145,7 +143,6 @@ export function loadCardBlob(
 		forgetUrl(hit.value.url);
 	}
 	const watchers = new Set(onPhase ? [onPhase] : []);
-	// Called after the response starts, so `slot` is set by then
 	const promise = fetchCard(src, (phase) => {
 		slot.phase = phase;
 		for (const watch of watchers) watch(phase);
@@ -225,7 +222,9 @@ async function fetchCardAttempt(
 	retried: boolean,
 ): Promise<CardBlob> {
 	const privateCard =
-		src.startsWith("/api/card/") || src.startsWith("/api/phira/card/");
+		src.startsWith("/api/card/") ||
+		src.startsWith("/api/phira/card/") ||
+		src.startsWith("/api/phira-community/card/");
 	const reload = retried || Date.now() < freshUntil;
 	const cached =
 		privateCard && !reload ? await readBrowserCard(src) : undefined;
@@ -237,7 +236,6 @@ async function fetchCardAttempt(
 	if (cached) {
 		headers["if-none-match"] = `"${cached.etag}"`;
 	}
-	// A revisit is a 304 answered from the browser's copy; right after a save change, "reload" skips it
 	const res = await fetch(src, {
 		cache: reload ? "reload" : "no-cache",
 		signal,

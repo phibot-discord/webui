@@ -18,7 +18,6 @@ import {
 import { localizeChartTagLabels, localizeChartTagName } from "./card-i18n";
 import { tagRadarHtml, tagRadarPlotPng, tagRadarPlotSvg } from "./charts";
 
-/** Radar geometry as phib19 returns it */
 function radarFixture(
 	categories: { name: string; rks: number; votes: number; hasVotes: boolean }[],
 ): TagRadar {
@@ -75,7 +74,6 @@ const rec = (id: string, rank: string, rks: number) => ({
 	slot: "B1",
 });
 
-// Ported from phi-plugin tests/b30Analysis.test.js
 const record = (id: string, rank: string, rks: number) => ({ id, rank, rks });
 
 test("uses P3 and B27 for the local RKS histogram", () => {
@@ -144,7 +142,6 @@ test("stddev covers the 30 analysed slots only (population SD)", () => {
 	const best = Array.from({ length: 27 }, (_, i) =>
 		record(`b-${i}`, "IN", 15.5 - i / 50),
 	);
-	// Rows 28+ of a 33/99-row card are shown but do not define RKS
 	const extra = Array.from({ length: 6 }, (_, i) =>
 		record(`x-${i}`, "EZ", 3 + i),
 	);
@@ -177,11 +174,9 @@ test("excluding P3 spreads only the B slots around their own mean", () => {
 	assert.equal(slots.length, 30);
 	assert.equal(without.stddev, equivRksStddev(best));
 	assert.ok(without.stddev < all.stddev);
-	// Only the SD changes: the bars and the average still cover P1–P3
 	assert.equal(without.average, all.average);
 	assert.equal(without.count, 30);
 	assert.deepEqual(without.slots, all.slots);
-	// Off (or unset) is the SD over all 30 slots
 	assert.equal(buildRksHistogram(slots, undefined, {}).stddev, all.stddev);
 	assert.equal(
 		buildRksHistogram(slots, undefined, { excludePhi: false }).stddev,
@@ -190,7 +185,6 @@ test("excluding P3 spreads only the B slots around their own mean", () => {
 });
 
 test("the SD without P3 removes the P slots, not their copies in B27", () => {
-	// The same chart as a P slot and as B1
 	const slots = getB30AnalysisRecords({
 		phi: [record("a", "IN", 16.5), record("b", "IN", 16)],
 		b19_list: [
@@ -205,7 +199,6 @@ test("the SD without P3 removes the P slots, not their copies in B27", () => {
 		equivRksStddev([16.5, 16, 15]),
 	);
 	assert.equal(slotsStddev(slots), equivRksStddev([16.5, 16, 16.5, 16, 15]));
-	// The histogram reports the same figure as the header
 	assert.equal(
 		buildRksHistogram(slots, undefined, { excludePhi: true }).stddev,
 		slotsStddev(slots, { excludePhi: true }),

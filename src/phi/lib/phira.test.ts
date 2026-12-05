@@ -37,6 +37,5 @@ test("pez contains the chart, jacket, audio, and info.txt", async () => {
 });
 
 test("the client's level list matches the Phira levels it names pack files with", () => {
-	// AssetBrowser matches pack files to songs with CHART_LEVELS, so JSZip stays out of the page
 	assert.deepEqual([...CHART_LEVELS], [...PHIRA_LEVELS]);
 });

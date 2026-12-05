@@ -183,23 +183,17 @@ type Copy = (typeof COPY)["en"];
 
 const CARD_WIDTH = 800;
 const CONTENT_W = CARD_WIDTH - 2 * 32;
-// Jacket 336 × 177 (the 2048 × 1080 art), 28 px gap, text column the rest
 const HERO_TEXT_W = CONTENT_W - 336 - 28;
 const TITLE_MARGIN = 16;
-// 15 px per bin (12 bar + 3 gap), then a gap and the AP column
 export const BIN_W = 15;
 export const PLOT_H = 150;
 const AP_GAP = 20;
 const AP_W = 44;
-// Fixed label boxes; song.css uses the same widths
 const MARK_LABEL_W = 132;
 const TICK_W = 60;
 const STRIP_TICK_W = 90;
-// 0 = the worst record (left), 100 = the best (right)
 export const STRIP_W = 600 + AP_GAP + AP_W;
-// Tiles are 2 × 356 with a 24 px gap; 24 px padding each side
 const TILE_TEXT_W = 356 - 48;
-// Fixed px: Takumi drops % widths inside the AP / FC meters
 const METER_W = 190;
 
 type FitText = { px: number; lines: string[] };
@@ -250,7 +244,6 @@ function stateNote(state: LookupState, vt: Copy): string {
 	return "";
 }
 
-// An AP (#1, tied with every other AP) shows the AP share: "Top 9.8%" next to #1 would contradict it
 function placePct(place: Placement, vt: Copy, short = false) {
 	const p = fmtTopPercent(place.percent);
 	if (!place.ap) return fill(vt.top, { p });
@@ -278,7 +271,6 @@ function standingTile(
 	vt: Copy,
 ): Tile {
 	if (!place) {
-		// Without a record the record panel already says why; the tile stays quiet
 		const note = !hasRecord
 			? ""
 			: stateNote(state, vt) || (state === "ok" ? vt.empty : "");
@@ -296,7 +288,6 @@ function standingTile(
 	}
 	const pos = `#${fmtCount(place.rank)}`;
 	const of = `/ ${fmtCount(place.of)}`;
-	// The big number gives way to the "/ total" next to it (18 px, 10 px gap)
 	const room = TILE_TEXT_W - textEm(of) * 18 - 10;
 	return {
 		label,
@@ -314,7 +305,6 @@ function standingTile(
 	};
 }
 
-// q[k] is the acc of the best k·0.5 %; used for the strip marker when the rank lookup missed
 export function boardTopPercent(board: Board, acc: number): number | null {
 	const q = board.q;
 	if (!q.length || !(board.n > 0)) return null;
@@ -393,7 +383,6 @@ function distView(
 	const { lo, step, bins, below } = board.hist;
 	const max = Math.max(1, ...bins);
 	const isAp = acc != null && acc >= 100;
-	// The user's bin: -1 when below the plotted range, bins.length for an AP
 	const userBin =
 		acc == null
 			? null
@@ -508,7 +497,6 @@ function distView(
 							stripX,
 							4,
 							STRIP_W,
-							// An AP sits in the AP block; "Top x%" there would read as a rank
 							isAp
 								? `${vt.you} · ${vt.ap}`
 								: `${vt.you} · ${fill(vt.top, { p: fmtTopPercent(topPercent) })}`,

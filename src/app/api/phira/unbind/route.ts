@@ -12,5 +12,5 @@ export async function POST(request: Request) {
 		const result = await unbindPhiraAccount(userId);
 		if ("error" in result) return localizedRenderError(result);
 		return Response.json({ ok: true });
-	});
+	}, request);
 }

@@ -29,7 +29,7 @@ export function tapWaitHttpStatus(
 	return typeof data.status === "number" ? data.status : res.status;
 }
 
-function keepFreshPointers(value: string) {
+export function keepFreshPointers(value: string) {
 	if (typeof document === "undefined" || !/^[\w.~!-]+$/.test(value)) return;
 	const secure = location.protocol === "https:" ? "; Secure" : "";
 	// biome-ignore lint/suspicious/noDocumentCookie: not httpOnly; Cookie Store is not universal

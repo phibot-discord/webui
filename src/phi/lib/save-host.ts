@@ -1,7 +1,12 @@
 import { isIP } from "node:net";
 import { logger } from "@/server/logger";
 import { cloudSyncHost } from "./cloud-sync";
-import { TAPAPI_SAVE_TIMEOUT_MS, tapFetch, tapRemainMs } from "./tapapi";
+import {
+	externalSafeAgent,
+	TAPAPI_SAVE_TIMEOUT_MS,
+	tapFetch,
+	tapRemainMs,
+} from "./tapapi";
 
 export const SAVE_URL_REFUSED = "存档地址不受信任";
 export const SAVE_REDIRECTS_REFUSED = "存档地址重定向次数过多";
@@ -104,13 +109,20 @@ export async function fetchSaveFile(
 	for (let hop = 0; hop <= SAVE_MAX_REDIRECTS; hop++) {
 		const res = await tapFetch(
 			url,
-			{ redirect: "manual" },
+			{
+				redirect: "manual",
+				dispatcher:
+					url.hostname.toLowerCase() === cloudSyncHost()
+						? undefined
+						: externalSafeAgent,
+			},
 			tapRemainMs(started, TAPAPI_SAVE_TIMEOUT_MS),
 		);
 		const location = REDIRECT_STATUS.has(res.status)
 			? res.headers.get("location")
 			: null;
 		if (!location) return res;
+		await res.body?.cancel().catch(() => undefined);
 		url = allowedSaveUrl(nextHop(location, url), region);
 	}
 	throw new Error(SAVE_REDIRECTS_REFUSED);

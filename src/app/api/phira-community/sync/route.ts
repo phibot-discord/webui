@@ -1,4 +1,5 @@
 import { authed } from "@/server/authed";
+import { freshBatch } from "@/server/fresh-cookie";
 import { localizedErrorBody, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
 import {
@@ -19,22 +20,29 @@ export async function POST(request: Request) {
 			return localizedRetryAfter(limited.retryAfter, "rate_limit");
 		}
 
+		const fresh = freshBatch();
 		const stream = new ReadableStream<Uint8Array>({
 			async start(controller) {
 				const send = (payload: Record<string, unknown>) => {
 					try {
 						controller.enqueue(enc.encode(`${JSON.stringify(payload)}\n`));
-					} catch {
-						/* client disconnected */
-					}
+					} catch {}
+				};
+				const sendFresh = () => {
+					const line = fresh?.line();
+					if (line) send(line);
 				};
 				try {
-					const result = await syncPhiraCommunity(userId, {
-						signal: request.signal,
-						onProgress: (p: SyncProgress) => {
-							send({ type: "progress", ...p });
-						},
-					});
+					const run = () =>
+						syncPhiraCommunity(userId, {
+							signal: request.signal,
+							respectCooldown: true,
+							onProgress: (p: SyncProgress) => {
+								send({ type: "progress", ...p });
+							},
+						});
+					const result = fresh ? await fresh.run(run) : await run();
+					sendFresh();
 					if ("error" in result) {
 						const body = await localizedErrorBody(result).catch(() => ({
 							error: result.error,
@@ -56,6 +64,7 @@ export async function POST(request: Request) {
 					}
 				} catch (err) {
 					logger.error("phira community sync stream failed", err);
+					sendFresh();
 					const body = await localizedErrorBody({
 						error: "refresh_failed",
 						status: 502,
@@ -68,9 +77,7 @@ export async function POST(request: Request) {
 				} finally {
 					try {
 						controller.close();
-					} catch {
-						/* already closed */
-					}
+					} catch {}
 				}
 			},
 		});
@@ -82,5 +89,5 @@ export async function POST(request: Request) {
 				"X-Content-Type-Options": "nosniff",
 			},
 		});
-	});
+	}, request);
 }

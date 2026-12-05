@@ -138,5 +138,9 @@ export function preferJapaneseFonts(css: string): string {
 }
 
 export function isJapaneseDocument(html: string): boolean {
-	return /<html\b[^>]*\blang=["']?ja\b/i.test(html);
+	const start = html.search(/<html\b/i);
+	if (start < 0) return false;
+	const end = html.indexOf(">", start);
+	if (end < 0) return false;
+	return /\blang=["']?ja\b/i.test(html.slice(start, end + 1));
 }

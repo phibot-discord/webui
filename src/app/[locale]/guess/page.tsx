@@ -5,13 +5,14 @@ import { sessionUserId } from "@/auth";
 import { EarGame } from "@/components/EarGame";
 import { GuessArchiveNav } from "@/components/GuessArchiveNav";
 import { GuessGame } from "@/components/GuessGame";
+import { JsonLd } from "@/components/JsonLd";
 import Link from "@/components/LocaleLink";
 import { formatDay } from "@/i18n/datetime";
 import { getMessages, localeHref, signInLink } from "@/i18n/server";
 import { dayKey, practiceId } from "@/lib/guess";
 import { guessHref, guessView } from "@/lib/guess-view";
 import { fill } from "@/phi/lib/card-i18n";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const dynamic = "force-dynamic";
 
@@ -52,8 +53,14 @@ export default async function GuessPage({
 	const signInHref = await signInLink(
 		byEar ? guessHref("ear", true) : daily ? "/guess" : `/guess?p=${puzzle}`,
 	);
+	const structured = await pageJsonLd("guess", {
+		path: "/guess",
+		type: "WebApplication",
+		description: byEar ? t.earLede : t.lede,
+	});
 	return (
 		<main id="content" className="page guess-page">
+			<JsonLd data={structured} />
 			<h1>{t.title}</h1>
 			<p className="lede">{byEar ? t.earLede : t.lede}</p>
 			<nav className="files-views guess-games" aria-label={t.gameLabel}>

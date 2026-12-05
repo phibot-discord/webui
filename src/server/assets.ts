@@ -19,10 +19,14 @@ import { parseS3List } from "./r2-s3";
 import { withTimeout } from "./render-lock";
 
 const LIST_TTL_MS = 5 * 60 * 1000;
-const LIST_PAGE_CAP = 20;
-const LIST_MAX = 8_000;
+const LIST_PAGE_CAP = 100;
+const LIST_MAX = 50_000;
 
-type Listing = { files: AssetFile[]; byKey: ReadonlyMap<string, AssetFile> };
+type Listing = {
+	files: AssetFile[];
+	byKey: ReadonlyMap<string, AssetFile>;
+	linked?: AssetFile[];
+};
 
 let cached: (Listing & { at: number }) | undefined;
 let listing: Promise<Listing> | undefined;
@@ -53,10 +57,26 @@ export async function listAssetPrefix(
 
 const ASSET_INDEX_KEY = "_sync/assets-index.json";
 
-/** Single-request read of ill-sync's prebuilt public asset index; undefined if absent or truncated at LIST_MAX */
+function parseIndexList(raw: unknown): AssetFile[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	const out: AssetFile[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object") return undefined;
+		const r = item as Record<string, unknown>;
+		if (typeof r.key !== "string" || typeof r.size !== "number")
+			return undefined;
+		out.push({
+			key: r.key,
+			size: r.size,
+			...(typeof r.v === "string" ? { v: r.v } : {}),
+		});
+	}
+	return out;
+}
+
 async function readPrebuiltIndex(
 	cfg: R2Config,
-): Promise<AssetFile[] | undefined> {
+): Promise<{ files: AssetFile[]; linked?: AssetFile[] } | undefined> {
 	try {
 		const req = objectRequest(cfg, "GET", ASSET_INDEX_KEY);
 		const res = await cfFetch(req.url, {
@@ -67,24 +87,14 @@ async function readPrebuiltIndex(
 			await res.body?.cancel().catch(() => undefined);
 			return undefined;
 		}
-		const body = (await res.json()) as { files?: unknown };
-		if (!Array.isArray(body?.files) || body.files.length === 0)
+		const body = (await res.json()) as { files?: unknown; linked?: unknown };
+		const files = parseIndexList(body?.files);
+		if (!files || files.length === 0 || files.length >= LIST_MAX) {
 			return undefined;
-		// Fall back to full R2 listing if the prebuilt index hit the LIST_MAX cap
-		if (body.files.length >= LIST_MAX) return undefined;
-		const out: AssetFile[] = [];
-		for (const item of body.files) {
-			if (!item || typeof item !== "object") return undefined;
-			const r = item as Record<string, unknown>;
-			if (typeof r.key !== "string" || typeof r.size !== "number")
-				return undefined;
-			out.push({
-				key: r.key,
-				size: r.size,
-				...(typeof r.v === "string" ? { v: r.v } : {}),
-			});
 		}
-		return out;
+		const linked =
+			body?.linked !== undefined ? parseIndexList(body.linked) : undefined;
+		return { files, ...(linked ? { linked } : {}) };
 	} catch {
 		return undefined;
 	}
@@ -94,7 +104,7 @@ function relist(cfg: R2Config): Promise<Listing> {
 	listing ??= (async () => {
 		const prebuilt = await readPrebuiltIndex(cfg);
 		const all = prebuilt
-			? prebuilt
+			? prebuilt.files
 			: (
 					await Promise.all(
 						PUBLIC_ASSET_PREFIXES.map((prefix) => listAssetPrefix(prefix, cfg)),
@@ -108,6 +118,7 @@ function relist(cfg: R2Config): Promise<Listing> {
 			at: Date.now(),
 			files: all.slice(0, LIST_MAX),
 			byKey: new Map(all.map((file) => [file.key, file])),
+			linked: prebuilt?.linked,
 		};
 		return cached;
 	})().finally(() => {
@@ -116,7 +127,6 @@ function relist(cfg: R2Config): Promise<Listing> {
 	return listing;
 }
 
-/** After 5 min the old listing is served while one read refreshes it; `fresh` waits for that read */
 function listed(fresh = false): Promise<Listing> {
 	if (cached && Date.now() - cached.at < LIST_TTL_MS) {
 		return Promise.resolve(cached);
@@ -138,7 +148,6 @@ const serializedByFiles = new WeakMap<
 	{ base: string; json: string; etag: string }
 >();
 
-/** Pre-serialized JSON + ETag memoized per listing refresh for `/api/assets` */
 export async function listPublicAssetsPayload(
 	base: string,
 ): Promise<{ json: string; etag: string }> {
@@ -151,18 +160,15 @@ export async function listPublicAssetsPayload(
 	return { json, etag };
 }
 
-/** The public trees for the files page, cut at LIST_MAX; memoised for 5 min */
 export function listPublicAssets(): Promise<AssetFile[]> {
 	return listed().then((l) => l.files);
 }
 
-/** Every listed public file by key, uncut, from the same 5-min listing */
 export function publicFiles(): Promise<ReadonlyMap<string, AssetFile>> {
 	return listed().then((l) => l.byKey);
 }
 
 const VERSIONS_TTL_MS = 30 * 60 * 1000;
-/** Key → a short form of its R2 etag, so a link changes exactly when the file does */
 let versions = new Map<string, string>();
 let versionsAt = 0;
 let versionsLoaded = false;
@@ -171,12 +177,16 @@ let versionsJob: Promise<void> | undefined;
 async function loadVersions(): Promise<void> {
 	const cfg = r2Config();
 	if (!r2WriteReady(cfg)) return;
-	const [current, ...linked] = await Promise.all([
-		listed(true),
-		...LINKED_PREFIXES.map((prefix) => listAssetPrefix(prefix, cfg)),
-	]);
+	const current = await listed(true);
+	const linked =
+		current.linked ??
+		(
+			await Promise.all(
+				LINKED_PREFIXES.map((prefix) => listAssetPrefix(prefix, cfg)),
+			)
+		).flat();
 	const next = new Map<string, string>();
-	for (const file of [...current.byKey.values(), ...linked.flat()]) {
+	for (const file of [...current.byKey.values(), ...linked]) {
 		if (file.v) next.set(file.key, file.v);
 	}
 	versions = next;
@@ -184,7 +194,6 @@ async function loadVersions(): Promise<void> {
 	versionsLoaded = true;
 }
 
-/** The etag index, refreshed every 30 min in the background; only the first load is awaited */
 export function ensureAssetVersions(): Promise<void> {
 	if (versionsAt && Date.now() - versionsAt < VERSIONS_TTL_MS) {
 		return Promise.resolve();
@@ -225,7 +234,6 @@ export function setAssetVersionsForTest(map: Map<string, string>) {
 const COLD_WAIT_MS = 2000;
 let coldUntil = 0;
 
-/** A cold instance's reads wait for the index together, at most COLD_WAIT_MS in all, so they can use the edge */
 export async function versionsSettled(): Promise<void> {
 	if (versionsLoaded) return;
 	coldUntil ||= Date.now() + COLD_WAIT_MS;

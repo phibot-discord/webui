@@ -14,7 +14,6 @@ import { collectionHref, pvHref } from "./files-view";
 import { text } from "./parse";
 import { textAnchor } from "./texts";
 
-/** Built by the story-timeline tools from the Limbo Wiki; too big to bundle */
 export const TIMELINE_KEY = "timeline/index.json";
 
 const LANES = ["tower", "real", "subspace"] as const;
@@ -47,7 +46,6 @@ export type GameDate = {
 	day?: number;
 };
 
-/** A date as the game and the wiki write it: `770/03/32`, `773.A.P.??.??`, `72 B.P.`, `-12`, `2091.08.31` */
 export function parseDate(raw: string): GameDate | undefined {
 	let s = raw.trim();
 	let sign = /B\.?\s*P\.?/i.test(s) ? -1 : 1;
@@ -59,7 +57,6 @@ export function parseDate(raw: string): GameDate | undefined {
 	const parts = s.split(/[/.]/);
 	const [y = "", mo, d] = parts;
 	if (parts.length > 3 || !/^\d{1,4}$/.test(y)) return undefined;
-	// "01/09/35" is not how the game writes an A.P. year: its calendar is unknown
 	if (y.length > 1 && y.startsWith("0")) return undefined;
 	const year = sign * Number(y);
 	if (!year) return undefined;
@@ -92,7 +89,6 @@ function yearLabel(d: Pick<GameDate, "cal" | "year">): string {
 	return d.year < 0 ? `${-d.year} B.P.` : `${d.year} A.P.`;
 }
 
-/** The part under a year heading: `03/32`, `03`, or "" for a bare year */
 function dayLabel(d: GameDate): string {
 	if (!d.month) return "";
 	return d.day ? `${pad(d.month)}/${pad(d.day)}` : pad(d.month);
@@ -108,13 +104,11 @@ export function dateLabel(d: GameDate): string {
 const ORIGIN = Date.UTC(2089, 6, 22);
 const DAY_MS = 86_400_000;
 
-/** One Tower year passes in one day outside: 72 B.P. is 2089-05-11 and 1 A.P. is 2089-07-22 */
 export function towerToReal(year: number): string {
 	const days = year > 0 ? year - 1 : year;
 	return new Date(ORIGIN + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** The Tower year a full Limbo-reality date falls on, by the same rule */
 export function realToTower(d: GameDate): number | undefined {
 	if (d.cal !== "real" || !d.month || !d.day) return undefined;
 	const days = Math.floor(
@@ -377,7 +371,6 @@ export function parseTimelineData(raw: unknown): TimelineData | undefined {
 	};
 }
 
-/** The era a Tower year falls in: the last one starting at or before it */
 export function eraOf(
 	eras: readonly TimelineEra[],
 	year: number,
@@ -409,7 +402,6 @@ function occurrences(haystack: string, needle: string): number[] {
 	return out;
 }
 
-/** The terms an event mentions, longest name first so 林泊现实 wins over 林泊; a term's own name beats another's alias */
 export function mentions(
 	texts: string[],
 	terms: readonly TimelineTerm[],
@@ -612,13 +604,10 @@ export type ViewTerm = {
 
 export type ViewTermGroup = { kind: TermKind; terms: ViewTerm[] };
 
-/** What an event card's "More" holds; it loads when opened */
 export type EventDetails = Pick<ViewEvent, "terms" | "notes" | "refs">;
 
-/** A setting card's event and source lists; they load when opened */
 export type TermDetails = Pick<ViewTerm, "events" | "refs">;
 
-/** A thread's events in order, on the threads tab; they load when opened */
 export type ThreadDetails = Pick<ViewTerm, "events">;
 
 export function detailsIndex(
@@ -648,7 +637,6 @@ export function detailsIndex(
 	return { events, terms, threads };
 }
 
-/** Setting entries per page, so a kind with thousands of fan entries still loads quickly */
 const TERM_PAGE = 200;
 
 export type TimelineOptions = {
@@ -694,7 +682,6 @@ function itemChapter(index: CollectionIndex): Map<string, string> {
 	return out;
 }
 
-/** Years between two year labels on one calendar, minding that there is no year 0 */
 function yearsBetween(from: GameDate, to: GameDate): number {
 	return to.year - from.year - (from.year < 0 && to.year > 0 ? 1 : 0);
 }

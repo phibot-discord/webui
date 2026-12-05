@@ -5,7 +5,6 @@ import type { NextConfig } from "next";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 
-/** Vercel hands its build the commit; a local build asks git, and has none outside a checkout */
 export function commitSha(): string {
 	const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
 	if (fromVercel) return fromVercel;
@@ -20,14 +19,11 @@ export function commitSha(): string {
 	}
 }
 
-// Keys are picomatch globs: a pattern without "/" matches at any depth, and includes apply after excludes
-
 const phiRenderAssets = [
 	"./phi-assets/html/**/*.{art,css,woff2,ttf,otf,png,jpg,jpeg,webp,svg}",
 	"./src/fonts/noto-sans-sc-400.woff2",
 ];
 
-// Vercel runs linux x64 glibc; Turbopack ignores extglobs, hence the list
 const foreignBinaries = [
 	"**/@img/sharp-darwin-*/**",
 	"**/@img/sharp-libvips-darwin-*/**",
@@ -70,11 +66,22 @@ export const nonCardRoutes = [
 	"/api/me",
 	"/api/migrate/**",
 	"/api/notes",
-	"/api/phira",
-	"/api/recap",
+	"/api/phira/route",
+	"/api/phira/bind",
+	"/api/phira/unbind",
+	"/api/phira/refresh",
+	"/api/phira/charts",
+	"/api/phira/users",
+	"/api/phira/cache/**",
 	"/api/phira/extras",
 	"/api/phira/offline-charts",
 	"/api/phira/offline-charts/**",
+	"/api/phira-community/cache/**",
+	"/api/phira-community/cover",
+	"/api/phira-community/offline",
+	"/api/phira-community/refresh",
+	"/api/phira-community/sync",
+	"/api/recap",
 	"/api/practice-list",
 	"/api/preview-source",
 	"/api/refresh",
@@ -88,7 +95,6 @@ export const nonCardRoutes = [
 	"/sitemap.xml",
 ];
 export const renderOnly = ["phi-assets/html/**", "src/fonts/**"];
-// next/font copies these into the static build; no function reads them
 const webFonts = ["src/fonts/outfit-*", "src/fonts/OFL-*"];
 
 const nextConfig: NextConfig = {
@@ -123,6 +129,8 @@ const nextConfig: NextConfig = {
 	outputFileTracingIncludes: {
 		"/api/card/*": phiRenderAssets,
 		"/api/public/*/card/*": phiRenderAssets,
+		"/api/phira/card/*": phiRenderAssets,
+		"/api/phira-community/card/*": phiRenderAssets,
 		"/api/og/*": phiRenderAssets,
 		"/api/snapshot": phiRenderAssets,
 	},

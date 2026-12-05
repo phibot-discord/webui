@@ -1,6 +1,7 @@
 import "@/app/styles/simulate.css";
 import { type ReactNode, Suspense } from "react";
 import { auth } from "@/auth";
+import { JsonLd } from "@/components/JsonLd";
 import Link from "@/components/LocaleLink";
 import { localeTag } from "@/i18n/config";
 import { getMessages, signInLink } from "@/i18n/server";
@@ -26,6 +27,7 @@ import { fCompute } from "@/phi/lib/fcompute";
 import { loadBound } from "@/server/bound";
 import { songCatalog } from "@/server/charts";
 import { getDataHost } from "@/server/data-host";
+import { pageJsonLd } from "@/server/og-meta";
 import {
 	everyVersionTable,
 	type VersionOption,
@@ -164,12 +166,15 @@ export async function renderVersionsPage(opts: {
 	to?: string | string[];
 	dynamic: boolean;
 }) {
-	const [{ m, locale }, options, catalog, mine] = await Promise.all([
-		getMessages(),
-		versionOptions(),
-		songCatalog(),
-		opts.dynamic ? myRecords() : Promise.resolve("signed-out" as const),
-	]);
+	const [{ m, locale }, options, catalog, mine, structured] = await Promise.all(
+		[
+			getMessages(),
+			versionOptions(),
+			songCatalog(),
+			opts.dynamic ? myRecords() : Promise.resolve("signed-out" as const),
+			pageJsonLd("versions", { path: "/versions", type: "WebPage" }),
+		],
+	);
 	const t = m.versions;
 	const picked = pickVersions(
 		options.map((o) => o.code),
@@ -228,6 +233,7 @@ export async function renderVersionsPage(opts: {
 
 	return (
 		<main id="content" className="page versions-page">
+			<JsonLd data={structured} />
 			<h1>{t.title}</h1>
 			<p className="lede">{t.lede}</p>
 			<form
@@ -418,14 +424,6 @@ export async function renderVersionsPage(opts: {
 						)}
 					</section>
 
-					{records.length ? (
-						<Suspense
-							fallback={<p className="field-hint">{t.seriesLoading}</p>}
-						>
-							<YourSeries records={records} options={options} />
-						</Suspense>
-					) : null}
-
 					{between.length ? (
 						<section className="song-section" aria-labelledby="vd-notes">
 							<h2 id="vd-notes">{t.notesTitle}</h2>
@@ -608,6 +606,14 @@ export async function renderVersionsPage(opts: {
 								</table>
 							</div>
 						</section>
+					) : null}
+
+					{records.length ? (
+						<Suspense
+							fallback={<p className="field-hint">{t.seriesLoading}</p>}
+						>
+							<YourSeries records={records} options={options} />
+						</Suspense>
 					) : null}
 				</>
 			)}

@@ -127,6 +127,8 @@ export type SavePayload = {
 	unlocks?: unknown;
 };
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export class Save {
 	session: string;
 	global?: boolean;
@@ -136,7 +138,7 @@ export class Save {
 	Recordver: unknown;
 	gameProgress: SaveGameProgress;
 	gameuser: SaveGameUser;
-	gameRecord: Record<string, (LevelRecordInfo | null)[]> = {};
+	gameRecord: Record<string, (LevelRecordInfo | null)[]> = Object.create(null);
 	sortedRecord?: LevelRecordInfo[];
 	declare moneyUnread?: true;
 	declare unlocks?: unknown;
@@ -175,6 +177,7 @@ export class Save {
 		}
 		const idList = Object.keys(data.gameRecord || {});
 		for (const id of idList) {
+			if (UNSAFE_KEYS.has(id)) continue;
 			const rows = data.gameRecord?.[id] || [];
 			this.gameRecord[id] = [];
 			for (const i in rows) {
@@ -308,7 +311,6 @@ export class Save {
 				}
 			}
 		}
-		// Never mutate cached this.sortedRecord in place
 		const rkslist = this.getRecord().filter((r) => checkLimit(r, limit));
 		const push = pushTargets(this.gameRecord);
 		const b19_list: LevelRecordInfo[] = [];

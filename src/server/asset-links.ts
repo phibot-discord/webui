@@ -22,13 +22,11 @@ async function visitorToken(): Promise<string | undefined> {
 	}
 }
 
-/** Public links without reading visitor cookies: safe for static/ISR pages and CDN-cached APIs */
 export async function publicObjectUrls(): Promise<ObjectUrl> {
 	await ensureAssetVersions();
 	return (key) => publicObjectUrl(key);
 }
 
-/** Links for the page being rendered: each with its file's `?v=` and the visitor's Refresh files token */
 export async function objectUrls(): Promise<ObjectUrl> {
 	const [, token] = await Promise.all([ensureAssetVersions(), visitorToken()]);
 	return (key) => publicObjectUrl(key, undefined, token);

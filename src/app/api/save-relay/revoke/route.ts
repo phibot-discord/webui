@@ -20,5 +20,5 @@ export async function POST(request: Request) {
 		if ("error" in result)
 			return jsonError(result.status, result.error, result.error);
 		return privateJson(result);
-	});
+	}, request);
 }

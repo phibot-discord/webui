@@ -102,12 +102,10 @@ test("Suonasi auth caches token in KV, renews when expiring, and falls back to m
 
 	const t1 = await getSuonasiAccessToken({ fetchFn, store, env: TEST_ENV });
 	assert.equal(t1, "skbot_initial");
-	// Second call reuses memory token without hitting network
 	const t2 = await getSuonasiAccessToken({ fetchFn, store, env: TEST_ENV });
 	assert.equal(t2, "skbot_initial");
 	assert.equal(calls.length, 1);
 
-	// Simulate expired access token with valid renewal token in KV
 	resetSuonasiCacheForTest();
 	await store.set(
 		"phi:suonasiBotToken:v1",

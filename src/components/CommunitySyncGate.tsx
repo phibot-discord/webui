@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, WarningCircle } from "@/components/icons";
 import { useI18n } from "@/i18n/provider";
 import { persistCardReload } from "@/lib/save-refresh";
+import { keepFreshPointers } from "@/lib/tap-wait";
 import { fill } from "@/phi/lib/card-i18n";
 
 type ProgressEvent =
@@ -27,6 +28,10 @@ type ProgressEvent =
 			type: "error";
 			code?: string;
 			error?: string;
+	  }
+	| {
+			type?: undefined;
+			fresh: string;
 	  };
 
 export function CommunitySyncGate({
@@ -90,7 +95,9 @@ export function CommunitySyncGate({
 						} catch {
 							continue;
 						}
-						if (ev.type === "progress") {
+						if ("fresh" in ev && typeof ev.fresh === "string") {
+							keepFreshPointers(ev.fresh);
+						} else if (ev.type === "progress") {
 							if (ev.phase !== "done") setPhase(ev.phase);
 							setScanned(ev.scanned);
 							if (ev.total > 0) setTotal(ev.total);

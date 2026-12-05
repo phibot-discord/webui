@@ -103,7 +103,7 @@ export function TagGlossary({
 						aria-labelledby="plain-h"
 					>
 						<div className="tag-cat-head">
-							<h3 id="plain-h">{t.plainTitle}</h3>
+							<h2 id="plain-h">{t.plainTitle}</h2>
 						</div>
 						<div className="tag-plain">
 							{t.plain.map((line) => (
@@ -117,7 +117,7 @@ export function TagGlossary({
 						aria-labelledby="formula-h"
 					>
 						<div className="tag-cat-head">
-							<h3 id="formula-h">{t.howTitle}</h3>
+							<h2 id="formula-h">{t.howTitle}</h2>
 						</div>
 						<dl className="tag-formula">
 							{t.how.map((step) => (
@@ -138,7 +138,7 @@ export function TagGlossary({
 						aria-labelledby="read-h"
 					>
 						<div className="tag-cat-head">
-							<h3 id="read-h">{t.readTitle}</h3>
+							<h2 id="read-h">{t.readTitle}</h2>
 						</div>
 						<ul className="tag-read">
 							{t.read.map((line) => (
@@ -160,7 +160,7 @@ export function TagGlossary({
 								aria-labelledby={`${cat.id}-h`}
 							>
 								<div className="tag-cat-head">
-									<h3 id={`${cat.id}-h`}>{cat.name}</h3>
+									<h2 id={`${cat.id}-h`}>{cat.name}</h2>
 									<span className="tag-cat-count">
 										{cat.tags.length === 1
 											? t.countOne
@@ -219,6 +219,8 @@ export function TagGlossary({
 																		<img
 																			src={clip.source.cover}
 																			alt=""
+																			width={72}
+																			height={41}
 																			loading="lazy"
 																			decoding="async"
 																		/>

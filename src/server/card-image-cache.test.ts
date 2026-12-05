@@ -260,7 +260,6 @@ test("leaving P3 out of the SD adds a key part only while it is on", () => {
 			sdExcludeP3,
 		});
 	const parts = (v?: boolean) => cardCacheParts(input(v), "jpeg");
-	// Cards cached before the option keep their key
 	assert.deepEqual(parts(), parts(false));
 	assert.equal(parts(true).length, parts(false).length + 1);
 	assert.ok(parts(true).includes("sd:xp3:2"));
@@ -320,11 +319,9 @@ test("the avg key follows the badge mode the card draws", () => {
 		flag({ b30AvgKind: "rank", rankScope: "all", rankBandShow: "percent" }),
 		"avg:rank:blue",
 	);
-	// B30 average is no longer offered: a stored one draws as Average
 	assert.equal(flag({ b30AvgKind: "b30", b30AvgColor: "red" }), "avg:all:red");
 	assert.equal(flag({ b30AvgKind: "none" }), "avg:none:blue");
 	assert.equal(flag({ allowApiUsage: false, b30AvgKind: "rank" }), "avg:none");
-	// API off also hides the tag radar and live lookups, which nothing else in the key records
 	assert.notEqual(
 		flag({ allowApiUsage: false, b30AvgKind: "all" }),
 		flag({ b30AvgKind: "none" }),

@@ -243,7 +243,6 @@ void main() {
 	gl_Position = vec4(a_corner, 0.0, 1.0);
 }`;
 
-// The field grid matches the game at 1920x1080: masks at 1/8, outline and glow at 1/4, the pixelated interior at 1/6
 const MASK_W = 240;
 const MASK_H = 135;
 const RING_W = MASK_W * 2;
@@ -259,7 +258,6 @@ vec2 flow(float a, float b) {
 	return DIR * (a - 0.5) + PERP * (b - 0.5);
 }`;
 
-// Active fields: the active mask looked up through a slow flow, so blocks wobble; ready and disabled levels pass through
 const FIELD_FS = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -280,7 +278,6 @@ void main() {
 	o = vec4(abs(m.r - m.g), ready, idle * (1.0 - ready) / IDLE, 0.0);
 }`;
 
-// Distance in outline texels to the nearest active block, found per row here and per column in RINGS_FS; stored as 1 - d/8 so cleared texels read as far away
 const ROWS_FS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -321,7 +318,6 @@ void main() {
 	o = d >= 1 && d <= 5 ? vec4(d == 1 ? 1.0 : 0.0, W[d - 1], 0.0, 1.0) : vec4(0.0);
 }`;
 
-// Active: a pixelated, displaced copy of the chart, hue-shifted and overlaid with sparks, under a dark red fill, with a light red outline and red glow; ready: a white flicker; disabled: an additive dark red with dim sparks
 const OVERLAY_FS = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -555,7 +551,10 @@ function areaBounds(areas: AreaFrame, out: Float32Array): Float32Array {
 		y1 = Math.max(y1, y + ey);
 	}
 	if (!(x1 >= x0 && y1 >= y0)) {
-		out.set([0, 0, 1, 1]);
+		out[0] = 0;
+		out[1] = 0;
+		out[2] = 1;
+		out[3] = 1;
 		return out;
 	}
 	out[0] = clamp01((x0 + 1) / 2 - AREA_MARGIN);
@@ -593,6 +592,7 @@ export class ChartRenderer {
 	private noteScale = 1;
 	private lost = false;
 	private readonly box = new Float32Array(4);
+	private readonly view: [number, number, number, number] = [0, 0, 0, 0];
 
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
@@ -761,10 +761,14 @@ export class ChartRenderer {
 		gl.clearColor(0, 0, 0, 1);
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.viewport(x, y, w, h);
+		this.view[0] = x;
+		this.view[1] = y;
+		this.view[2] = w;
+		this.view[3] = h;
 		if (!fields || !areas) {
-			this.scene(res, count, w, [x, y, w, h]);
+			this.scene(res, count, w, this.view);
 		} else {
-			this.scene(res, split, w, [x, y, w, h]);
+			this.scene(res, split, w, this.view);
 			this.overlay(res, areas.time, fields, x, y, w, h);
 			this.notes(res, split, count - split, w);
 		}

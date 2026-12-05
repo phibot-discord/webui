@@ -216,7 +216,9 @@ export function LineChart({
 				{active != null ? (
 					<div
 						className="chart-tip"
-						style={{ left: tipLeft }}
+						style={{
+							transform: `translate3d(calc(${tipLeft}px - 50%), 0, 0)`,
+						}}
 						aria-hidden="true"
 					>
 						<p className="chart-tip-time">{formatTime(times[active] ?? 0)}</p>

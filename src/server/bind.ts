@@ -9,7 +9,7 @@ import { noteTokenUser } from "./account-link";
 import { type PlayerSummary, playerFromSave } from "./bound";
 import { type DataHost, getDataHost } from "./data-host";
 import { logger, withDiscordUid } from "./logger";
-import { clearManual, leaveManualMode } from "./manual";
+import { clearManual, leaveManualMode, loadManual } from "./manual";
 import { clearPracticeList } from "./practice-list";
 import { setCompareOptIn } from "./share";
 import { ensureSongInfo } from "./song-info";
@@ -51,6 +51,15 @@ export function asServer(raw: unknown, globalFlag?: unknown): BindServer {
 	return "cn";
 }
 
+export function sanitizeErrorDetail(raw: string): string | undefined {
+	const cleaned = raw
+		.split(/\r?\n/, 1)[0]
+		?.replace(/https?:\/\/\S+/gi, "[redacted-url]")
+		.trim()
+		.slice(0, 160);
+	return cleaned || undefined;
+}
+
 export function failBind(err: unknown): BindErr {
 	const msg = err instanceof Error ? err.message : String(err);
 	logger.error("bind failed", err instanceof Error ? err : msg);
@@ -63,7 +72,11 @@ export function failBind(err: unknown): BindErr {
 	if (/banned/i.test(msg)) return { error: "banned", status: 403 };
 	if (/already bound/i.test(msg))
 		return { error: "already_bound", status: 409 };
-	return { error: "bind_failed", status: 502, detail: msg || undefined };
+	return {
+		error: "bind_failed",
+		status: 502,
+		detail: sanitizeErrorDetail(msg),
+	};
 }
 
 function qrSucceeded(
@@ -217,7 +230,6 @@ async function qrGone(
 
 export type QrWait = { status: "waiting" | "scanned"; rateLimited?: true };
 
-/** A 429 keeps the QR waiting, flagged so the page can say TapTap is rate limiting */
 async function pollQr(rt: PhiRuntime, stored: QrStored, useGlobal: boolean) {
 	try {
 		return {
@@ -242,7 +254,6 @@ const QR_PENDING = new Set([
 	"slow_down",
 ]);
 
-/** A dead code while a finish holds `lockKey` was just used by it, so that reads as scanned */
 export async function peekQrAt(
 	qrKey: string,
 	lockKey: string,
@@ -263,12 +274,10 @@ export async function peekQrAt(
 	return qrWaiting(rateLimited);
 }
 
-/** A bind done elsewhere leaves our QR session pending, so check the token now and then */
 const QR_TOKEN_CHECK_MS = 10_000;
 const qrTokenCheckedAt = new Map<string, number>();
 const QR_TOKEN_CHECK_MAX = 500;
 
-/** The first poll an instance sees only starts the clock: startQrBind just checked the token */
 function qrTokenCheckDue(userId: string): boolean {
 	const now = Date.now();
 	const last = qrTokenCheckedAt.get(userId);
@@ -294,7 +303,6 @@ async function peekQrBindFor(
 	const { result, rateLimited } = await pollQr(host.rt, stored, useGlobal);
 	if (qrSucceeded(result) && result) return { resume: { result, useGlobal } };
 	const err = result?.data?.error;
-	// A dead code with no binding yet keeps waiting: another tab's bind may still be saving
 	const dead = err != null && !QR_PENDING.has(err);
 	if (dead || qrTokenCheckDue(userId)) {
 		const token = await getToken(host.rt, userId);
@@ -333,7 +341,6 @@ async function finishQrBindFor(
 	resume: QrResume["resume"],
 ): Promise<BindOk | BindErr> {
 	const host = await getDataHost();
-	// The catalog (needed to build the Save) loads during the TapTap login
 	const songInfo = ensureSongInfo();
 	songInfo.catch(() => undefined);
 	let token: string;
@@ -408,7 +415,6 @@ async function bindWithTokenFor(
 	}
 }
 
-/** Binds `token` over the bound one, which stays until the new save is in; the same token only refreshes */
 export async function switchBind(
 	host: DataHost,
 	userId: string,
@@ -442,24 +448,46 @@ export async function switchBind(
 export async function bindCloudSync(
 	userId: string,
 	token: string,
+	opts?: { onlyIfUnbound?: boolean },
 ): Promise<{ status: "bound" | "unchanged" } | BindErr> {
 	return withDiscordUid(userId, async () => {
 		const host = await getDataHost();
-		if ((await getToken(host.rt, userId)) === token)
-			return { status: "unchanged" };
+		const current = await getToken(host.rt, userId);
+		if (current === token) return { status: "unchanged" };
+		if (opts?.onlyIfUnbound) {
+			if (current || (await loadManual(host.db, userId)))
+				return { status: "unchanged" };
+		}
 		try {
 			await ensureSongInfo();
-			await switchBind(host, userId, token, false, { carryHistory: true });
+			if (opts?.onlyIfUnbound) {
+				if (
+					(await getToken(host.rt, userId)) ||
+					(await loadManual(host.db, userId))
+				)
+					return { status: "unchanged" };
+				await updateSave(host.rt, host.db, userId, {
+					token,
+					global: false,
+				});
+			} else {
+				await switchBind(host, userId, token, false, { carryHistory: true });
+			}
 			await noteTokenUser(userId, token);
 			await host.db.del(SAVE_LEFT(userId));
 			return { status: "bound" };
 		} catch (err) {
+			if (
+				opts?.onlyIfUnbound &&
+				/already bound/i.test(err instanceof Error ? err.message : String(err))
+			) {
+				return { status: "unchanged" };
+			}
 			return failBind(err);
 		}
 	});
 }
 
-/** After the token is written the bind has happened, so a failure here is only logged */
 function leaveManual(userId: string, bindStarted: number) {
 	return leaveManualMode(userId, bindStarted).catch((err) =>
 		logger.warn(

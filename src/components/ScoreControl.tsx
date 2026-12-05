@@ -328,13 +328,15 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 								setChart(undefined);
 							}}
 						/>
-						{notesBad ? (
-							<span className="field-error" id={notesErrorId}>
-								{t.notesRange}
-							</span>
-						) : null}
-						<span className="field-hint" id={notesHintId}>
-							{t.notesHint}
+						<span
+							className={
+								notesBad
+									? "field-error score-field-note"
+									: "field-hint score-field-note"
+							}
+							id={notesBad ? notesErrorId : notesHintId}
+						>
+							{notesBad ? t.notesRange : t.notesHint}
 						</span>
 					</div>
 					{goalKind === "score" ? (
@@ -355,11 +357,13 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 								aria-describedby={targetBad ? targetErrorId : undefined}
 								onChange={(e) => setTarget(digits(e.target.value, MAX_SCORE))}
 							/>
-							{targetBad ? (
-								<span className="field-error" id={targetErrorId}>
-									{t.targetRange}
-								</span>
-							) : null}
+							<span
+								className="field-error score-field-note"
+								id={targetErrorId}
+								aria-hidden={!targetBad || undefined}
+							>
+								{targetBad ? t.targetRange : "\u00a0"}
+							</span>
 						</div>
 					) : (
 						<div className="field field-col">
@@ -377,11 +381,13 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 								aria-describedby={accBad ? targetErrorId : undefined}
 								onChange={(e) => setAccText(cleanAcc(e.target.value))}
 							/>
-							{accBad ? (
-								<span className="field-error" id={targetErrorId}>
-									{t.accRange}
-								</span>
-							) : null}
+							<span
+								className="field-error score-field-note"
+								id={targetErrorId}
+								aria-hidden={!accBad || undefined}
+							>
+								{accBad ? t.accRange : "\u00a0"}
+							</span>
 						</div>
 					)}
 					{goalKind === "score" ? (
@@ -409,11 +415,13 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 									{t.modeChallenge}
 								</button>
 							</fieldset>
-							{mode === "challenge" ? (
-								<span className="field-hint" id={modeHintId}>
-									{t.challengeHint}
-								</span>
-							) : null}
+							<span
+								className="field-hint score-field-note"
+								id={modeHintId}
+								aria-hidden={mode !== "challenge" || undefined}
+							>
+								{mode === "challenge" ? t.challengeHint : "\u00a0"}
+							</span>
 						</div>
 					) : null}
 				</div>

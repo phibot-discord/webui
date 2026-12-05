@@ -11,6 +11,7 @@ test("routeSkeletonSpec maps card, desk, and page routes to matching skeletons",
 		type: "desk",
 		kind: "b30",
 		styleParam: "portrait",
+		game: "phigros",
 	});
 	assert.deepEqual(routeSkeletonSpec("/me/phira"), {
 		type: "page",
@@ -23,6 +24,7 @@ test("routeSkeletonSpec maps card, desk, and page routes to matching skeletons",
 		kind: "b30",
 		styleParam: "table",
 		cardsOnly: true,
+		game: "phira",
 	});
 	assert.deepEqual(routeSkeletonSpec("/me/phira-community"), {
 		type: "page",
@@ -38,6 +40,7 @@ test("routeSkeletonSpec maps card, desk, and page routes to matching skeletons",
 			styleParam: "portrait",
 			cardsOnly: true,
 			kinds: ["b30", "x30", "fc30"],
+			game: "community",
 		},
 	);
 	assert.deepEqual(routeSkeletonSpec("/p/alice/info", "?style=table"), {

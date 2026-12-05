@@ -40,7 +40,6 @@ const SPARKS = 4;
 const HIDE_BELOW = -0.001;
 const X_LIM = 1 + 0.25;
 const Y_LIM = 1 / ASPECT + 0.25;
-// Holds (bodies, then heads) go under every other note, so a drag, tap or flick on a hold stays visible
 const PASSES = [
 	{ kind: HOLD, out: K_HOLD, head: false },
 	{ kind: HOLD, out: K_HOLD, head: true },

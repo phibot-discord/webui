@@ -31,7 +31,6 @@ export function junkQueryRedirect(
 	});
 }
 
-/** Strips unknown or duplicate query keys while leaving valid free-text parameter encoding untouched */
 export function unknownQueryRedirect(
 	request: Request,
 	allowed: readonly string[],

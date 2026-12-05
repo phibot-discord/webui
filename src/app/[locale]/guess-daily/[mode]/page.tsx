@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { EarGame } from "@/components/EarGame";
 import { GuessArchiveNav } from "@/components/GuessArchiveNav";
 import { GuessGame } from "@/components/GuessGame";
+import { JsonLd } from "@/components/JsonLd";
 import Link from "@/components/LocaleLink";
 import { formatDay } from "@/i18n/datetime";
 import { getMessages, signInLink } from "@/i18n/server";
 import { dailyId, dayKey } from "@/lib/guess";
 import { guessHref } from "@/lib/guess-view";
 import { fill } from "@/phi/lib/card-i18n";
-import { pageMetadata } from "@/server/og-meta";
+import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
 export const dynamic = "force-static";
 export const revalidate = 60;
@@ -18,8 +19,16 @@ export function generateStaticParams() {
 	return [{ mode: "jacket" }, { mode: "ear" }];
 }
 
-export function generateMetadata(): Promise<Metadata> {
-	return pageMetadata("guess", { path: "/guess" });
+export async function generateMetadata({
+	params,
+}: {
+	params: Promise<{ mode: string }>;
+}): Promise<Metadata> {
+	const [{ mode }, { m }] = await Promise.all([params, getMessages()]);
+	return pageMetadata("guess", {
+		path: "/guess",
+		...(mode === "ear" ? { description: m.guess.earLede } : {}),
+	});
 }
 
 export default async function GuessDailyPage({
@@ -41,8 +50,14 @@ export default async function GuessDailyPage({
 	const signInHref = await signInLink(
 		byEar ? guessHref("ear", true) : "/guess",
 	);
+	const structured = await pageJsonLd("guess", {
+		path: "/guess",
+		type: "WebApplication",
+		description: byEar ? t.earLede : t.lede,
+	});
 	return (
 		<main id="content" className="page guess-page">
+			<JsonLd data={structured} />
 			<h1>{t.title}</h1>
 			<p className="lede">{byEar ? t.earLede : t.lede}</p>
 			<nav className="files-views guess-games" aria-label={t.gameLabel}>

@@ -5,15 +5,12 @@ type TextsText = { zh: string; en: string; ja?: string };
 import { COLLECTION_LANGS, type CollectionLang, localText } from "./collection";
 import { positiveInt, v1Body } from "./parse";
 
-/** phi-unpackd's loading tips: `{ v: 1, langs: { <lang>: [tip, …] } }`, one list per game language */
 export const TIPS_KEY = "tips/index.json";
-/** phi-specials' game texts: `texts/index.json` lists the sections, `texts/<id>.json` holds one */
 export const TEXTS_INDEX_KEY = "texts/index.json";
 
 export type TipLists = ReadonlyMap<CollectionLang, readonly string[]>;
 export const NO_TIPS: TipLists = new Map();
 
-/** The Other resources page: loading tips, avatars, song illustrations, single collection and About us */
 export const TEXT_SECTIONS = [
 	"tips",
 	"avatars",
@@ -23,9 +20,7 @@ export const TEXT_SECTIONS = [
 ] as const;
 export type TextSection = (typeof TEXT_SECTIONS)[number];
 
-/** phi-specials' `texts/story.json`: its groups are shown where they belong, not as a section of their own */
 export const STORY_KEY = "texts/story.json";
-/** The staff roll that scrolls in Settings › About us */
 export const CREDITS_GROUP = "level21.StaffList";
 export function parseTextSection(raw: string | undefined): TextSection {
 	return TEXT_SECTIONS.find((s) => s === raw) ?? "tips";
@@ -47,7 +42,6 @@ export function parseTips(raw: unknown): TipLists | undefined {
 	return out.size ? out : undefined;
 }
 
-/** The list in `lang`, else the Simplified Chinese one, which every version of the game has */
 export function tipsIn(
 	lists: TipLists,
 	lang: CollectionLang,
@@ -69,10 +63,8 @@ function bilingual(v: unknown): TextsText | undefined {
 		: undefined;
 }
 
-/** Where a PV's captions are written out: a group of `texts/story.json` */
 export type Transcript = { group: string; chapter: string | undefined };
 
-/** The Collection chapter phi-specials files a story group under */
 function chapterOf(v: unknown): string | undefined {
 	return typeof v === "string" && v ? v : undefined;
 }
@@ -89,7 +81,6 @@ export function tipAnchor(n: number): string {
 	return `tip-${n + 1}`;
 }
 
-/** `texts/index.json` names each PV's caption group; the sections it lists are no longer shown */
 export function parseTextsIndex(raw: unknown): TextsIndex | undefined {
 	const body = v1Body(raw);
 	if (!body) return undefined;
@@ -107,7 +98,6 @@ export function parseTextsIndex(raw: unknown): TextsIndex | undefined {
 	return { transcripts };
 }
 
-/** A line in some of the game's languages, or one text the game shows as it is (with its language when known) */
 export type TextLine =
 	| { kind: "langs"; text: Partial<Record<CollectionLang, string>> }
 	| { kind: "text"; text: string; lang?: CollectionLang };
@@ -176,7 +166,6 @@ export function parseTextsSection(raw: unknown): TextGroup[] | undefined {
 
 export type ShownLine = { text: string; lang: CollectionLang | undefined };
 
-/** A text group ready to show: its title and note in the site's language, its lines in the picked one */
 export type ViewTextGroup = {
 	id: string;
 	title: string;
@@ -187,7 +176,6 @@ export type ViewTextGroup = {
 
 const FALLBACK: CollectionLang[] = ["zh-CN", "en", "zh-TW", "ja", "ko"];
 
-/** The lines to show in `lang`, falling back to Simplified Chinese, then English, then all */
 export function linesIn(lines: TextLine[], lang: CollectionLang): ShownLine[] {
 	const tagged = lines.filter(
 		(l): l is Extract<TextLine, { kind: "text" }> =>
@@ -206,7 +194,6 @@ export function linesIn(lines: TextLine[], lang: CollectionLang): ShownLine[] {
 	});
 }
 
-/** Display name → its file stem under `html/avatar/` (the ripper names files by addressable key) */
 export function parseAvatarFiles(
 	raw: unknown,
 ): Map<string, string> | undefined {
@@ -223,7 +210,6 @@ export function parseAvatarFiles(
 	return files.size ? files : undefined;
 }
 
-/** Names whose file is spelled differently, for when `avatars.json` does not list them */
 const AVATAR_FILE: Readonly<Record<string, string>> = {
 	"Cipher : /2&//<|0": "Cipher1",
 	"Oblivion: PHIN": "OblivionPHIN",
@@ -245,7 +231,6 @@ export function avatarKey(
 	return `html/avatar/${avatarFile(name, files)}.png`;
 }
 
-/** A React key for each item: its text, and how many times that text came before when it repeats */
 export function keyed<T>(
 	items: readonly T[],
 	text: (item: T) => string,

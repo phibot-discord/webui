@@ -118,7 +118,7 @@
 		width: 100%;
 	}
 
-	.desk-tools .btn-steady-sizer {
+	.desk-tools > :first-child .btn-steady-sizer {
 		display: none;
 	}
 
@@ -437,6 +437,7 @@
 
 .card-toolbar-main {
 	display: flex;
+	flex: 1 1 0;
 	align-items: center;
 	gap: var(--space-3);
 	min-width: 0;
@@ -451,15 +452,18 @@
 	overflow: hidden;
 	color: var(--muted);
 	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .card-actions {
 	display: flex;
-	flex: none;
+	flex: 1.5 1 0;
 	align-items: center;
+	justify-content: flex-end;
 	gap: var(--space-2);
+	min-width: max-content;
 }
 
 .card-actions-sep {
@@ -470,6 +474,14 @@
 }
 
 @container (max-width: 34rem) {
+	.card-toolbar-main {
+		flex: 0 0 auto;
+	}
+
+	.card-actions {
+		flex: 1 1 0;
+	}
+
 	.card-summary {
 		display: none;
 	}

@@ -64,5 +64,5 @@ export async function POST(request: Request) {
 		const kept = await keepPracticeItem(userId, item);
 		if (kept === "full") return codeError(409, "practice_full");
 		return privateJson({ ok: true });
-	});
+	}, request);
 }

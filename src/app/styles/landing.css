@@ -185,7 +185,7 @@
 	.hero {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		align-items: center;
-		min-height: min(calc(100dvh - var(--nav-h) - var(--space-8)), 50rem);
+		min-height: min(calc(100svh - var(--nav-h) - var(--space-8)), 50rem);
 	}
 
 	.hero-fig {
