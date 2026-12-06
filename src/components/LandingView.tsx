@@ -51,7 +51,12 @@ export async function LandingView({
 						signedOut={
 							<>
 								<div className="hero-actions">
-									<Actions next={next} signedIn={false} secondary="taptap" />
+									<Actions
+										next={next}
+										signedIn={false}
+										secondary="taptap"
+										live={live}
+									/>
 								</div>
 								<div className="hero-more">
 									<InviteLink className="hero-invite" />
@@ -124,7 +129,12 @@ export async function LandingView({
 						className="closing-actions-swap"
 						signedOut={
 							<div className="closing-actions">
-								<Actions next={next} signedIn={false} secondary="invite" />
+								<Actions
+									next={next}
+									signedIn={false}
+									secondary="invite"
+									live={live}
+								/>
 							</div>
 						}
 						signedIn={

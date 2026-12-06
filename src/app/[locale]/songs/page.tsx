@@ -13,7 +13,7 @@ import { ALIAS_MAX_LEN } from "@/server/aliases";
 import { songCatalog } from "@/server/charts";
 import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
-export const revalidate = 1800;
+export const revalidate = 43200;
 
 const SHOWN = 20;
 const EXAMPLES = ["无限光", "ASA", "Ad"];

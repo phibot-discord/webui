@@ -27,12 +27,14 @@ import {
 	type PhiraImageExt,
 } from "./phira-images";
 import {
+	isPhiraR2Stored,
 	PHIRA_R2_PREFIX,
 	type PhiraR2Store,
 	phiraImageR2Key,
 	readPhiraR2,
 	resetPhiraR2MemCacheForTest,
 	writePhiraR2,
+	writePhiraR2Verified,
 } from "./phira-r2-cache";
 import { poolAll } from "./pool";
 import { registerMemImage, resetMemImagesForTest } from "./render/mem-images";
@@ -210,7 +212,13 @@ let memCatalog: { catalog: SuonasiCatalog; expiresAt: number } | null = null;
 let catalogInflight: Promise<SuonasiCatalog> | null = null;
 
 type CoverOutcome = {
-	img?: { bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string };
+	img?: {
+		bytes: Buffer;
+		ext: PhiraImageExt;
+		mime: string;
+		r2Key: string;
+		stored?: boolean;
+	};
 	permanent?: boolean;
 };
 
@@ -893,6 +901,7 @@ async function fetchSuonasiOfflineCoverOutcome(
 		r2?: PhiraR2Store;
 		base?: string;
 		env?: Record<string, string | undefined>;
+		awaitR2?: boolean;
 	} = {},
 ): Promise<CoverOutcome> {
 	const path = suonasiOfflineCoverPath(rawCoverUrl);
@@ -911,7 +920,13 @@ async function fetchSuonasiOfflineCoverOutcome(
 		const ext = detectImageExt(cached);
 		if (!ext) return { permanent: true };
 		return {
-			img: { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key },
+			img: {
+				bytes: cached,
+				ext,
+				mime: mimeForImageExt(ext),
+				r2Key,
+				stored: Boolean(opts.r2) || isPhiraR2Stored(r2Key),
+			},
 		};
 	}
 
@@ -926,7 +941,13 @@ async function fetchSuonasiOfflineCoverOutcome(
 			const ext = detectImageExt(cached);
 			if (ext) {
 				return {
-					img: { bytes: cached, ext, mime: mimeForImageExt(ext), r2Key },
+					img: {
+						bytes: cached,
+						ext,
+						mime: mimeForImageExt(ext),
+						r2Key,
+						stored: Boolean(opts.r2) || isPhiraR2Stored(r2Key),
+					},
 				};
 			}
 		}
@@ -952,11 +973,17 @@ async function fetchSuonasiOfflineCoverOutcome(
 		if (!bytes) return { permanent: false };
 		const ext = detectImageExt(bytes);
 		if (!ext) return { permanent: false };
-		void writePhiraR2(r2Key, bytes, mimeForImageExt(ext), opts.r2);
-		return { img: { bytes, ext, mime: mimeForImageExt(ext), r2Key } };
+		const mime = mimeForImageExt(ext);
+		let stored = false;
+		if (opts.awaitR2) {
+			stored = await writePhiraR2Verified(r2Key, bytes, mime, opts.r2);
+		} else {
+			void writePhiraR2(r2Key, bytes, mime, opts.r2);
+		}
+		return { img: { bytes, ext, mime, r2Key, stored } };
 	};
 
-	if (custom) return load();
+	if (custom || opts.awaitR2) return load();
 	let job = coverInflight.get(apiPath);
 	if (!job) {
 		job = load().finally(() => coverInflight.delete(apiPath));
@@ -973,9 +1000,17 @@ export async function fetchSuonasiOfflineCover(
 		r2?: PhiraR2Store;
 		base?: string;
 		env?: Record<string, string | undefined>;
+		awaitR2?: boolean;
 	} = {},
 ): Promise<
-	{ bytes: Buffer; ext: PhiraImageExt; mime: string; r2Key: string } | undefined
+	| {
+			bytes: Buffer;
+			ext: PhiraImageExt;
+			mime: string;
+			r2Key: string;
+			stored?: boolean;
+	  }
+	| undefined
 > {
 	return (await fetchSuonasiOfflineCoverOutcome(rawCoverUrl, opts)).img;
 }

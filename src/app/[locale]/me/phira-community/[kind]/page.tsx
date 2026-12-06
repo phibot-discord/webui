@@ -18,7 +18,7 @@ import {
 	isStyledKind,
 	parseCardStyle,
 } from "@/phi/lib/card-styles";
-import { backgroundOptions, knownBackground } from "@/phi/lib/catalog";
+import { backgroundLabel, knownBackground } from "@/phi/lib/catalog";
 import { getNotes } from "@/phi/lib/notes";
 import { clampCount, parseB30Filter } from "@/server/card-kinds";
 import { getDataHost } from "@/server/data-host";
@@ -94,6 +94,8 @@ export default async function PhiraCommunityKindPage({
 		const cardOrigin = cardLinkOrigin();
 		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 
+		const initialBackground = knownBackground(notes.cardBackground);
+
 		return (
 			<Desk
 				{...desk}
@@ -131,8 +133,9 @@ export default async function PhiraCommunityKindPage({
 								? { on: notes.stddevExcludeP3 === true }
 								: undefined
 						}
-						backgrounds={backgroundOptions()}
-						initialBackground={knownBackground(notes.cardBackground)}
+						hasBackgrounds
+						initialBackground={initialBackground}
+						initialBackgroundLabel={backgroundLabel(initialBackground)}
 						styles={cardStyles(kind)}
 						initialStyle={parseCardStyle(
 							kind,

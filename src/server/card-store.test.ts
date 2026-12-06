@@ -100,6 +100,7 @@ test("lookupCardObject, storeCardObject, readCardObject, and purgeCardPrefix tal
 		method: string;
 		path: string;
 		query: URLSearchParams;
+		contentType?: string;
 		body: Buffer;
 	}[] = [];
 	const stored = new Map<string, Buffer>();
@@ -113,6 +114,7 @@ test("lookupCardObject, storeCardObject, readCardObject, and purgeCardPrefix tal
 				method: req.method ?? "",
 				path: url.pathname,
 				query: url.searchParams,
+				contentType: req.headers["content-type"],
 				body,
 			});
 			if (url.pathname.startsWith("/c/") && req.method === "PUT") {
@@ -169,6 +171,7 @@ test("lookupCardObject, storeCardObject, readCardObject, and purgeCardPrefix tal
 		assert.equal(await purgeCardPrefix(FIXTURE_PREFIX, FIXTURE_KEEP, cfg), 2);
 		const putCall = seen.find((s) => s.method === "PUT");
 		assert.equal(putCall?.query.get("x-content-type"), "image/webp");
+		assert.equal(putCall?.contentType, "image/webp");
 		const purgeCall = seen.find((s) => s.method === "DELETE");
 		assert.equal(
 			purgeCall?.query.get("keep"),

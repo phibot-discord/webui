@@ -103,6 +103,9 @@ test("the landing without a session is served from the prerendered home page", a
 		["/zh", "/zh/home"],
 		["/ja", "/ja/home"],
 		["/?_rsc=abc", "/en/home"],
+		["/?next=%2Fx", "/en/home"],
+		["/?asked=1", "/en/home"],
+		["/zh?next=%2Fzh%2Fme", "/zh/home"],
 	] as const) {
 		const res = await send(path);
 		assert.equal(isRewrite(res), true, path);
@@ -112,19 +115,17 @@ test("the landing without a session is served from the prerendered home page", a
 	assert.equal(target(getRewrittenUrl(head)), "/en/home");
 });
 
-test("the landing with a session, a query or a POST stays dynamic", async () => {
+test("the landing with a session or a POST stays dynamic", async () => {
 	const cases = [
 		["/", "GET", SIGNED_IN, "/en"],
 		["/", "GET", { cookie: "__Secure-authjs.session-token.0=abc" }, "/en"],
-		["/?next=%2Fx", "GET", {}, "/en?next=%2Fx"],
-		["/?asked=1", "GET", {}, "/en?asked=1"],
 		["/", "POST", {}, "/en"],
 	] as const;
 	for (const [path, method, headers, want] of cases) {
 		const res = await send(path, method, headers);
 		assert.equal(target(getRewrittenUrl(res)), want, `${method} ${path}`);
 	}
-	const zh = await send("/zh?next=%2Fzh%2Fme");
+	const zh = await send("/zh?next=%2Fzh%2Fme", "GET", SIGNED_IN);
 	assert.equal(isRewrite(zh), false);
 });
 
@@ -134,6 +135,11 @@ test("clean public pages rewrite transparently to their ISR targets across local
 		["/zh/files?view=pv", "/zh/files-static/pv?view=pv"],
 		["/tiers?l=15", "/en/tiers-level/15?l=15"],
 		["/versions", "/en/versions-public"],
+		["/login/taptap", "/en/login/taptap-static"],
+		[
+			"/zh/login/taptap?next=%2Fzh%2Fme",
+			"/zh/login/taptap-static?next=%2Fzh%2Fme",
+		],
 		["/ja/guess", "/ja/guess-daily/jacket"],
 		[
 			"/songs/Glaciaxion.0?dare=dare1",
@@ -147,6 +153,10 @@ test("clean public pages rewrite transparently to their ISR targets across local
 	assert.equal(
 		target(getRewrittenUrl(await send("/versions", "GET", SIGNED_IN))),
 		"/en/versions",
+	);
+	assert.equal(
+		target(getRewrittenUrl(await send("/login/taptap", "GET", SIGNED_IN))),
+		"/en/login/taptap",
 	);
 	assert.equal(
 		target(getRewrittenUrl(await send("/guess", "GET", SIGNED_IN))),

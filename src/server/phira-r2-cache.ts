@@ -22,8 +22,24 @@ export type PhiraR2Store = {
 };
 
 const inflightReads = new Map<string, Promise<Buffer | undefined>>();
-const inflightWrites = new Map<string, Promise<void>>();
-const pendingWrites = new Set<Promise<void>>();
+const inflightWrites = new Map<string, Promise<boolean>>();
+const pendingWrites = new Set<Promise<unknown>>();
+const knownStored = new Set<string>();
+const KNOWN_STORED_MAX = 2_000;
+
+function rememberStoredKey(key: string) {
+	knownStored.delete(key);
+	knownStored.add(key);
+	while (knownStored.size > KNOWN_STORED_MAX) {
+		const oldest = knownStored.values().next().value;
+		if (oldest === undefined) break;
+		knownStored.delete(oldest);
+	}
+}
+
+export function isPhiraR2Stored(key: string): boolean {
+	return knownStored.has(key);
+}
 
 const IMAGE_MEM_MAX_BYTES = 16 * 1024 * 1024;
 const IMAGE_MEM_SINGLE_MAX = 4 * 1024 * 1024;
@@ -69,6 +85,7 @@ function rememberImageMem(key: string, body: Buffer) {
 export function resetPhiraR2MemCacheForTest() {
 	imageMemCache.clear();
 	imageMemBytes = 0;
+	knownStored.clear();
 }
 
 export function phiraChartR2Key(chartId: number): string {
@@ -119,6 +136,7 @@ async function defaultRead(key: string): Promise<Buffer | undefined> {
 		if (cfg.publicBase) {
 			const pub = await readViaPublic(cfg, key);
 			if (Buffer.isBuffer(pub)) {
+				rememberStoredKey(key);
 				rememberImageMem(key, pub);
 				return pub;
 			}
@@ -126,7 +144,10 @@ async function defaultRead(key: string): Promise<Buffer | undefined> {
 		}
 		if (r2WriteReady(cfg)) {
 			const priv = await readPrivateR2Object(key, cfg);
-			if (priv?.byteLength) rememberImageMem(key, priv);
+			if (priv?.byteLength) {
+				rememberStoredKey(key);
+				rememberImageMem(key, priv);
+			}
 			return priv;
 		}
 		return undefined;
@@ -141,10 +162,10 @@ function defaultWrite(
 	key: string,
 	body: Buffer,
 	contentType: string,
-): Promise<void> {
+): Promise<boolean> {
 	rememberImageMem(key, body);
 	const cfg = r2Config();
-	if (!r2WriteReady(cfg)) return Promise.resolve();
+	if (!r2WriteReady(cfg)) return Promise.resolve(false);
 	const existing = inflightWrites.get(key);
 	if (existing) return existing;
 
@@ -153,10 +174,15 @@ function defaultWrite(
 		background: true,
 		timeoutMs: WRITE_TIMEOUT_MS,
 	})
+		.then(() => {
+			rememberStoredKey(key);
+			return true;
+		})
 		.catch((err) => {
 			logger.warn(
 				`phira r2 put failed (${key}): ${err instanceof Error ? err.message : err}`,
 			);
+			return false;
 		})
 		.finally(() => {
 			inflightWrites.delete(key);
@@ -175,23 +201,36 @@ export function readPhiraR2(
 	return store ? store.read(key) : defaultRead(key);
 }
 
-export function writePhiraR2(
+export function writePhiraR2Verified(
 	key: string,
 	body: Buffer,
 	contentType: string,
 	store?: PhiraR2Store,
-): Promise<void> {
+): Promise<boolean> {
 	if (store) {
-		const job = store.write(key, body, contentType).catch((err) => {
-			logger.warn(
-				`phira r2 write failed (${key}): ${err instanceof Error ? err.message : err}`,
-			);
-		});
+		const job = store
+			.write(key, body, contentType)
+			.then(() => true)
+			.catch((err) => {
+				logger.warn(
+					`phira r2 write failed (${key}): ${err instanceof Error ? err.message : err}`,
+				);
+				return false;
+			});
 		pendingWrites.add(job);
 		job.finally(() => pendingWrites.delete(job));
 		return job;
 	}
 	return defaultWrite(key, body, contentType);
+}
+
+export async function writePhiraR2(
+	key: string,
+	body: Buffer,
+	contentType: string,
+	store?: PhiraR2Store,
+): Promise<void> {
+	await writePhiraR2Verified(key, body, contentType, store);
 }
 
 export async function waitPhiraR2Writes(): Promise<void> {

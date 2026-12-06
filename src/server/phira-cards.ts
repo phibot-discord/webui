@@ -24,15 +24,18 @@ import {
 	buildPhiraUpdateCard,
 } from "@/phi/lib/phira-cards";
 import {
+	awaitStoreCard,
 	type CachedCard,
 	type CardSlot,
 	cacheKey,
 	cardDownloadFilename,
 	cardEtag,
+	cardPartialR2Key,
 	cardR2Keys,
 	isCardStored,
 	readCachedHeight,
 	readCachedPng,
+	storePartialCard,
 	writeCachedHeight,
 	writeCachedPng,
 } from "./cache";
@@ -52,7 +55,7 @@ import {
 	parseB30Filter,
 } from "./card-kinds";
 import { dataTimeoutMs, heightInputs, paintTimeoutMs } from "./card-paint-plan";
-import { cardLink } from "./card-store";
+import { cardLink, readCardObject } from "./card-store";
 import { getDataHost } from "./data-host";
 import { getHost, type WebHost } from "./host";
 import { etagMatches } from "./http";
@@ -233,11 +236,9 @@ async function preparePhiraCardCache(
 	};
 }
 
-function linkResult(
+function directLinks(
 	prep: PhiraCardPrep,
-	store: "mem" | "r2",
-	cacheMs: number,
-): PhiraRenderOk | undefined {
+): { link: string; downloadLink?: string } | undefined {
 	const r2Key = cardR2Keys(prep.slot).key;
 	const link = cardLink(r2Key, { cacheControl: prep.linkCacheControl });
 	if (!link) return undefined;
@@ -245,10 +246,19 @@ function linkResult(
 		cacheControl: prep.linkCacheControl,
 		filename: cardDownloadFilename(`phira-${prep.kind}`, CARD_FILE_EXT),
 	});
+	return { link, downloadLink };
+}
+
+function linkResult(
+	prep: PhiraCardPrep,
+	store: "mem" | "r2",
+	cacheMs: number,
+): PhiraRenderOk | undefined {
+	const links = directLinks(prep);
+	if (!links) return undefined;
 	return {
 		bytes: Buffer.alloc(0),
-		link,
-		downloadLink,
+		...links,
 		etag: prep.etag,
 		mime: DISPLAY_MIME,
 		stats: {
@@ -344,14 +354,21 @@ async function sharedPhiraCard(
 				if (linked) return linked;
 			}
 			if (state === "absent") {
-				void writeCachedPng(prep.key, hot.bytes, { slot: prep.slot });
+				if (await awaitStoreCard(prep.key, hot.bytes, prep.slot)) {
+					const linked = linkResult(
+						prep,
+						"mem",
+						Math.round(performance.now() - tMem),
+					);
+					if (linked) return linked;
+				}
 			}
 		}
 		return hitResult(prep, hot, Math.round(performance.now() - tMem));
 	}
 	if (prep.fresh) heldCards.delete(prep.key);
 	const held = heldCards.get(prep.key);
-	if (held) {
+	if (held && (prep.direct || held.bytes.byteLength > 0)) {
 		return {
 			...held,
 			stats: {
@@ -380,18 +397,20 @@ async function sharedPhiraCard(
 		totalMs: Math.round(performance.now() - prep.started),
 	};
 	if (out.link && !prep.direct) {
-		const filled = await readCachedPng(prep.key, { slot: prep.slot });
+		const filled = out.transient
+			? await readCardObject(cardPartialR2Key(prep.slot))
+			: (await readCachedPng(prep.key, { slot: prep.slot }))?.bytes;
 		if (filled) {
 			return {
 				...out,
 				link: undefined,
 				downloadLink: undefined,
-				bytes: filled.bytes,
+				bytes: filled,
 				stats,
 			};
 		}
 	}
-	if (!out.link && prep.direct && out.stats.cache === "hit" && !out.transient) {
+	if (!out.link && prep.direct && !out.transient) {
 		if ((await isCardStored(prep.slot)) === "stored") {
 			const linked = linkResult(prep, out.stats.store ?? "r2", stats.cacheMs);
 			if (linked) return { ...linked, stats };
@@ -544,19 +563,35 @@ async function paintFreshPhiraCard(
 		const holed = img.missingImages !== undefined;
 		const transient =
 			fellBack || partial || r2ErrorSince(prep.started) || holed;
+		const mime = img.mime ?? DISPLAY_MIME;
+		let links: { link: string; downloadLink?: string } | undefined;
 		if (!transient) {
-			await writeCachedPng(prep.key, img.bytes, { slot: prep.slot });
+			if (prep.direct) {
+				if (await awaitStoreCard(prep.key, img.bytes, prep.slot)) {
+					links = directLinks(prep);
+				}
+			} else {
+				await writeCachedPng(prep.key, img.bytes, { slot: prep.slot });
+			}
 			if (!height && img.height > 64) {
 				await writeCachedHeight(host.store, prep.heightId, img.height);
 			}
+		} else if (prep.direct) {
+			links = await storePartialCard(
+				prep.slot,
+				img.bytes,
+				mime,
+				cardDownloadFilename(`phira-${prep.kind}`, CARD_FILE_EXT),
+			);
 		}
 		const t = img.timings;
 		const result: PhiraRenderOk = {
-			bytes: img.bytes,
+			bytes: links ? Buffer.alloc(0) : img.bytes,
+			...(links ?? {}),
 			etag: transient ? `${prep.etag}-p` : prep.etag,
 			transient: transient || undefined,
 			imagesMissing: holed || undefined,
-			mime: img.mime ?? DISPLAY_MIME,
+			mime,
 			stats: {
 				cache: "miss",
 				prepMs: prep.prepMs,

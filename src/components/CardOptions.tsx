@@ -228,6 +228,9 @@ export function CardOptions({
 	b30Filter,
 	onB30Filter,
 	backgrounds,
+	hasBackgrounds = false,
+	loadBackgrounds = false,
+	backgroundLabel,
 	background,
 	tags,
 	b30Analysis,
@@ -251,6 +254,9 @@ export function CardOptions({
 	b30Filter?: B30Filter;
 	onB30Filter?: (next: B30Filter) => void;
 	backgrounds?: BackgroundOption[];
+	hasBackgrounds?: boolean;
+	loadBackgrounds?: boolean;
+	backgroundLabel?: string;
 	background?: NoteSetting<string>;
 	tags?: NoteSetting<boolean>;
 	b30Analysis?: NoteSetting<boolean>;
@@ -510,9 +516,11 @@ export function CardOptions({
 					) : null}
 				</fieldset>
 			) : null}
-			{backgrounds && background ? (
+			{(backgrounds || hasBackgrounds) && background ? (
 				<BackgroundPicker
 					options={backgrounds}
+					load={loadBackgrounds}
+					currentLabel={backgroundLabel}
 					value={background.value}
 					onChange={background.set}
 					status={saving(background)}

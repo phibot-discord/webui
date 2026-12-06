@@ -53,6 +53,10 @@ export async function GET(
 		const wantsProgress =
 			!download && request.headers.get(CARD_PROGRESS_HEADER) === "1";
 		const wantsDirect = request.headers.get(CARD_DIRECT_HEADER) === "1";
+		const directReady = cardLinksReady();
+		if (wantsProgress && !wantsDirect && directReady) {
+			return localizedError(409, "reload_needed");
+		}
 		const opts: Parameters<typeof renderCard>[2] = {
 			count,
 			locale:
@@ -65,7 +69,7 @@ export async function GET(
 			showRecordStats: stats === "1" ? true : stats === "0" ? false : undefined,
 			stddevExcludeP3: sdP3 === "1" ? true : sdP3 === "0" ? false : undefined,
 			download,
-			direct: cardLinksReady(),
+			direct: directReady,
 			linkCacheControl: "private, max-age=3600",
 			epoch: url.searchParams.get("epoch") ?? undefined,
 			style: url.searchParams.get("style") ?? undefined,
@@ -166,6 +170,15 @@ export async function GET(
 						return;
 					}
 					if (!("error" in result)) {
+						if (result.link && wantsDirect) {
+							stream.done({
+								url: result.link,
+								mime: result.mime,
+								stats: result.stats,
+								etag: result.transient ? undefined : result.etag,
+							});
+							return;
+						}
 						stream.done({
 							bytes: result.bytes,
 							mime: result.mime,

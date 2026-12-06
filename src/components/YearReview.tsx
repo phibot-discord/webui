@@ -188,7 +188,7 @@ export function YearReview({ view }: { view: ReviewView }) {
 							<a
 								className="btn btn-ghost"
 								href={file}
-								download={`phibot-recap-${view.year}.png`}
+								download={`phibot-recap-${view.year}.webp`}
 							>
 								<DownloadSimple size={16} weight="bold" aria-hidden />
 								{m.snapshot.download}

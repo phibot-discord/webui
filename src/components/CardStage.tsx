@@ -73,7 +73,9 @@ type StageProps = {
 	stddevExcludeP3?: { on: boolean };
 	persist?: boolean;
 	backgrounds?: BackgroundOption[];
+	hasBackgrounds?: boolean;
 	initialBackground?: string;
+	initialBackgroundLabel?: string;
 	styles?: readonly CardStyle[];
 	initialStyle?: CardStyle;
 	initialPeer?: B30AvgKind;
@@ -210,7 +212,9 @@ function StageBody({
 	stddevExcludeP3,
 	persist = false,
 	backgrounds,
+	hasBackgrounds = false,
 	initialBackground = "",
+	initialBackgroundLabel,
 	styles,
 	initialStyle = "classic",
 	initialPeer,
@@ -550,7 +554,12 @@ function StageBody({
 					b30Filter={initialFilter !== undefined ? b30Filter : undefined}
 					onB30Filter={initialFilter !== undefined ? onB30Filter : undefined}
 					backgrounds={persist ? backgrounds : undefined}
-					background={persist && backgrounds ? background : undefined}
+					hasBackgrounds={persist && (hasBackgrounds || Boolean(backgrounds))}
+					loadBackgrounds={open}
+					backgroundLabel={initialBackgroundLabel}
+					background={
+						persist && (backgrounds || hasBackgrounds) ? background : undefined
+					}
 					tags={tagProfile ? tags : undefined}
 					b30Analysis={persist && b30Analysis ? analysis : undefined}
 					recordStats={recordStats ? recStats : undefined}

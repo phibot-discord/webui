@@ -2,6 +2,7 @@ import "@/app/styles/card-view.css";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { preconnect } from "react-dom";
 import { auth } from "@/auth";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { YearReview } from "@/components/YearReview";
@@ -22,6 +23,7 @@ import { chartCatalog } from "@/server/charts";
 import { getDataHost } from "@/server/data-host";
 import { illKey } from "@/server/ill";
 import { withDiscordUid } from "@/server/logger";
+import { cardLinkOrigin } from "@/server/r2-base";
 import { reviewPhaseNow, reviewView } from "@/server/review";
 import { generateMetadata as missingMetadata } from "../not-found";
 import "@/app/styles/review.css";
@@ -111,6 +113,8 @@ function Recap({
 		});
 		if (view.state !== "soon" && view.year !== year)
 			redirect(await localeHref(reviewPath(view.year)));
+		const cardOrigin = cardLinkOrigin();
+		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 		return (
 			<main id="content" className="page recap-page">
 				<YearReview view={view} />

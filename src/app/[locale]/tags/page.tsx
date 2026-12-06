@@ -10,7 +10,7 @@ import { publicObjectUrls } from "@/server/asset-links";
 import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 import { type TagClipView, tagClipViews } from "@/server/tag-clips";
 
-export const revalidate = 3600;
+export const revalidate = 43200;
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("tags", { path: "/tags" });

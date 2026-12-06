@@ -8,7 +8,9 @@ import { parseCachedHeight } from "./card-image-cache";
 import { CARD_KINDS, cardCacheKind } from "./card-kinds";
 import {
 	type CardLookupState,
+	cardLink,
 	lookupCardObject,
+	partialCardR2Key,
 	purgeCardPrefix,
 	readCardObject,
 	storeCardObject,
@@ -28,6 +30,10 @@ import { formatExt, formatMime, type RenderFormat } from "./sdk";
 
 const CARD_TTL_MS = 6 * 60 * 60 * 1000;
 const CARD_R2_PREFIX = "cards";
+const CARD_PARTIAL_PREFIX = "cards-partial";
+const DIRECT_STORE_TIMEOUT_MS = 6_000;
+const PARTIAL_STORE_TIMEOUT_MS = 4_000;
+const PARTIAL_LINK_EXPIRES_SEC = 600;
 
 const pngBufferCache = new Map<string, Buffer>();
 const PNG_BUFFER_CACHE_BYTES = 64 * 1024 * 1024;
@@ -97,8 +103,8 @@ function digest(text: string, hex: number): string {
 	return createHash("sha256").update(text).digest("hex").slice(0, hex);
 }
 
-function userCardDir(userId: string): string {
-	return `${CARD_R2_PREFIX}/${userId.replace(/[^\w-]/g, "_")}/`;
+function userCardDir(userId: string, prefix = CARD_R2_PREFIX): string {
+	return `${prefix}/${userId.replace(/[^\w-]/g, "_")}/`;
 }
 
 export function cardR2Keys(slot: CardSlot) {
@@ -109,6 +115,21 @@ export function cardR2Keys(slot: CardSlot) {
 		current: `${dir}${version}-`,
 		key: `${dir}${version}-${digest(slot.variant, 32)}.${formatExt(slot.format)}`,
 	};
+}
+
+export function cardPartialR2Key(slot: CardSlot): string {
+	return (
+		partialCardR2Key(cardR2Keys(slot).key) ??
+		`${userCardDir(slot.userId, CARD_PARTIAL_PREFIX)}${slot.kind}/${digest(slot.variant, 32)}.${formatExt(slot.format)}`
+	);
+}
+
+export function snapshotR2Key(
+	userId: string,
+	etag: string,
+	ext: string,
+): string {
+	return `${userCardDir(userId)}snap/${etag}.${ext}`;
 }
 
 function cacheReady(): boolean {
@@ -133,11 +154,10 @@ function isKnownStored(r2Key: string): boolean {
 	return false;
 }
 
-export async function isCardStored(
-	slot: CardSlot,
+export async function isRawCardStored(
+	r2Key: string,
 	opts: { fresh?: boolean } = {},
 ): Promise<CardLookupState> {
-	const r2Key = cardR2Keys(slot).key;
 	if (opts.fresh) knownStored.delete(r2Key);
 	const inflightWrite = pendingWrites.get(r2Key);
 	if (inflightWrite) {
@@ -150,6 +170,13 @@ export async function isCardStored(
 	const state = await lookupCardObject(r2Key);
 	if (state === "stored") rememberStored(r2Key);
 	return state;
+}
+
+export async function isCardStored(
+	slot: CardSlot,
+	opts: { fresh?: boolean } = {},
+): Promise<CardLookupState> {
+	return isRawCardStored(cardR2Keys(slot).key, opts);
 }
 
 export function cardDownloadFilename(kind: string, ext = "jpg"): string {
@@ -198,18 +225,20 @@ async function persistPng(
 	key: string,
 	bytes: Buffer,
 	slot: CardSlot | undefined,
+	opts: { background?: boolean; timeoutMs?: number } = {},
 ): Promise<boolean> {
 	try {
 		if (!slot || !cacheReady()) return false;
 		const at = cardR2Keys(slot);
 		if (cardLinksReady()) {
 			await storeCardObject(at.key, bytes, formatMime(slot.format), {
-				background: true,
+				background: opts.background ?? true,
+				timeoutMs: opts.timeoutMs,
 			});
 		} else {
 			await putR2Object(at.key, bytes, formatMime(slot.format), {
 				contentDisposition: `attachment; filename="${cardFilenameFromCacheKey(key, formatExt(slot.format))}"`,
-				background: true,
+				background: opts.background ?? true,
 				cfg: r2CacheConfig(),
 			});
 		}
@@ -223,6 +252,40 @@ async function persistPng(
 	}
 }
 
+async function raceTimeout(
+	job: Promise<boolean>,
+	timeoutMs: number,
+): Promise<boolean> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			job,
+			new Promise<boolean>((resolve) => {
+				timer = setTimeout(() => resolve(false), timeoutMs);
+			}),
+		]);
+	} finally {
+		if (timer !== undefined) clearTimeout(timer);
+	}
+}
+
+function enqueuePersist(
+	key: string,
+	bytes: Buffer,
+	slot: CardSlot,
+	opts: { background?: boolean; timeoutMs?: number } = {},
+): Promise<boolean> {
+	const r2Key = cardR2Keys(slot).key;
+	const existing = pendingWrites.get(r2Key);
+	if (existing) return existing;
+	const job = persistPng(key, bytes, slot, opts).finally(() => {
+		if (pendingWrites.get(r2Key) === job) pendingWrites.delete(r2Key);
+	});
+	pendingWrites.set(r2Key, job);
+	runInBackground(job);
+	return job;
+}
+
 export async function writeCachedPng(
 	key: string,
 	bytes: Buffer,
@@ -230,12 +293,87 @@ export async function writeCachedPng(
 ): Promise<void> {
 	rememberPng(key, bytes);
 	if (opts.durable === false || !opts.slot || !cacheReady()) return;
-	const r2Key = cardR2Keys(opts.slot).key;
-	const job = persistPng(key, bytes, opts.slot).finally(() => {
+	void enqueuePersist(key, bytes, opts.slot);
+}
+
+export async function awaitStoreCard(
+	key: string,
+	bytes: Buffer,
+	slot: CardSlot,
+	timeoutMs = DIRECT_STORE_TIMEOUT_MS,
+): Promise<boolean> {
+	rememberPng(key, bytes);
+	if (!cacheReady()) return false;
+	const job = enqueuePersist(key, bytes, slot, {
+		background: false,
+		timeoutMs,
+	});
+	return raceTimeout(job, timeoutMs);
+}
+
+export async function storeRawCard(
+	r2Key: string,
+	bytes: Buffer,
+	mime: string,
+	timeoutMs = DIRECT_STORE_TIMEOUT_MS,
+): Promise<boolean> {
+	if (!cardLinksReady()) return false;
+	const existing = pendingWrites.get(r2Key);
+	if (existing) return raceTimeout(existing, timeoutMs);
+	const job = (async () => {
+		try {
+			await storeCardObject(r2Key, bytes, mime, {
+				background: false,
+				timeoutMs,
+			});
+			rememberStored(r2Key);
+			return true;
+		} catch (err) {
+			logger.warn(
+				`card cache write skipped: ${err instanceof Error ? err.message : err}`,
+			);
+			return false;
+		}
+	})().finally(() => {
 		if (pendingWrites.get(r2Key) === job) pendingWrites.delete(r2Key);
 	});
 	pendingWrites.set(r2Key, job);
 	runInBackground(job);
+	return raceTimeout(job, timeoutMs);
+}
+
+export async function storePartialCard(
+	slot: CardSlot,
+	bytes: Buffer,
+	mime: string,
+	filename: string,
+	timeoutMs = PARTIAL_STORE_TIMEOUT_MS,
+): Promise<{ link: string; downloadLink?: string } | undefined> {
+	if (!cardLinksReady()) return undefined;
+	const r2Key = cardPartialR2Key(slot);
+	try {
+		await storeCardObject(r2Key, bytes, mime, {
+			cacheControl: "private, no-store",
+			background: true,
+			timeoutMs,
+		});
+	} catch (err) {
+		logger.warn(
+			`partial card write skipped: ${err instanceof Error ? err.message : err}`,
+		);
+		return undefined;
+	}
+	const link = cardLink(r2Key, {
+		cacheControl: "private, no-store",
+		expiresSec: PARTIAL_LINK_EXPIRES_SEC,
+	});
+	if (!link) return undefined;
+	const downloadLink = cardLink(r2Key, {
+		cacheControl: "private, no-store",
+		filename,
+		expiresSec: PARTIAL_LINK_EXPIRES_SEC,
+	});
+	return { link, downloadLink };
 }
 
 export function resetCardCacheForTest() {
@@ -248,14 +386,18 @@ export function resetCardCacheForTest() {
 
 export async function dropUserCards(userId: string): Promise<void> {
 	const dir = userCardDir(userId);
+	const partialDir = userCardDir(userId, CARD_PARTIAL_PREFIX);
 	const phiraPrefix = `${dir}phira-`;
 	for (const k of knownStored.keys()) {
 		if (k.startsWith(dir) && !k.startsWith(phiraPrefix)) knownStored.delete(k);
 	}
 	if (!cacheReady()) return;
 	try {
+		const kinds = [...new Set(CARD_KINDS.map((kind) => cardCacheKind(kind)))];
 		const dirs = [
-			...new Set(CARD_KINDS.map((kind) => `${dir}${cardCacheKind(kind)}/`)),
+			...kinds.map((kind) => `${dir}${kind}/`),
+			`${dir}snap/`,
+			...kinds.map((kind) => `${partialDir}${kind}/`),
 		];
 		await poolAll(dirs, 4, async (d) => {
 			await deleteCardKeys(d);
@@ -269,6 +411,7 @@ export async function dropUserCards(userId: string): Promise<void> {
 
 export async function dropUserPhiraCards(userId: string): Promise<void> {
 	const dir = userCardDir(userId);
+	const partialDir = userCardDir(userId, CARD_PARTIAL_PREFIX);
 	const prefix = `${dir}phira-`;
 	const communityPrefix = `${dir}phira-community-`;
 	for (const k of knownStored.keys()) {
@@ -277,10 +420,12 @@ export async function dropUserPhiraCards(userId: string): Promise<void> {
 	}
 	if (!cacheReady()) return;
 	try {
+		const kinds = [
+			...new Set(CARD_KINDS.map((kind) => `phira-${cardCacheKind(kind)}`)),
+		];
 		const dirs = [
-			...new Set(
-				CARD_KINDS.map((kind) => `${dir}phira-${cardCacheKind(kind)}/`),
-			),
+			...kinds.map((kind) => `${dir}${kind}/`),
+			...kinds.map((kind) => `${partialDir}${kind}/`),
 		];
 		await poolAll(dirs, 4, async (d) => {
 			await deleteCardKeys(d);
@@ -296,18 +441,23 @@ export async function dropUserPhiraCommunityCards(
 	userId: string,
 ): Promise<void> {
 	const dir = userCardDir(userId);
+	const partialDir = userCardDir(userId, CARD_PARTIAL_PREFIX);
 	const prefix = `${dir}phira-community-`;
 	for (const k of knownStored.keys()) {
 		if (k.startsWith(prefix)) knownStored.delete(k);
 	}
 	if (!cacheReady()) return;
 	try {
-		const dirs = [
+		const kinds = [
 			...new Set(
 				PHIRA_COMMUNITY_KINDS.map(
-					(kind) => `${dir}phira-community-${cardCacheKind(kind)}/`,
+					(kind) => `phira-community-${cardCacheKind(kind)}`,
 				),
 			),
+		];
+		const dirs = [
+			...kinds.map((kind) => `${dir}${kind}/`),
+			...kinds.map((kind) => `${partialDir}${kind}/`),
 		];
 		await poolAll(dirs, 4, async (d) => {
 			await deleteCardKeys(d);

@@ -16,7 +16,7 @@ import { cloudSyncCaUrl, cloudSyncReady } from "@/phi/lib/cloud-sync";
 import { pageMetadata } from "@/server/og-meta";
 import { publicObjectUrl } from "@/server/r2";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export async function generateMetadata(): Promise<Metadata> {
 	const { m } = await getMessages();

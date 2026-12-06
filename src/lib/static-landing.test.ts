@@ -49,7 +49,7 @@ test("any session cookie name keeps the dynamic page", () => {
 	}
 });
 
-test("only the router's _rsc parameter is allowed in the query", () => {
+test("query parameters still serve the static landing when signed out", () => {
 	assert.equal(ask({ search: "_rsc=abc" }), true);
 	for (const search of [
 		"next=/x",
@@ -58,7 +58,7 @@ test("only the router's _rsc parameter is allowed in the query", () => {
 		"_rsc=abc&next=/x",
 		"utm_source=x",
 	]) {
-		assert.equal(ask({ search }), false, search);
+		assert.equal(ask({ search }), true, search);
 	}
 });
 

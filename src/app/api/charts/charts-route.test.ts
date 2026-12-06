@@ -23,3 +23,26 @@ test("a full charts bucket refuses the address before any catalog work", async (
 	assert.equal(body.code, "rate_limit");
 	assert.ok(Number(res.headers.get("retry-after")) >= 1);
 });
+
+test("backgrounds=1 serves background options under the long CDN cache header with ETag revalidation", async () => {
+	const first = await GET(
+		new Request("http://localhost/api/charts?backgrounds=1", {
+			headers: { "x-forwarded-for": "203.0.113.31" },
+		}),
+	);
+	assert.equal(first.status, 200);
+	assert.match(first.headers.get("cache-control") ?? "", /s-maxage=43200/);
+	const etag = first.headers.get("etag");
+	assert.ok(etag);
+	const items = (await first.json()) as { id: string; song: string }[];
+	assert.ok(Array.isArray(items));
+	const second = await GET(
+		new Request("http://localhost/api/charts?backgrounds=1", {
+			headers: {
+				"x-forwarded-for": "203.0.113.31",
+				"if-none-match": etag,
+			},
+		}),
+	);
+	assert.equal(second.status, 304);
+});

@@ -19,7 +19,7 @@ const TILES = 6;
 const PAINT_TIMEOUT_MS = 30_000;
 const CARD_WAIT_MS = 8_000;
 const CARD_CACHE =
-	"public, max-age=300, s-maxage=1800, stale-while-revalidate=86400";
+	"public, max-age=300, s-maxage=21600, stale-while-revalidate=86400";
 export const TITLE_CARD_CACHE =
 	"public, max-age=3600, s-maxage=604800, stale-while-revalidate=2592000";
 const FALLBACK_CACHE = "public, max-age=0, s-maxage=60";

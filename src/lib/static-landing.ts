@@ -9,7 +9,6 @@ export function servesStaticLanding(req: {
 }): boolean {
 	if (req.method !== "GET" && req.method !== "HEAD") return false;
 	if (req.bare !== "/") return false;
-	for (const key of req.search.keys()) if (key !== "_rsc") return false;
 	for (const name of req.cookies) if (SESSION_COOKIE.test(name)) return false;
 	return true;
 }

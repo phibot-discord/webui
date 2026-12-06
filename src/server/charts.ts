@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { type BackgroundOption, backgroundOptions } from "@/phi/lib/catalog";
 import { LEVEL, type LevelKind } from "@/phi/lib/const";
 import { getInfo } from "@/phi/lib/get-info";
 import { PHIRA_LEVELS } from "@/phi/lib/phira";
@@ -10,6 +11,7 @@ import {
 	removedRows,
 	removedSummaries,
 } from "./removed";
+import { ensureSongInfo } from "./song-info";
 
 export type ChartCell = [number, number | null, label?: string];
 export type ChartSummary = {
@@ -254,6 +256,27 @@ export async function songCatalog(): Promise<
 		};
 	}
 	return { ...songsMemo.snapshot, aliases: base.aliases };
+}
+
+let backgroundsMemo:
+	| {
+			options: readonly BackgroundOption[];
+			json: string;
+			etag: string;
+	  }
+	| undefined;
+
+export async function backgroundCatalog(): Promise<{
+	json: string;
+	etag: string;
+}> {
+	await ensureSongInfo();
+	const options = backgroundOptions();
+	if (backgroundsMemo?.options !== options) {
+		const json = JSON.stringify(options);
+		backgroundsMemo = { options, json, etag: chartsEtag(json) };
+	}
+	return { json: backgroundsMemo.json, etag: backgroundsMemo.etag };
 }
 
 export function chartCell(id: string, rank: string): ChartCell | undefined {

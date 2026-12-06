@@ -60,6 +60,11 @@ let optionsMemo:
 	| { rev: string; list: string[]; options: BackgroundOption[] }
 	| undefined;
 
+export function backgroundLabel(id: string): string | undefined {
+	if (!id) return undefined;
+	return getInfo.ori_info[id]?.song || getInfo.sp_info[id]?.song || id;
+}
+
 export function backgroundOptions(): BackgroundOption[] {
 	const rev = loadedCatalogRevision();
 	const list = getInfo.illlist;

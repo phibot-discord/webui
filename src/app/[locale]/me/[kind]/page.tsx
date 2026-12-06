@@ -13,7 +13,7 @@ import {
 	isStyledKind,
 	parseCardStyle,
 } from "@/phi/lib/card-styles";
-import { backgroundOptions, knownBackground } from "@/phi/lib/catalog";
+import { backgroundLabel, knownBackground } from "@/phi/lib/catalog";
 import {
 	b30AvgColorOf,
 	getNotes,
@@ -85,6 +85,8 @@ export default async function KindPage({
 		const cardOrigin = cardLinkOrigin();
 		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 
+		const initialBackground = knownBackground(notes.cardBackground);
+
 		return (
 			<Desk
 				{...desk}
@@ -112,8 +114,11 @@ export default async function KindPage({
 					stddevExcludeP3={
 						kind === "b30" ? { on: notes.stddevExcludeP3 === true } : undefined
 					}
-					backgrounds={kind === "song" ? undefined : backgroundOptions()}
-					initialBackground={knownBackground(notes.cardBackground)}
+					hasBackgrounds={kind !== "song"}
+					initialBackground={initialBackground}
+					initialBackgroundLabel={
+						kind !== "song" ? backgroundLabel(initialBackground) : undefined
+					}
 					styles={cardStyles(kind)}
 					initialStyle={parseCardStyle(
 						kind,

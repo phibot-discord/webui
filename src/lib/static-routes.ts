@@ -207,6 +207,10 @@ export function publicRouteRewrite(req: {
 		return undefined;
 	}
 
+	if (bare === "/login/taptap" && !hasSessionCookie(cookies.keys())) {
+		return "/login/taptap-static";
+	}
+
 	if (bare === "/guess" && !hasSessionCookie(cookies.keys())) {
 		const keys = ownSearchKeys(search);
 		if (keys.length === 0) return "/guess-daily/jacket";

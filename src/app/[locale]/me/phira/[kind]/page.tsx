@@ -12,7 +12,7 @@ import {
 	isStyledKind,
 	parseCardStyle,
 } from "@/phi/lib/card-styles";
-import { backgroundOptions, knownBackground } from "@/phi/lib/catalog";
+import { backgroundLabel, knownBackground } from "@/phi/lib/catalog";
 import { getNotes } from "@/phi/lib/notes";
 import { clampCount, isCardKind, parseB30Filter } from "@/server/card-kinds";
 import { getDataHost } from "@/server/data-host";
@@ -73,6 +73,8 @@ export default async function PhiraKindPage({
 				? rawChart
 				: playedCharts[0]?.id;
 
+		const initialBackground = knownBackground(notes.cardBackground);
+
 		return (
 			<Desk
 				{...desk}
@@ -93,8 +95,11 @@ export default async function PhiraKindPage({
 					recordStats={
 						counted ? { on: notes.showRecordStats !== false } : undefined
 					}
-					backgrounds={kind === "song" ? undefined : backgroundOptions()}
-					initialBackground={knownBackground(notes.cardBackground)}
+					hasBackgrounds={kind !== "song"}
+					initialBackground={initialBackground}
+					initialBackgroundLabel={
+						kind !== "song" ? backgroundLabel(initialBackground) : undefined
+					}
 					styles={cardStyles(kind)}
 					initialStyle={parseCardStyle(
 						kind,

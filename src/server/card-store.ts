@@ -169,6 +169,12 @@ export async function readCardObject(
 	}
 }
 
+export function partialCardR2Key(key: string): string | undefined {
+	return key.startsWith("cards/")
+		? `cards-partial/${key.slice("cards/".length)}`
+		: undefined;
+}
+
 export async function storeCardObject(
 	key: string,
 	body: Buffer,
@@ -186,6 +192,7 @@ export async function storeCardObject(
 	if (!url) throw new Error("Card worker is not configured");
 	const res = await cfFetch(url, {
 		method: "PUT",
+		headers: { "Content-Type": contentType },
 		body,
 		background: opts.background,
 		timeoutMs: opts.timeoutMs ?? STORE_TIMEOUT_MS,

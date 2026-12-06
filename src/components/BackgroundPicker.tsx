@@ -16,14 +16,40 @@ import { looseFold } from "@/lib/song-search";
 
 export type BackgroundOption = { id: string; song: string };
 
+let cachedOptions: BackgroundOption[] | undefined;
+let inflightOptions: Promise<BackgroundOption[]> | undefined;
+
+function loadBackgroundOptions(): Promise<BackgroundOption[]> {
+	if (cachedOptions) return Promise.resolve(cachedOptions);
+	if (!inflightOptions) {
+		inflightOptions = fetch("/api/charts?backgrounds=1")
+			.then(async (res) => {
+				if (!res.ok) throw new Error(String(res.status));
+				const data = (await res.json()) as BackgroundOption[];
+				if (!Array.isArray(data)) return [];
+				cachedOptions = data;
+				return data;
+			})
+			.catch(() => [])
+			.finally(() => {
+				inflightOptions = undefined;
+			});
+	}
+	return inflightOptions;
+}
+
 export function BackgroundPicker({
 	options,
+	load = false,
+	currentLabel,
 	value,
 	onChange,
 	status,
 	error,
 }: {
-	options: BackgroundOption[];
+	options?: BackgroundOption[];
+	load?: boolean;
+	currentLabel?: string;
 	value: string;
 	onChange: (next: string) => void;
 	status?: string;
@@ -37,26 +63,41 @@ export function BackgroundPicker({
 	const [editing, setEditing] = useState(false);
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(-1);
+	const [loaded, setLoaded] = useState<BackgroundOption[]>(
+		() => cachedOptions ?? [],
+	);
 
+	useEffect(() => {
+		if (options || (!load && !editing)) return;
+		let dead = false;
+		void loadBackgroundOptions().then((list) => {
+			if (!dead && list.length) setLoaded(list);
+		});
+		return () => {
+			dead = true;
+		};
+	}, [options, load, editing]);
+
+	const items = options ?? loaded;
 	const all = useMemo(
-		() => [{ id: "", song: m.card.backgroundRandom }, ...options],
-		[options, m.card.backgroundRandom],
+		() => [{ id: "", song: m.card.backgroundRandom }, ...items],
+		[items, m.card.backgroundRandom],
 	);
 	const folded = looseFold(query);
 	const hits = useMemo(
 		() =>
 			folded
-				? options.filter(
+				? items.filter(
 						(o) =>
 							looseFold(o.song).includes(folded) ||
 							looseFold(o.id).includes(folded),
 					)
 				: all,
-		[all, options, folded],
+		[all, items, folded],
 	);
 	const current = all.find((o) => o.id === value) ?? {
-		id: "",
-		song: m.card.backgroundRandom,
+		id: value,
+		song: value ? (currentLabel ?? value) : m.card.backgroundRandom,
 	};
 	const expanded = editing && hits.length > 0;
 	const optionId = (i: number) => `${listId}-${i}`;

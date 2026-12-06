@@ -8,15 +8,23 @@ import { loadSaveHistory } from "@/phi/lib/history";
 import { TtlLru } from "@/phi/lib/lru";
 import { authed } from "@/server/authed";
 import { loadBound, saveRevision } from "@/server/bound";
-import { cardEtag } from "@/server/cache";
+import {
+	cardEtag,
+	isRawCardStored,
+	snapshotR2Key,
+	storeRawCard,
+} from "@/server/cache";
+import { cardLink } from "@/server/card-store";
 import { chartCatalog } from "@/server/charts";
 import { getHost } from "@/server/host";
 import { etagMatches } from "@/server/http";
 import { localizedError, localizedRetryAfter } from "@/server/i18n-http";
 import { logger } from "@/server/logger";
+import { cardLinksReady } from "@/server/r2-base";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { SharedInflight } from "@/server/render-lock";
 import { reviewPhaseNow } from "@/server/review";
+import type { RenderEncoding } from "@/server/sdk";
 import {
 	achievementsSnap,
 	isSnapView,
@@ -34,6 +42,12 @@ export const maxDuration = 60;
 const PAINT_MS = 30_000;
 const SNAP_CACHE_TTL_MS = 60_000;
 const SNAP_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+const SNAP_ENCODING = {
+	format: "webp",
+	quality: 92,
+	effort: 1,
+} as const satisfies RenderEncoding;
+const SNAP_LINK_CACHE = "private, max-age=3600";
 
 type CachedSnap = {
 	bytes: Buffer;
@@ -73,6 +87,8 @@ export async function GET(request: Request) {
 		const year =
 			view === "review" ? String(reviewYear(url.searchParams.get("year"))) : "";
 		const download = url.searchParams.get("download") === "1";
+		const snapName =
+			view === "suits" && level !== null ? `suits-${level}` : view;
 		const etag = cardEtag([
 			"snap",
 			userId,
@@ -84,6 +100,7 @@ export async function GET(request: Request) {
 			saveSourceOf(bound.token) === "phibot" ? "1" : "0",
 			bound.manual ? "1" : "0",
 			day,
+			`${SNAP_ENCODING.format}${SNAP_ENCODING.quality}`,
 		]);
 		if (!download && etagMatches(request.headers.get("if-none-match"), etag)) {
 			return new Response(null, {
@@ -93,6 +110,30 @@ export async function GET(request: Request) {
 					"Cache-Control": "private, no-cache",
 				},
 			});
+		}
+		if (view === "type" && (bound.manual || !bound.token)) {
+			return localizedError(404, "unknown_card");
+		}
+		const directReady = cardLinksReady();
+		const r2Key = snapshotR2Key(userId, etag, "webp");
+		const redirectToCard = (name: string, ext: string) => {
+			const link = cardLink(r2Key, {
+				cacheControl: SNAP_LINK_CACHE,
+				filename: download ? `phibot-${name}-${day}.${ext}` : undefined,
+			});
+			if (!link) return undefined;
+			return new Response(null, {
+				status: 302,
+				headers: {
+					Location: link,
+					"Cache-Control": "private, no-store",
+					Vary: "Cookie",
+				},
+			});
+		};
+		if (directReady && (await isRawCardStored(r2Key)) === "stored") {
+			const res = redirectToCard(snapName, "webp");
+			if (res) return res;
 		}
 		const list = inGameSongs(catalog.list);
 		const history = () => loadSaveHistory(host.rt, host.db, bound.token);
@@ -142,6 +183,7 @@ export async function GET(request: Request) {
 						if (!snap) return null;
 						const img = await host.render(snap.id, snap.data, {
 							height: snap.height,
+							encoding: SNAP_ENCODING,
 							badge: saveSourceOf(bound.token) === "phibot",
 							signal: AbortSignal.any([
 								sharedSignal,
@@ -165,6 +207,14 @@ export async function GET(request: Request) {
 				rendered = value ?? undefined;
 			}
 			if (!rendered) return localizedError(404, "unknown_card");
+			if (
+				directReady &&
+				(rendered.ext === "webp" || rendered.ext === "jpg") &&
+				(await storeRawCard(r2Key, rendered.bytes, rendered.mime))
+			) {
+				const res = redirectToCard(rendered.name, rendered.ext);
+				if (res) return res;
+			}
 			return new Response(new Uint8Array(rendered.bytes), {
 				headers: {
 					"Content-Type": rendered.mime,

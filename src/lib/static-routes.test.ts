@@ -83,6 +83,10 @@ test("/tiers?l= rewrites to ISR level route, and /versions + /guess rewrite only
 	assert.equal(rewrite("/versions", SESSION), undefined);
 	assert.equal(rewrite("/versions?from=1&to=2"), undefined);
 
+	assert.equal(rewrite("/login/taptap"), "/login/taptap-static");
+	assert.equal(rewrite("/login/taptap?next=%2Fme"), "/login/taptap-static");
+	assert.equal(rewrite("/login/taptap", SESSION), undefined);
+
 	assert.equal(rewrite("/guess"), "/guess-daily/jacket");
 	assert.equal(rewrite("/guess?ear=daily"), "/guess-daily/ear");
 	assert.equal(rewrite("/guess", SESSION), undefined);

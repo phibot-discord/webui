@@ -15,6 +15,7 @@ const SITEMAP_EXCLUDED = new Set([
 	"/files",
 	"/home",
 	"/login/taptap",
+	"/login/taptap-static",
 	"/me",
 	"/me/manual",
 	"/me/phira",

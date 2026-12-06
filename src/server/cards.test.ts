@@ -504,7 +504,7 @@ test("a complete card's share preview is its crop, answered with the card previe
 	const cacheControl = res.headers.get("cache-control");
 	assert.equal(
 		cacheControl,
-		"public, max-age=300, s-maxage=1800, stale-while-revalidate=86400",
+		"public, max-age=300, s-maxage=21600, stale-while-revalidate=86400",
 	);
 	const sha256 = createHash("sha256").update(crop).digest("hex");
 	t.diagnostic(
@@ -931,11 +931,13 @@ test("a share preview is cropped from the WebP display bytes", async () => {
 	assert.equal((await sharp(crop).metadata()).format, "jpeg");
 });
 
-test("direct card offload streams fresh misses immediately and serves stored hits via cards-worker links only", async () => {
+test("direct card offload stores fresh misses on cards-worker and falls back to bytes on upload failure", async () => {
 	const { createServer } = await import("node:http");
 	const { CARD_DIRECT_HEADER, CARD_PROGRESS_HEADER, readCardProgress } =
 		await import("@/lib/card-progress");
 	const objects = new Map<string, Buffer>();
+	const putContentTypes: (string | undefined)[] = [];
+	let failPuts = false;
 	let workerGets = 0;
 	let workerLookups = 0;
 	const server = createServer((req, res) => {
@@ -945,6 +947,13 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 			const url = new URL(req.url ?? "/", "http://127.0.0.1");
 			const token = url.pathname.slice(3);
 			if (url.pathname.startsWith("/c/") && req.method === "PUT") {
+				putContentTypes.push(req.headers["content-type"]);
+				if (failPuts) {
+					res.statusCode = 403;
+					res.setHeader("content-type", "text/html");
+					res.end("<!doctype html>blocked");
+					return;
+				}
 				objects.set(token, Buffer.concat(chunks));
 				res.setHeader("content-type", "application/json");
 				res.end(JSON.stringify({ ok: true }));
@@ -1008,16 +1017,11 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 			freshRes.body as ReadableStream<Uint8Array>,
 		);
 		assert.ok("done" in freshOut);
-		assert.equal(freshOut.done.url, undefined);
+		assert.ok(freshOut.done.url?.startsWith(`http://127.0.0.1:${port}/c/`));
 		assert.ok(freshOut.done.etag);
-		const freshBytes = Buffer.from(
-			await new Blob(freshOut.image as BlobPart[]).arrayBuffer(),
-		);
-		assert.deepEqual(freshBytes, WEBP);
-		for (let i = 0; i < 100 && objects.size === 0; i++) {
-			await new Promise((r) => setTimeout(r, 10));
-		}
+		assert.equal(freshOut.image.length, 0);
 		assert.equal(objects.size, 1);
+		assert.equal(putContentTypes[0], "image/webp");
 
 		const hitRes = await privateCard(
 			new Request("https://example.test/api/card/hisb30?locale=en", {
@@ -1083,6 +1087,64 @@ test("direct card offload streams fresh misses immediately and serves stored hit
 			pubDl.headers.get("location") ?? "",
 			/response-content-disposition=attachment/,
 		);
+
+		resetCardCacheForTest();
+		objects.clear();
+		failPuts = true;
+		const fallbackRes = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: {
+					[CARD_PROGRESS_HEADER]: "1",
+					[CARD_DIRECT_HEADER]: "1",
+				},
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		assert.equal(fallbackRes.status, 200);
+		const fallbackOut = await readCardProgress(
+			fallbackRes.body as ReadableStream<Uint8Array>,
+		);
+		assert.ok("done" in fallbackOut);
+		assert.equal(fallbackOut.done.url, undefined);
+		const fallbackBytes = Buffer.from(
+			await new Blob(fallbackOut.image as BlobPart[]).arrayBuffer(),
+		);
+		assert.deepEqual(fallbackBytes, WEBP);
+
+		resetCardCacheForTest();
+		objects.clear();
+		failPuts = false;
+		fakeHosts({
+			render: async () => ({
+				bytes: WEBP,
+				mime: "image/webp",
+				ext: "webp",
+				width: 1200,
+				height: 900,
+				missingImages: ["ill.png"],
+			}),
+		});
+		const partialRes = await privateCard(
+			new Request("https://example.test/api/card/hisb30?locale=en", {
+				headers: {
+					[CARD_PROGRESS_HEADER]: "1",
+					[CARD_DIRECT_HEADER]: "1",
+				},
+			}),
+			{ params: Promise.resolve({ kind: "hisb30" }) },
+		);
+		assert.equal(partialRes.status, 200);
+		const partialOut = await readCardProgress(
+			partialRes.body as ReadableStream<Uint8Array>,
+		);
+		assert.ok("done" in partialOut);
+		assert.ok(partialOut.done.url?.startsWith(`http://127.0.0.1:${port}/c/`));
+		assert.match(
+			partialOut.done.url ?? "",
+			/response-cache-control=private%2C%20no-store/,
+		);
+		assert.equal(partialOut.done.etag, undefined);
+		assert.equal(partialOut.image.length, 0);
 	} finally {
 		process.env = env;
 		setSessionForTest();

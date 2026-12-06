@@ -7,17 +7,33 @@ import { Announce } from "@/components/Tool";
 import { markSessionChanged } from "@/components/useHeaderSession";
 import { TapQrColumn, TapServerSeg, useTapQr } from "@/components/useTapQr";
 import { useI18n } from "@/i18n/provider";
+import { localePath } from "@/lib/locale-path";
+import { safeNext } from "@/lib/safe-next";
 import { persistCardReload } from "@/lib/save-refresh";
 
-export function TapLoginPanel({ next }: { next: string }) {
-	const { m } = useI18n();
+export function TapLoginPanel({
+	next,
+	live = false,
+}: {
+	next: string;
+	live?: boolean;
+}) {
+	const { locale, m } = useI18n();
 	const t = m.tapLogin;
 	const ids = useId();
+	const [target, setTarget] = useState(next);
 	const [ticket, setTicket] = useState<string>();
 	const [signedIn, signInAction] = useActionState(signInTaptap, {
 		failed: false,
 	});
 	const ticketForm = useRef<HTMLFormElement>(null);
+
+	useEffect(() => {
+		setTarget(next);
+		if (!live) return;
+		const raw = new URLSearchParams(window.location.search).get("next");
+		if (raw) setTarget(localePath(safeNext(raw), locale));
+	}, [live, locale, next]);
 	const qr = useTapQr({
 		base: "/api/login/taptap",
 		failedText: t.failed,
@@ -92,7 +108,7 @@ export function TapLoginPanel({ next }: { next: string }) {
 					<h2 id={discordTitleId}>{t.discordTitle}</h2>
 					<p className="lede">{t.discordLede}</p>
 					<form action={signInDiscord}>
-						<input type="hidden" name="next" value={next} />
+						<input type="hidden" name="next" value={target} />
 						<button className="btn btn-ghost" type="submit">
 							{m.signIn}
 						</button>
@@ -102,7 +118,7 @@ export function TapLoginPanel({ next }: { next: string }) {
 			</div>
 			<form ref={ticketForm} action={signInAction} hidden>
 				<input type="hidden" name="ticket" value={ticket ?? ""} />
-				<input type="hidden" name="next" value={next} />
+				<input type="hidden" name="next" value={target} />
 			</form>
 		</section>
 	);
