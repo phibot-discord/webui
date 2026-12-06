@@ -7,7 +7,10 @@ import { CARD_KINDS, isPublicKind } from "./card-kinds";
 const APP = join(process.cwd(), "src/app");
 const HANDLER_BODY =
 	/^export (?:async )?function (?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b[\s\S]*?^\}$/gm;
+const MUTATING_BODY =
+	/^export (?:async )?function (?:POST|PUT|PATCH|DELETE)\b[\s\S]*?^\}$/gm;
 const WRAPPED = /^\treturn (?:await )?authed\(/m;
+const WRAPPED_WITH_REQUEST = /\},\s*[A-Za-z_$][\w$]*\s*\);/m;
 const UNREADABLE = [
 	/^export\s*[{*]/m,
 	/^export\s+(?:const|let|var)\s*[{[]/m,
@@ -129,4 +132,24 @@ test("only b30, hisb30, info, x30, fc30 and ct30 can be shared", () => {
 		"fc30",
 		"ct30",
 	]);
+});
+
+test("every authed mutating handler passes the request for same-origin CSRF checks", () => {
+	const files = routes(join(APP, "api"));
+	const missing: string[] = [];
+	for (const file of files) {
+		const source = readFileSync(file, "utf8");
+		for (const match of source.matchAll(MUTATING_BODY)) {
+			const body = match[0];
+			if (!WRAPPED.test(body)) continue;
+			if (!WRAPPED_WITH_REQUEST.test(body)) {
+				missing.push(relative(APP, dirname(file)).split(sep).join("/"));
+			}
+		}
+	}
+	assert.deepEqual(
+		missing,
+		[],
+		`pass request as the second argument to authed(..., request) for CSRF protection:\n${missing.join("\n")}`,
+	);
 });
