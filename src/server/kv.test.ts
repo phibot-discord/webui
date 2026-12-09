@@ -330,7 +330,7 @@ test("other keys are labelled as they are", () => {
 test("kvProxyConfig respects PHI_KV_PROXY_URL=off and requires PHI_PROXY_KEY", () => {
 	assert.equal(kvProxyConfig({}), undefined);
 	assert.deepEqual(kvProxyConfig({ PHI_PROXY_KEY: "secret" }), {
-		base: "https://sync.phibot.dev",
+		base: "https://phi-sync.miyuki-yue.dev",
 		key: "secret",
 	});
 	assert.equal(

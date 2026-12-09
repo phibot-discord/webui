@@ -1,4 +1,3 @@
-import { corsUrl } from "./base";
 import { fetchChart, type Loaded } from "./fetch-chart";
 
 type Reply = ({ ok: true } & Loaded) | { ok: false; error: string };
@@ -6,7 +5,7 @@ type Reply = ({ ok: true } & Loaded) | { ok: false; error: string };
 const BACKDROP_W = 160;
 
 export function loadChart(source: string, pack = false): Promise<Loaded> {
-	const url = corsUrl(source);
+	const url = source;
 	let worker: Worker;
 	try {
 		worker = new Worker(new URL("./worker.ts", import.meta.url), {
@@ -34,7 +33,7 @@ export async function fetchBytes(
 	url: string,
 	progress: (done: number, total: number) => void,
 ): Promise<ArrayBuffer> {
-	const res = await fetch(corsUrl(url));
+	const res = await fetch(url);
 	if (!res.ok || !res.body) throw new Error(`audio ${res.status}`);
 	const total = Number(res.headers.get("content-length")) || 0;
 	const reader = res.body.getReader();
@@ -88,8 +87,7 @@ async function fullImage(url: string): Promise<HTMLImageElement | null> {
 export async function loadBackdrop(
 	url: string,
 ): Promise<HTMLCanvasElement | null> {
-	const src = corsUrl(url);
-	const image = (await smallBitmap(src)) ?? (await fullImage(src));
+	const image = (await smallBitmap(url)) ?? (await fullImage(url));
 	if (!image) return null;
 	const iw = "naturalWidth" in image ? image.naturalWidth : image.width;
 	const ih = "naturalHeight" in image ? image.naturalHeight : image.height;

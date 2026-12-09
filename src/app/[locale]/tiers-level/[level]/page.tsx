@@ -3,7 +3,7 @@ import { pageMetadata } from "@/server/og-meta";
 import { renderTiersPage } from "@/server/tiers-page-render";
 
 export const dynamic = "force-static";
-export const revalidate = 43200;
+export const revalidate = 604800;
 
 export function generateStaticParams() {
 	return [];

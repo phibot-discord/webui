@@ -16,7 +16,7 @@ import { cloudSyncCaUrl, cloudSyncReady } from "@/phi/lib/cloud-sync";
 import { pageMetadata } from "@/server/og-meta";
 import { publicObjectUrl } from "@/server/r2";
 
-export const revalidate = 86400;
+export const revalidate = 604800;
 
 export async function generateMetadata(): Promise<Metadata> {
 	const { m } = await getMessages();
@@ -179,6 +179,7 @@ export default async function SaveGuidePage() {
 												muted
 												playsInline
 												preload="none"
+												crossOrigin="anonymous"
 												poster={v.poster}
 												width={v.width}
 												height={v.height}

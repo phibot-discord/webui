@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PhiraChart } from "@/lib/phira-account";
-import { evictToBudget } from "@/phi/lib/lru";
+import { evictOldest, evictToBudget } from "@/phi/lib/lru";
 import { runInBackground } from "./background";
 import { cfFetch } from "./cf-fetch";
 import { logger } from "./logger";
@@ -26,8 +26,12 @@ const inflightWrites = new Map<string, Promise<boolean>>();
 const pendingWrites = new Set<Promise<unknown>>();
 const knownStored = new Set<string>();
 const KNOWN_STORED_MAX = 2_000;
+const knownMissing = new Map<string, number>();
+const KNOWN_MISSING_TTL_MS = 5 * 60_000;
+const KNOWN_MISSING_MAX = 2_000;
 
 function rememberStoredKey(key: string) {
+	knownMissing.delete(key);
 	knownStored.delete(key);
 	knownStored.add(key);
 	while (knownStored.size > KNOWN_STORED_MAX) {
@@ -35,6 +39,20 @@ function rememberStoredKey(key: string) {
 		if (oldest === undefined) break;
 		knownStored.delete(oldest);
 	}
+}
+
+function isKnownMissing(key: string): boolean {
+	const until = knownMissing.get(key);
+	if (until == null) return false;
+	if (until > Date.now()) return true;
+	knownMissing.delete(key);
+	return false;
+}
+
+function rememberMissingKey(key: string) {
+	knownMissing.delete(key);
+	knownMissing.set(key, Date.now() + KNOWN_MISSING_TTL_MS);
+	evictOldest(knownMissing, KNOWN_MISSING_MAX);
 }
 
 export function isPhiraR2Stored(key: string): boolean {
@@ -86,6 +104,7 @@ export function resetPhiraR2MemCacheForTest() {
 	imageMemCache.clear();
 	imageMemBytes = 0;
 	knownStored.clear();
+	knownMissing.clear();
 }
 
 export function phiraChartR2Key(chartId: number): string {
@@ -127,6 +146,7 @@ async function defaultRead(key: string): Promise<Buffer | undefined> {
 		const hot = readImageMem(key);
 		if (hot) return hot;
 	}
+	if (isKnownMissing(key)) return undefined;
 	const cfg = r2Config();
 	if (!cfg.bucket && !cfg.publicBase) return undefined;
 	const existing = inflightReads.get(key);
@@ -140,13 +160,18 @@ async function defaultRead(key: string): Promise<Buffer | undefined> {
 				rememberImageMem(key, pub);
 				return pub;
 			}
-			if (pub === false && !r2WriteReady(cfg)) return undefined;
+			if (pub === false) {
+				rememberMissingKey(key);
+				return undefined;
+			}
 		}
 		if (r2WriteReady(cfg)) {
 			const priv = await readPrivateR2Object(key, cfg);
 			if (priv?.byteLength) {
 				rememberStoredKey(key);
 				rememberImageMem(key, priv);
+			} else {
+				rememberMissingKey(key);
 			}
 			return priv;
 		}
@@ -163,6 +188,7 @@ function defaultWrite(
 	body: Buffer,
 	contentType: string,
 ): Promise<boolean> {
+	knownMissing.delete(key);
 	rememberImageMem(key, body);
 	const cfg = r2Config();
 	if (!r2WriteReady(cfg)) return Promise.resolve(false);

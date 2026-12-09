@@ -175,6 +175,20 @@ export function publicAssetUrl(
 	return `${root}/${path}${version ? `?v=${encodeURIComponent(version)}` : ""}`;
 }
 
+export function webpVariantKey(key: string): string | undefined {
+	const k = key.replace(/^\//, "");
+	if (!k.endsWith(".png")) return undefined;
+	const [root, rest] = splitTree(k);
+	if (
+		!root &&
+		(rest.startsWith("original_ill/ill/") ||
+			rest.startsWith("original_ill/illLow/"))
+	) {
+		return `${k.slice(0, -4)}.webp`;
+	}
+	return undefined;
+}
+
 export function assetThumbKey(key: string): string {
 	const [root, rest] = splitTree(key);
 	if (rest.startsWith("original_ill/ill/"))

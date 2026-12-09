@@ -12,7 +12,6 @@ import Link from "@/components/LocaleLink";
 import { SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob } from "@/lib/apk-version";
-import { corsUrl } from "@/lib/chart-player/base";
 import type { PhiraRank } from "@/lib/phira-account";
 import { fill } from "@/phi/lib/card-i18n";
 
@@ -179,7 +178,7 @@ export function PhiraOfflinePacks({
 
 			if (info.url) {
 				try {
-					const direct = await fetch(corsUrl(info.url), { signal: ac.signal });
+					const direct = await fetch(info.url, { signal: ac.signal });
 					if (direct.ok || direct.status === 404) res = direct;
 				} catch {
 					if (ac.signal.aborted) return;

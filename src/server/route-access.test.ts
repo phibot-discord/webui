@@ -50,7 +50,7 @@ const PUBLIC_ROUTES = [
 
 const OWN_SESSION_CHECK = ["api/chart-board", "api/me/avatar"];
 
-const OWN_KEY_CHECK = ["api/bind/cloud-sync"];
+const OWN_KEY_CHECK = ["api/bind/cloud-sync", "api/revalidate"];
 
 function wrapped(source: string): boolean {
 	if (UNREADABLE.some((form) => form.test(source))) return false;

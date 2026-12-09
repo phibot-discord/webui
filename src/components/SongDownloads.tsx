@@ -5,7 +5,6 @@ import { DownloadSimple } from "@/components/icons";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob, versionSpan } from "@/lib/apk-version";
 import { formatSize } from "@/lib/assets";
-import { corsUrl } from "@/lib/chart-player/base";
 import { fill } from "@/phi/lib/card-i18n";
 import type { ArtFile, SongFile, Tree } from "@/server/song-assets";
 import type { SongFilesData } from "@/server/song-page";
@@ -30,7 +29,7 @@ function Save({ file, label }: { file: SongFile; label: string }) {
 				if (busy) return;
 				setBusy(true);
 				try {
-					const res = await fetch(corsUrl(file.url));
+					const res = await fetch(file.url);
 					if (!res.ok) throw new Error(String(res.status));
 					saveBlob(await res.blob(), file.name);
 				} catch {
@@ -87,6 +86,7 @@ export function SongDownloads({ files }: { files: SongFilesData }) {
 									<audio
 										className="sf-audio"
 										src={f.url}
+										crossOrigin="anonymous"
 										controls
 										preload="none"
 										aria-label={fill(t.listen, { name: f.name })}
@@ -120,6 +120,7 @@ export function SongDownloads({ files }: { files: SongFilesData }) {
 										<img
 											className="sf-thumb"
 											src={thumb.url}
+											crossOrigin="anonymous"
 											alt=""
 											loading="lazy"
 											decoding="async"

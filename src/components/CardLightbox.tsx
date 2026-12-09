@@ -179,6 +179,7 @@ export function CardLightbox({
 				<img
 					ref={image}
 					src={url}
+					crossOrigin="anonymous"
 					alt={alt}
 					width={width}
 					height={height}

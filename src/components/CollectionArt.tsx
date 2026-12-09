@@ -29,6 +29,7 @@ export function CollectionArt({
 				{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 				<img
 					src={art.src}
+					crossOrigin="anonymous"
 					alt={art.alt}
 					width={art.width}
 					height={art.height}

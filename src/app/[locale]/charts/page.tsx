@@ -10,7 +10,7 @@ import { browseView } from "@/server/chart-browse";
 import { chartCatalog } from "@/server/charts";
 import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 
-export const revalidate = 43200;
+export const revalidate = 604800;
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("charts", { path: "/charts" });

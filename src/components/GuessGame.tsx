@@ -292,7 +292,13 @@ export function GuessAnswerCard({ answer }: { answer: GuessAnswer }) {
 		<div className="guess-answer-card">
 			{answer.jacket ? (
 				// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
-				<img src={answer.jacket} alt="" width={320} height={169} />
+				<img
+					src={answer.jacket}
+					crossOrigin="anonymous"
+					alt=""
+					width={320}
+					height={169}
+				/>
 			) : null}
 			<div>
 				<p className="guess-answer-title">{answer.title}</p>

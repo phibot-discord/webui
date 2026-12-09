@@ -17,7 +17,7 @@ import {
 } from "@/lib/review-window";
 import { fill } from "@/phi/lib/card-i18n";
 import { loadSaveHistory } from "@/phi/lib/history";
-import { type ObjectUrl, objectUrls } from "@/server/asset-links";
+import { imageUrls, type ObjectUrl } from "@/server/asset-links";
 import { loadCardDesk } from "@/server/card-desk";
 import { chartCatalog } from "@/server/charts";
 import { getDataHost } from "@/server/data-host";
@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function jacketLinks(): Promise<ObjectUrl | undefined> {
 	try {
-		return await objectUrls();
+		return await imageUrls();
 	} catch {
 		return undefined;
 	}

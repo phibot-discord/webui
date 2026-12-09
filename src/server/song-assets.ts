@@ -7,6 +7,7 @@ import {
 	REMOVED_PREFIX,
 	SIDE_ILL_DIR,
 	splitTree,
+	webpVariantKey,
 } from "@/lib/assets";
 import { bareId, CHART_LEVELS } from "@/lib/chart-catalog";
 import type { ObjectUrl } from "./asset-links";
@@ -96,6 +97,7 @@ function parse(key: string, stems: ReadonlySet<string>): Parsed | undefined {
 	if (!stems.has(stem)) return undefined;
 	if (parts[0] === "music" && parts.length === 2) return { what: "music" };
 	if (parts[0] === SIDE_ILL_DIR || parts[0] === "original_ill") {
+		if (!file.endsWith(".png")) return undefined;
 		const dir = parts[1] ?? "";
 		if (dir === "SP" && parts.length === 3)
 			return { what: "art", variant: "SP" };
@@ -189,7 +191,12 @@ export function collectSongAssets(
 	const art: ArtFile[] = [];
 	const groups = new Map<string, ChartFiles>();
 	const musicOf = new Map<Tree, string>();
+	const webpKeys = new Set<string>();
 	for (const file of files) {
+		if (file.key.endsWith(".webp")) {
+			webpKeys.add(file.key);
+			continue;
+		}
 		const parsed = parse(file.key, stems);
 		if (!parsed) continue;
 		const url = link(file.key);
@@ -256,13 +263,17 @@ export function collectSongAssets(
 				newerFirst(a.rev, b.rev),
 		);
 	const coverOf = (tree: Tree, level: string): string | undefined => {
-		const pick = (t: Tree, lv?: string) =>
-			art.find(
+		const pick = (t: Tree, lv?: string) => {
+			const hit = art.find(
 				(a) =>
 					a.tree === t &&
 					a.variant === "illLow" &&
 					(a.level ?? "") === (lv ?? ""),
-			)?.url;
+			);
+			if (!hit) return undefined;
+			const webp = webpVariantKey(hit.key);
+			return (webp && webpKeys.has(webp) ? link(webp) : undefined) ?? hit.url;
+		};
 		const own = tree === "removed" || tree === "fools" ? tree : "current";
 		return (
 			pick(own, level) ??

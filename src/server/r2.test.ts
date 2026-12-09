@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setAssetVersionsForTest } from "./assets";
-import { publicObjectUrl, r2BucketName, readsViaEdge } from "./r2";
+import {
+	publicImageUrl,
+	publicObjectUrl,
+	r2BucketName,
+	readsViaEdge,
+} from "./r2";
 
 test("R2 bucket falls back when vercel env pull leaves a placeholder", () => {
 	assert.equal(r2BucketName("phi-web-assets"), "phi-web-assets");
@@ -141,6 +146,36 @@ test("public links carry the file's version, so the edge can keep each one for l
 		assert.equal(
 			publicObjectUrl("music/b.ogg"),
 			"https://r2.example.test/music/b.ogg",
+		);
+	} finally {
+		setAssetVersionsForTest(new Map());
+		process.env = env;
+	}
+});
+
+test("publicImageUrl prefers a versioned WebP jacket when present and falls back to PNG otherwise", () => {
+	const env = { ...process.env };
+	process.env.CLOUDFLARE_R2_PUBLIC_BASE = "https://r2.example.test";
+	process.env.CLOUDFLARE_R2_BUCKET = "off";
+	setAssetVersionsForTest(
+		new Map([
+			["original_ill/illLow/A.png", "aaaa1111"],
+			["original_ill/illLow/A.webp", "bbbb2222"],
+			["original_ill/illLow/B.png", "cccc3333"],
+		]),
+	);
+	try {
+		assert.equal(
+			publicImageUrl("original_ill/illLow/A.png"),
+			"https://r2.example.test/original_ill/illLow/A.webp?v=bbbb2222",
+		);
+		assert.equal(
+			publicImageUrl("original_ill/illLow/B.png"),
+			"https://r2.example.test/original_ill/illLow/B.png?v=cccc3333",
+		);
+		assert.equal(
+			publicImageUrl("original_ill/illBlur/A.png"),
+			"https://r2.example.test/original_ill/illBlur/A.png",
 		);
 	} finally {
 		setAssetVersionsForTest(new Map());

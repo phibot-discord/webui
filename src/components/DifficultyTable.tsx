@@ -106,6 +106,7 @@ export function DifficultyTable({
 													// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 													<img
 														src={jackets[c.id]}
+														crossOrigin="anonymous"
 														alt=""
 														loading="lazy"
 														decoding="async"

@@ -776,7 +776,7 @@ export function ChartPreview({
 								// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 								<img
 									className="cp-poster"
-									src={`${poster}${poster.includes("?") ? "&" : "?"}cors=1`}
+									src={poster}
 									crossOrigin="anonymous"
 									alt=""
 									width={1280}

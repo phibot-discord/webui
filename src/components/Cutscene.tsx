@@ -323,6 +323,7 @@ export function Cutscene({
 								ref={video}
 								className="cut-video"
 								src={view.video.src}
+								crossOrigin="anonymous"
 								width={view.video.width}
 								height={view.video.height}
 								data-on={videoOn ? "true" : undefined}
@@ -343,6 +344,7 @@ export function Cutscene({
 							<img
 								className="cut-image"
 								src={view.image.src}
+								crossOrigin="anonymous"
 								alt=""
 								data-shown={shown ? "true" : undefined}
 								decoding="async"

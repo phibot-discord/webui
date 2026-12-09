@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { buildSongMetadata, renderSongPage } from "@/server/song-page-render";
 
 export const dynamic = "force-static";
-export const revalidate = 43200;
+export const revalidate = 604800;
 
 export function generateStaticParams() {
 	return [];

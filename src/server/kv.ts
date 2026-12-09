@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { PHI_SYNC_ORIGIN } from "@/phi/lib/const";
 import { evictOldest } from "@/phi/lib/lru";
 import { cfFail, cfFetch } from "./cf-fetch";
 import { logger } from "./logger";
@@ -359,7 +360,7 @@ function localRemote(): RemoteKv {
 	};
 }
 
-const DEFAULT_KV_PROXY_URL = "https://sync.phibot.dev";
+const DEFAULT_KV_PROXY_URL = PHI_SYNC_ORIGIN;
 const KV_PROXY_MARKER = "x-phi-kv";
 const KV_PROXY_PAUSE_MS = 60_000;
 const KV_PROXY_UNDEPLOYED_MS = 5 * 60_000;

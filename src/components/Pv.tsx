@@ -260,6 +260,7 @@ function PvStage({
 						ref={video}
 						className="pv-video"
 						src={src}
+						crossOrigin="anonymous"
 						aria-label={`${t.playerLabel}: ${clip.title}`}
 						controls
 						playsInline

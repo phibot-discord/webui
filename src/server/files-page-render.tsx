@@ -48,7 +48,7 @@ import {
 } from "@/lib/texts";
 import { TERM_KINDS } from "@/lib/timeline";
 import { getInfo } from "@/phi/lib/get-info";
-import { objectUrls, publicObjectUrls } from "@/server/asset-links";
+import { imageUrls, publicImageUrls } from "@/server/asset-links";
 import { chartCatalog } from "@/server/charts";
 import {
 	buildCollection,
@@ -159,7 +159,7 @@ async function FilesBody({
 	dynamic: boolean;
 }) {
 	if (dynamic) await afterFlush();
-	const links = () => (dynamic ? objectUrls() : publicObjectUrls());
+	const links = () => (dynamic ? imageUrls() : publicImageUrls());
 	const lang = localeTag(locale);
 	const view = parseView(params.view);
 	const textLang = parseCollectionLang(parseParam(params.lang)) ?? lang;

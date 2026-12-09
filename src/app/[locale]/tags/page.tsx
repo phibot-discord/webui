@@ -6,11 +6,11 @@ import { TagGlossary } from "@/components/TagGlossary";
 import { EXAMPLE_VOTED, tagExample } from "@/lib/tag-example";
 import type { ChartTagTreeNode } from "@/phi/lib/b30-analysis";
 import { loadChartTagTree } from "@/phi/lib/chart-tags-api";
-import { publicObjectUrls } from "@/server/asset-links";
+import { publicImageUrls } from "@/server/asset-links";
 import { pageJsonLd, pageMetadata } from "@/server/og-meta";
 import { type TagClipView, tagClipViews } from "@/server/tag-clips";
 
-export const revalidate = 43200;
+export const revalidate = 604800;
 
 export function generateMetadata(): Promise<Metadata> {
 	return pageMetadata("tags", { path: "/tags" });
@@ -26,7 +26,7 @@ async function tagTree(): Promise<ChartTagTreeNode[]> {
 
 async function clips(): Promise<Record<string, TagClipView>> {
 	try {
-		return await tagClipViews(await publicObjectUrls());
+		return await tagClipViews(await publicImageUrls());
 	} catch {
 		return {};
 	}

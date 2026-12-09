@@ -7,7 +7,7 @@ import {
 } from "@/server/files-page-render";
 
 export const dynamic = "force-static";
-export const revalidate = 86400;
+export const revalidate = 604800;
 
 export function generateStaticParams() {
 	return [{ slug: [] }];

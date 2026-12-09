@@ -130,6 +130,7 @@ export function Photo({ src, stand }: { src?: string; stand: string }) {
 					{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 					<img
 						src={src}
+						crossOrigin="anonymous"
 						alt=""
 						loading="lazy"
 						decoding="async"

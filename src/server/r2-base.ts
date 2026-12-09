@@ -47,6 +47,7 @@ export function r2CacheConfig(): R2Config {
 
 export type CardLinkConfig = {
 	base: string;
+	opsBase?: string;
 	keyId: string;
 	keySecret: string;
 };
@@ -58,7 +59,13 @@ export function cardLinkConfig(
 	const keyId = env.CLOUDFLARE_R2_CARD_KEY_ID?.trim() || "";
 	const keySecret = env.CLOUDFLARE_R2_CARD_KEY_SECRET?.trim() || "";
 	if (!base || !keyId || !keySecret) return undefined;
-	return { base, keyId, keySecret };
+	const opsBase = normalizePublicBase(env.CLOUDFLARE_R2_CARD_OPS_BASE);
+	return {
+		base,
+		...(opsBase ? { opsBase } : {}),
+		keyId,
+		keySecret,
+	};
 }
 
 export function cardLinksReady(

@@ -1,7 +1,7 @@
 import {
 	hasRefreshCookie,
-	objectUrls,
-	publicObjectUrls,
+	imageUrls,
+	publicImageUrls,
 } from "@/server/asset-links";
 import { chartCatalog } from "@/server/charts";
 import { unknownQueryRedirect } from "@/server/clean-query";
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 	const [{ list }, perLevel, links] = await Promise.all([
 		chartCatalog(),
 		loadIllLevels().catch(() => new Map<string, string[]>()),
-		personal ? objectUrls() : publicObjectUrls(),
+		personal ? imageUrls() : publicImageUrls(),
 	]);
 	const item = previewItem(list, perLevel, links, id, rank);
 	if (!item) return codeError(404, "not_found");

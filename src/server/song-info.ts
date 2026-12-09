@@ -37,7 +37,7 @@ const INFO_FILES = [
 ] as const;
 
 const CACHE_ROOT = process.env.PHI_INFO_CACHE?.trim() || "/tmp/phi-web-info";
-const CHECK_MS = 5 * 60_000;
+const CHECK_MS = 15 * 60_000;
 const BUNDLED = "bundled";
 
 export type InfoSyncState = {

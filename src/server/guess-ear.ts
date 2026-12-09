@@ -127,9 +127,7 @@ export async function earClip(
 	return clip && puzzleKind(puzzle) === "daily" ? disguise(clip, puzzle) : clip;
 }
 
-export async function earProbe(
-	today: string = dayKey(),
-): Promise<Uint8Array | undefined> {
+export async function earProbeTarget(today: string = dayKey()) {
 	const [pool, answer] = await Promise.all([
 		guessPool(),
 		earAnswer(dailyId(today)),
@@ -138,8 +136,15 @@ export async function earProbe(
 		`probe:${today}`,
 		pool.filter((s) => s.id !== answer?.id),
 	);
-	return song
-		? headClip(song.stem, PROBE_SECONDS, headLoad ?? fetchHead)
+	return song ? { today, song } : undefined;
+}
+
+export async function earProbe(
+	today: string = dayKey(),
+): Promise<Uint8Array | undefined> {
+	const target = await earProbeTarget(today);
+	return target
+		? headClip(target.song.stem, PROBE_SECONDS, headLoad ?? fetchHead)
 		: undefined;
 }
 

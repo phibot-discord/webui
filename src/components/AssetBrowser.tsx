@@ -37,13 +37,13 @@ import {
 	formatSize,
 	packOf,
 	publicAssetUrl,
+	webpVariantKey,
 } from "@/lib/assets";
 import {
 	bareId,
 	type ChartSummary,
 	type PackLevelName,
 } from "@/lib/chart-catalog";
-import { corsUrl } from "@/lib/chart-player/base";
 import { looseFold, rankSongs } from "@/lib/song-search";
 
 const PAGE = 48;
@@ -100,6 +100,7 @@ function Preview({
 			<img
 				className="asset-preview-img"
 				src={src}
+				crossOrigin="anonymous"
 				alt={label}
 				decoding="async"
 				onError={() => setBroken(true)}
@@ -111,6 +112,7 @@ function Preview({
 			<audio
 				className="asset-preview-audio"
 				src={src}
+				crossOrigin="anonymous"
 				aria-label={label}
 				controls
 				autoPlay
@@ -124,6 +126,7 @@ function Preview({
 			<video
 				className="asset-preview-video"
 				src={src}
+				crossOrigin="anonymous"
 				aria-label={label}
 				controls
 				autoPlay
@@ -171,6 +174,7 @@ function Thumb({ src, ext }: { src: string | undefined; ext: string }) {
 			className="asset-thumb"
 			alt=""
 			src={src}
+			crossOrigin="anonymous"
 			width={72}
 			height={72}
 			loading="lazy"
@@ -229,7 +233,7 @@ export function AssetBrowser({
 		const load = async () => {
 			if (indexUrl) {
 				try {
-					return await loadJson(corsUrl(indexUrl));
+					return await loadJson(indexUrl);
 				} catch (err) {
 					if (err instanceof DOMException && err.name === "AbortError") {
 						throw err;
@@ -550,7 +554,12 @@ export function AssetBrowser({
 								const src = base
 									? publicAssetUrl(base, file.key, refreshed(file.v))
 									: undefined;
-								const thumbKey = assetThumbKey(file.key);
+								const rawThumbKey = assetThumbKey(file.key);
+								const webpThumbKey = webpVariantKey(rawThumbKey);
+								const thumbKey =
+									webpThumbKey && versionOf.has(webpThumbKey)
+										? webpThumbKey
+										: rawThumbKey;
 								const thumb = base
 									? publicAssetUrl(
 											base,

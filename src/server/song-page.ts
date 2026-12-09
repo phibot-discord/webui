@@ -162,6 +162,7 @@ export async function songMetaView(
 export async function songPageView(
 	slug: string,
 	links: ObjectUrl,
+	imageLinks: ObjectUrl = links,
 ): Promise<SongPageView | undefined> {
 	const found = await findSong(slug);
 	if (!found) return undefined;
@@ -204,7 +205,7 @@ export async function songPageView(
 			charter: chart?.charter?.trim() || "",
 			kinds: kindsOf(chart),
 			...(ownJackets.has(rank)
-				? { jacket: links(illKey(stem, "low", "normal", rank)) }
+				? { jacket: imageLinks(illKey(stem, "low", "normal", rank)) }
 				: {}),
 		});
 	}
@@ -213,7 +214,7 @@ export async function songPageView(
 	const root = sideTree ? `${sidePrefix(sideTree)}/` : "";
 	const art = sp ? "sp" : (sideTree ?? "normal");
 	const showArt = scored || side?.jacket;
-	const jacket = showArt ? links(illKey(stem, "low", art)) : undefined;
+	const jacket = showArt ? imageLinks(illKey(stem, "low", art)) : undefined;
 	const jacketFull = showArt ? links(illKey(stem, "common", art)) : undefined;
 	const music = sp ? undefined : links(`${root}music/${stem}.ogg`);
 	const fallback: PreviewVersion[] = music
@@ -229,7 +230,7 @@ export async function songPageView(
 								? links(`${root}chart/${stem}/${l.rank}.json`)
 								: undefined;
 						const cover =
-							l.jacket ?? (scored ? links(illKey(stem, "low")) : jacket);
+							l.jacket ?? (scored ? imageLinks(illKey(stem, "low")) : jacket);
 						const from =
 							sideTree === "removed" ? side?.charts[l.rank]?.from : undefined;
 						return chart

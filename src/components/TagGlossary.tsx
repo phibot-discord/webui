@@ -218,6 +218,7 @@ export function TagGlossary({
 																		// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 																		<img
 																			src={clip.source.cover}
+																			crossOrigin="anonymous"
 																			alt=""
 																			width={72}
 																			height={41}

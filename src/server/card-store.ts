@@ -4,7 +4,7 @@ import { logger } from "./logger";
 import { type CardLinkConfig, cardLinkConfig } from "./r2-base";
 import { amzDate, presignV4 } from "./sigv4";
 
-const CARD_LINK_EXPIRES_SEC = 7200;
+const CARD_LINK_EXPIRES_SEC = 21600;
 const WORKER_OP_EXPIRES_SEC = 120;
 const LOOKUP_TIMEOUT_MS = 4_000;
 const READ_TIMEOUT_MS = 10_000;
@@ -56,12 +56,13 @@ function signWorkerPath(
 	route: "c" | "l" | "p",
 	key: string,
 	opts: {
+		baseUrl?: string;
 		query?: Record<string, string>;
 		now: Date;
 		expiresSec: number;
 	},
 ): string {
-	const base = new URL(cfg.base);
+	const base = new URL(opts.baseUrl || cfg.base);
 	const path = `/${route}/${sealCardKey(key, cfg.keySecret)}`;
 	const signed = presignV4({
 		method,
@@ -119,6 +120,7 @@ export function cardWorkerOpUrl(
 	const query: Record<string, string> = { ...opts.query };
 	if (opts.keep) query.keep = sealCardKey(opts.keep, cfg.keySecret);
 	return signWorkerPath(cfg, method, route, key, {
+		baseUrl: cfg.opsBase || cfg.base,
 		query,
 		now: opts.now ?? new Date(),
 		expiresSec: opts.expiresSec ?? WORKER_OP_EXPIRES_SEC,

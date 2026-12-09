@@ -262,7 +262,7 @@ test("fetchPhiraChart and fetchPhiraChartsByIds read permanent R2 cache first an
 test("phiraProxyConfig and shouldProxyPhiraUrl respect PHI_PROXY_KEY, PHIRA_PROXY_URL=off, and Phira host allowlist", () => {
 	assert.equal(phiraProxyConfig({}), undefined);
 	assert.deepEqual(phiraProxyConfig({ PHI_PROXY_KEY: "secret" }), {
-		url: "https://sync.phibot.dev/phira-proxy",
+		url: "https://phi-sync.miyuki-yue.dev/phira-proxy",
 		key: "secret",
 	});
 	assert.equal(

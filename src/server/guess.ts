@@ -8,7 +8,7 @@ import { evictOldest } from "@/phi/lib/lru";
 import { type ChartSummary, chartCatalog } from "./charts";
 import { illKey } from "./ill";
 import { logger } from "./logger";
-import { fetchR2Object, publicObjectUrl } from "./r2";
+import { fetchR2Object, publicImageUrl } from "./r2";
 import { sniffImageSize } from "./render/paint-images";
 import { Semaphore } from "./render-lock";
 
@@ -174,7 +174,7 @@ export function answerView(song: GuessSong): GuessAnswer {
 		id: song.id,
 		title: song.title,
 		composer: song.composer,
-		jacket: publicObjectUrl(illKey(song.stem, "low")),
+		jacket: publicImageUrl(illKey(song.stem, "low")),
 		path: songPath(song.id),
 	};
 }

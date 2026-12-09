@@ -41,12 +41,19 @@ test("cardLink and worker op URLs match the cards-worker fixtures byte-for-byte"
 	assert.equal(
 		cardLink(
 			FIXTURE_KEY,
-			{ cacheControl: FIXTURE_CACHE, now: midHour },
+			{ cacheControl: FIXTURE_CACHE, expiresSec: 7200, now: midHour },
 			WORKER_CFG,
 		),
 		EXPECTED_READ,
 		"read links round to the UTC hour so repeats share a URL",
 	);
+	const defaultLink = cardLink(
+		FIXTURE_KEY,
+		{ cacheControl: FIXTURE_CACHE, now: midHour },
+		WORKER_CFG,
+	);
+	assert.ok(defaultLink);
+	assert.equal(new URL(defaultLink).searchParams.get("X-Amz-Expires"), "21600");
 	assert.equal(
 		cardWorkerOpUrl(
 			"c",
@@ -93,6 +100,24 @@ test("cardLink adds a sanitized download disposition when filename is provided",
 		parsed.searchParams.get("response-content-disposition"),
 		'attachment; filename="b30.webp"',
 	);
+});
+
+test("opsBase isolates Worker ops while public cardLink stays on base", () => {
+	const splitCfg: CardLinkConfig = {
+		...WORKER_CFG,
+		opsBase: "https://phi-cards-ops.miyuki-yue.dev",
+	};
+	const pub = cardLink(FIXTURE_KEY, { now: SIGNED_AT }, splitCfg);
+	const op = cardWorkerOpUrl(
+		"l",
+		"GET",
+		FIXTURE_KEY,
+		{ now: SIGNED_AT },
+		splitCfg,
+	);
+	assert.ok(pub && op);
+	assert.equal(new URL(pub).origin, "https://cards.phibot.dev");
+	assert.equal(new URL(op).origin, "https://phi-cards-ops.miyuki-yue.dev");
 });
 
 test("lookupCardObject, storeCardObject, readCardObject, and purgeCardPrefix talk to the Worker", async () => {

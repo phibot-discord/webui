@@ -12,7 +12,7 @@ import { getMessages, signInHref } from "@/i18n/server";
 import { bareId } from "@/lib/chart-catalog";
 import { loadTagVotes } from "@/phi/lib/chart-tag-votes";
 import { loadSaveHistory } from "@/phi/lib/history";
-import { objectUrls } from "@/server/asset-links";
+import { imageUrls } from "@/server/asset-links";
 import { loadCardDesk } from "@/server/card-desk";
 import { chartCatalog } from "@/server/charts";
 import { getDataHost } from "@/server/data-host";
@@ -40,7 +40,7 @@ export default async function ProfilePage() {
 			chartCatalog(),
 			loadTagVotes().catch(() => undefined),
 			getMessages(),
-			objectUrls(),
+			imageUrls(),
 		]);
 		if ("gate" in loaded) return loaded.gate;
 		let view = playerProfileView(

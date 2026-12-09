@@ -91,6 +91,7 @@ export function HiddenSong({ song, t }: { song: HiddenSongView; t: Copy }) {
 					<audio
 						className="hs-audio"
 						src={song.music}
+						crossOrigin="anonymous"
 						aria-label={fill(t.musicLabel, { name: song.name })}
 						controls
 						preload="none"

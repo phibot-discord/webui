@@ -16,7 +16,7 @@ export function kvKey(...parts: Array<string | number>) {
 	return `${PHI_KV}:${parts.map(String).join(":")}`;
 }
 
-export const PHI_SYNC_ORIGIN = "https://sync.phibot.dev";
+export const PHI_SYNC_ORIGIN = "https://phi-sync.miyuki-yue.dev";
 
 export const PHI_CHART_TAG_API = (
 	process.env.PHI_CHART_TAG_API || PHI_SYNC_ORIGIN
@@ -27,6 +27,7 @@ export const PROXY_KEY_HEADER = "x-phi-proxy-key";
 
 const DIRECT_UPSTREAM_HOSTS =
 	/(^|\.)(phib19\.top|tapapis\.cn|tapfiles\.cn|tapapis\.com)$/i;
+const LEGACY_SYNC_HOST = "sync.phibot.dev";
 
 export function isProxyHost(url: string | URL): boolean {
 	try {
@@ -35,7 +36,13 @@ export function isProxyHost(url: string | URL): boolean {
 		const host = u.hostname.toLowerCase();
 		if (DIRECT_UPSTREAM_HOSTS.test(host)) return false;
 		const syncHost = new URL(PHI_SYNC_ORIGIN).hostname.toLowerCase();
-		if (host === syncHost || host.endsWith(".workers.dev")) return true;
+		if (
+			host === syncHost ||
+			host === LEGACY_SYNC_HOST ||
+			host.endsWith(".workers.dev")
+		) {
+			return true;
+		}
 		const configured = process.env.PHI_CHART_TAG_API?.trim();
 		if (configured) {
 			try {

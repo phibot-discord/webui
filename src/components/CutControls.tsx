@@ -26,10 +26,12 @@ import { fill } from "@/phi/lib/card-i18n";
 type CutMessages = Messages["c9s6"];
 
 export function makeSound(src: string, volume = 1, loop = false) {
-	const el = new Audio(src);
+	const el = new Audio();
+	el.crossOrigin = "anonymous";
 	el.preload = "auto";
 	el.volume = volume;
 	el.loop = loop;
+	el.src = src;
 	return el;
 }
 

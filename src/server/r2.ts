@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { refreshedVersion } from "@/lib/asset-refresh";
-import { changesInPlace, publicAssetUrl } from "@/lib/assets";
+import { changesInPlace, publicAssetUrl, webpVariantKey } from "@/lib/assets";
 import { evictOldest } from "@/phi/lib/lru";
 import { assetVersion, versionsSettled } from "./assets";
 import { cfFail, cfFetch } from "./cf-fetch";
@@ -57,6 +57,18 @@ export function publicObjectUrl(
 	if (!cfg.publicBase) return;
 	const version = assetVersion(key.replace(/^\//, ""));
 	return publicAssetUrl(cfg.publicBase, key, refreshedVersion(version, token));
+}
+
+export function publicImageUrl(
+	key: string,
+	cfg = r2Config(),
+	token?: string,
+): string | undefined {
+	const webp = webpVariantKey(key);
+	if (webp && assetVersion(webp)) {
+		return publicObjectUrl(webp, cfg, token);
+	}
+	return publicObjectUrl(key, cfg, token);
 }
 
 const r2ErrorScope = new AsyncLocalStorage<{ lastError?: number }>();

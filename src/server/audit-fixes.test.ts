@@ -61,6 +61,7 @@ test("isPrivateIp blocks private, loopback, CGNAT, link-local, ULA, and IPv4-map
 });
 
 test("isProxyHost only matches explicitly trusted proxy origins", () => {
+	assert.equal(isProxyHost("https://phi-sync.miyuki-yue.dev/kv/get"), true);
 	assert.equal(isProxyHost("https://sync.phibot.dev/kv/get"), true);
 	assert.equal(isProxyHost("https://worker.example.workers.dev/x"), true);
 	assert.equal(isProxyHost("https://evil.example/steal"), false);

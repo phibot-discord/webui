@@ -28,7 +28,12 @@ import { LEVEL } from "@/phi/lib/const";
 import { loadSaveHistory } from "@/phi/lib/history";
 import type { Save } from "@/phi/lib/save";
 import type { SaveHistory } from "@/phi/lib/save-history";
-import { objectUrls, publicObjectUrls } from "@/server/asset-links";
+import {
+	imageUrls,
+	objectUrls,
+	publicImageUrls,
+	publicObjectUrls,
+} from "@/server/asset-links";
 import { loadBound } from "@/server/bound";
 import { readDare } from "@/server/dare";
 import { getDataHost } from "@/server/data-host";
@@ -176,17 +181,22 @@ export async function renderSongPage(
 	const viewerJob = opts.dynamic ? viewerData() : undefined;
 	viewerJob?.catch(() => undefined);
 	const [view, { m, locale }] = await Promise.all([
-		(opts.dynamic ? objectUrls() : publicObjectUrls()).then((links) =>
-			songPageView(slug, links),
-		),
+		Promise.all([
+			opts.dynamic ? objectUrls() : publicObjectUrls(),
+			opts.dynamic ? imageUrls() : publicImageUrls(),
+		]).then(([links, imgLinks]) => songPageView(slug, links, imgLinks)),
 		getMessages(),
 	]);
 	if (!view) notFound();
 	if (view.jacket) {
 		if (/^https?:\/\//.test(view.jacket)) {
-			preconnect(new URL(view.jacket).origin);
+			preconnect(new URL(view.jacket).origin, { crossOrigin: "anonymous" });
 		}
-		preload(view.jacket, { as: "image", fetchPriority: "high" });
+		preload(view.jacket, {
+			as: "image",
+			fetchPriority: "high",
+			crossOrigin: "anonymous",
+		});
 	}
 	const t = m.songPage;
 	const filesJob = filesOf(view, localeTag(locale));
@@ -260,6 +270,7 @@ export async function renderSongPage(
 							{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 							<img
 								src={view.jacket}
+								crossOrigin="anonymous"
 								alt={fill(t.jacketAlt, { title: view.title })}
 								width={512}
 								height={270}
@@ -366,6 +377,7 @@ export async function renderSongPage(
 													// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 													<img
 														src={l.jacket}
+														crossOrigin="anonymous"
 														alt={fill(t.levelJacket, { level: l.rank })}
 														width={64}
 														height={34}

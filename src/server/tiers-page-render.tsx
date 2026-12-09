@@ -4,7 +4,7 @@ import { TierList } from "@/components/TierList";
 import { getMessages } from "@/i18n/server";
 import { inGameSongs } from "@/lib/chart-catalog";
 import { fill } from "@/phi/lib/card-i18n";
-import { publicObjectUrls } from "@/server/asset-links";
+import { publicImageUrls } from "@/server/asset-links";
 import { chartCatalog } from "@/server/charts";
 import { pageJsonLd } from "@/server/og-meta";
 import { pickLevel, tierItems, tierLevels } from "@/server/tier-list";
@@ -13,7 +13,7 @@ export async function renderTiersPage(levelParam?: string) {
 	const [{ m }, catalog, links, structured] = await Promise.all([
 		getMessages(),
 		chartCatalog(),
-		publicObjectUrls(),
+		publicImageUrls(),
 		pageJsonLd("tiers", { path: "/tiers", type: "WebApplication" }),
 	]);
 	const t = m.tiers;

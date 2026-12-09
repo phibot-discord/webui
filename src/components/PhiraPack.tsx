@@ -25,7 +25,6 @@ import {
 	type PackLevel,
 	packLevelName,
 } from "@/lib/chart-catalog";
-import { corsUrl } from "@/lib/chart-player/base";
 import { PHIRA_MP_SERVER } from "@/lib/site";
 import type { Era } from "@/server/history";
 
@@ -264,7 +263,7 @@ function PhiraPackInner({ initialId }: { initialId?: string }) {
 			if (info.filename) file = info.filename;
 			if (info.url) {
 				try {
-					const direct = await fetch(corsUrl(info.url), { signal: ac.signal });
+					const direct = await fetch(info.url, { signal: ac.signal });
 					if (direct.ok || direct.status === 404) res = direct;
 				} catch {
 					if (ac.signal.aborted) return;

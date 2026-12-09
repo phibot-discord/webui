@@ -44,6 +44,7 @@ export function DeductionStage({
 							key={id}
 							className="ded-layer"
 							src={src}
+							crossOrigin="anonymous"
 							alt=""
 							decoding="async"
 							draggable={false}

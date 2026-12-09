@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import test from "node:test";
 import type { PhiraChart } from "@/lib/phira-account";
 import {
@@ -6,8 +7,11 @@ import {
 	phiraChartR2Key,
 	phiraImageR2Key,
 	readPhiraChartCache,
+	readPhiraR2,
+	resetPhiraR2MemCacheForTest,
 	waitPhiraR2Writes,
 	writePhiraChartCache,
+	writePhiraR2,
 } from "./phira-r2-cache";
 
 function memoryR2(): {
@@ -82,4 +86,61 @@ test("readPhiraChartCache and writePhiraChartCache round-trip valid charts and i
 		contentType: "application/json",
 	});
 	assert.equal(await readPhiraChartCache(100, store), null);
+});
+
+test("public 404 does not fall through to private R2 and caches misses until written", async () => {
+	resetPhiraR2MemCacheForTest();
+	const stored = new Map<string, Buffer>();
+	const seen: string[] = [];
+	const server = createServer((req, res) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			const url = new URL(req.url ?? "/", "http://127.0.0.1");
+			seen.push(`${req.method} ${url.pathname}`);
+			if (req.method === "PUT") {
+				const key = decodeURIComponent(
+					url.pathname.replace(/^\/phi-web-assets\//, ""),
+				);
+				stored.set(key, Buffer.concat(chunks));
+				res.statusCode = 200;
+				res.end();
+				return;
+			}
+			const pubKey = decodeURIComponent(url.pathname.replace(/^\//, ""));
+			const hit = stored.get(pubKey);
+			if (hit) {
+				res.statusCode = 200;
+				res.end(hit);
+				return;
+			}
+			res.statusCode = 404;
+			res.end();
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as { port: number };
+	const prev = { ...process.env };
+	process.env.CLOUDFLARE_ACCOUNT_ID = "acc";
+	process.env.CLOUDFLARE_R2_BUCKET = "phi-web-assets";
+	process.env.CLOUDFLARE_R2_PUBLIC_BASE = `http://127.0.0.1:${port}`;
+	process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "ak";
+	process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "sk";
+	process.env.CLOUDFLARE_R2_S3_ENDPOINT = `http://127.0.0.1:${port}`;
+	const key = "phira-cache/chart/777777.json";
+	try {
+		assert.equal(await readPhiraR2(key), undefined);
+		assert.deepEqual(seen, [`GET /${key}`]);
+		assert.equal(await readPhiraR2(key), undefined);
+		assert.deepEqual(seen, [`GET /${key}`]);
+		const body = Buffer.from('{"id":777777,"name":"X"}');
+		await writePhiraR2(key, body, "application/json; charset=utf-8");
+		await waitPhiraR2Writes();
+		assert.deepEqual(await readPhiraR2(key), body);
+	} finally {
+		process.env = prev;
+		resetPhiraR2MemCacheForTest();
+		server.closeAllConnections();
+		server.close();
+	}
 });

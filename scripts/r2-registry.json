@@ -39,7 +39,7 @@
 				"why": "data that changes in place; the site reads these through the API, so only the bot and scripts see an edge copy up to origin/default TTL old"
 			},
 			{
-				"match": "_sync/, web-cards/",
+				"match": "_sync/ (but _sync/assets-index.json), web-cards/",
 				"edge": "never",
 				"browser": "never",
 				"why": "rewritten on every run"
@@ -51,27 +51,39 @@
 				"why": "content-addressed"
 			},
 			{
-				"match": "phira-cache/ (wins over rule 6)",
+				"match": "phira-cache/, guess-cache/, avatar-cache/ (wins over rule 6)",
 				"edge": "1y (4xx: never, 5xx: never)",
 				"browser": "30d",
-				"why": "lazily populated content-hashed Phira/Suonasi cache; 4xx must never be cached so read-before-write misses do not poison edge cache"
+				"why": "lazily populated content-hashed/HMAC caches; 4xx must never be cached so read-before-write misses do not poison edge cache"
+			},
+			{
+				"match": "only without ?v: _sync/assets-index.json, _catalog/*",
+				"edge": "respect origin",
+				"browser": "respect origin",
+				"why": "sync asset index and offloaded catalog JSON"
+			},
+			{
+				"match": "robots.txt",
+				"edge": "7d (4xx: 60s, 5xx: never)",
+				"browser": "1d",
+				"why": "static crawler disallow file"
 			},
 			{
 				"match": "api.phibot.dev/uptime (and /)",
-				"edge": "respect origin (30s on 200, no-store on errors)",
+				"edge": "respect origin (60s on 200, no-store on errors)",
 				"browser": "respect origin",
 				"why": "extensionless JSON uptime payload; offloads polling from origin"
 			}
 		],
-		"errors": "Rules 1, 2, 3 and 6 set status_code_ttl explicitly (400-499: 60s, 500-599: -1/no-store) so override_origin never caches 4xx/5xx for 1 year. Rule 7 (phira-cache/) sets both 400-499 and 500-599 to -1/no-store. A Response Header Transform Rule on r2.phibot.dev (\"Drop cache rule\", http.response.code ge 400) sends Cache-Control: no-store to browsers.",
+		"errors": "Rules 1, 2, 3, 6, 8 and 9 set status_code_ttl explicitly (400-499: 60s, 500-599: -1/no-store) so override_origin never caches 4xx/5xx for 1 year. Rule 7 (phira-cache/, guess-cache/, avatar-cache/) sets both 400-499 and 500-599 to -1/no-store. A Response Header Transform Rule on r2.phibot.dev (\"Drop cache rule\", http.response.code ge 400) sends Cache-Control: no-store to browsers.",
 		"purge": "Nothing purges after a game update, so an unversioned game file can be up to 30 days old at the edge. The zone token has no Cache Purge permission. An edge copy keeps the TTL it was stored with, so after changing a rule, purge the affected URLs by hand (Caching > Configuration > Purge Cache > Custom Purge).",
-		"cors": "Bucket CORS policy, set 2026-11-03 with wrangler r2 bucket cors set: GET and HEAD from https://phibot.dev, https://www.phibot.dev, https://pv.phibot.dev (preview deployments) and, for development, http://localhost:3000, :3123 and :3471. Other sites get no Access-Control-Allow-Origin header. The edge caches a separate copy per Origin (Vary: Origin), so a copy cached for a plain request never answers a CORS one. The site adds cors=1 to the links its scripts fetch (chart player, song downloads), so the browser does not reuse a copy that an <img> or <audio> loaded without CORS. Response Header Transform Rules cannot set Access-Control-Allow-Origin. Add any new site origin to the policy."
+		"cors": "Bucket CORS policy, set 2026-11-03 with wrangler r2 bucket cors set: GET and HEAD from https://phibot.dev, https://www.phibot.dev, https://pv.phibot.dev (preview deployments) and, for development, http://localhost:3000, :3123 and :3471. Other sites get no Access-Control-Allow-Origin header. The edge caches a separate copy per Origin (Vary: Origin), so every site <img>, <audio>, <video> and fetch() targeting r2.phibot.dev uses crossOrigin=\"anonymous\" to share one cached CORS copy per URL. Response Header Transform Rules cannot set Access-Control-Allow-Origin. Add any new site origin to the policy."
 	},
 	"trees": [
 		{
 			"prefix": "original_ill/",
 			"writer": "phi-unpackd",
-			"contents": "ill/, illLow/, illBlur/<id>.png jackets, ill/<LV>/ per-difficulty jackets, levels.json",
+			"contents": "ill/, illLow/ (<id>.png and pre-encoded <id>.webp), illBlur/<id>.png jackets, ill/<LV>/ per-difficulty jackets, levels.json",
 			"manifest": "original_ill/levels.json",
 			"except": {
 				"original_ill/SP/": "ill-sync",
@@ -210,6 +222,21 @@
 			"prefix": "phira-cache/",
 			"writer": "webui",
 			"contents": "permanent cache of fetched Phira chart metadata (chart/<id>.json) and Phira chart illustrations/avatars (img/<sha256>)"
+		},
+		{
+			"prefix": "guess-cache/",
+			"writer": "webui",
+			"contents": "HMAC-keyed daily and practice guess audio clips (ear/<hmac>.ogg) and cropped jacket clues (img/<hmac>.jpg); a lifecycle rule deletes objects after 7 days"
+		},
+		{
+			"prefix": "avatar-cache/",
+			"writer": "webui",
+			"contents": "HMAC-keyed proxied user avatars (Discord/TapTap CDN) served via R2 redirect; a lifecycle rule deletes objects after 30 days"
+		},
+		{
+			"prefix": "_catalog/",
+			"writer": "webui",
+			"contents": "offloaded /api/charts JSON snapshots (charts.json, fools.json, songs.json, backgrounds.json) addressed by ?v=<etag>"
 		},
 		{
 			"prefix": "guide/",

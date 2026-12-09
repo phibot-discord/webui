@@ -57,6 +57,7 @@ function CollectionTile({ tile }: { tile: ViewTile }) {
 				{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 				<img
 					src={tile.src}
+					crossOrigin="anonymous"
 					alt={tile.alt}
 					width={tile.width}
 					height={tile.height}

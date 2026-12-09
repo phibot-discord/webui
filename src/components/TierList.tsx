@@ -52,7 +52,7 @@ function loadJacket(url: string): Promise<HTMLImageElement> {
 		img.crossOrigin = "anonymous";
 		img.onload = () => resolve(img);
 		img.onerror = () => reject(new Error("jacket"));
-		img.src = `${url}${url.includes("?") ? "&" : "?"}cors=1`;
+		img.src = url;
 	});
 }
 
@@ -374,6 +374,7 @@ export function TierList({
 						// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 						<img
 							src={item.jacket}
+							crossOrigin="anonymous"
 							alt=""
 							loading="lazy"
 							decoding="async"

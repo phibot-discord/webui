@@ -87,6 +87,7 @@ export function TextGroups({
 										{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 										<img
 											src={image.src}
+											crossOrigin="anonymous"
 											alt={fill(t.image, { title: group.title, n: at + 1 })}
 											width={image.width}
 											height={image.height}
@@ -209,6 +210,7 @@ export function GameTexts({
 											{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 											<img
 												src={item.src}
+												crossOrigin="anonymous"
 												alt=""
 												width={192}
 												height={102}
@@ -246,6 +248,7 @@ export function GameTexts({
 										{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 										<img
 											src={avatar.src}
+											crossOrigin="anonymous"
 											alt=""
 											width={96}
 											height={96}
