@@ -37,6 +37,7 @@ import {
 import { loadBound } from "@/server/bound";
 import { readDare } from "@/server/dare";
 import { getDataHost } from "@/server/data-host";
+import { songFirstPlays } from "@/server/firstplay";
 import { logger } from "@/server/logger";
 import { pageMetadata, songJsonLd } from "@/server/og-meta";
 import {
@@ -222,7 +223,7 @@ export async function renderSongPage(
 			dareNote = m.dare.unplayed;
 		}
 	}
-	const [similar, files, votes, signIn] = await Promise.all([
+	const [similar, files, votes, signIn, firstPlays] = await Promise.all([
 		view.scored
 			? songSimilar(
 					view,
@@ -232,6 +233,9 @@ export async function renderSongPage(
 		filesJob,
 		view.scored ? loadTagVotes().catch(() => undefined) : undefined,
 		signInLink(songPath(view.id)),
+		view.preview?.some((v) => v.tree === "current")
+			? songFirstPlays(view.id).catch(() => [])
+			: [],
 	]);
 	const tags = songTags(view, votes, locale);
 	const top = view.levels.at(-1)?.rank ?? "IN";
@@ -415,6 +419,7 @@ export async function renderSongPage(
 								.map((l) => [l.rank, l.constant]),
 						)}
 						link={opts.search ? readLink(opts.search) : undefined}
+						{...(firstPlays.length ? { firstPlays } : {})}
 					/>
 				) : null}
 

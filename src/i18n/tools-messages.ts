@@ -637,6 +637,12 @@ export type ToolsMessages = {
 		linkedAt: string;
 		linkedLoop: string;
 		linkedSep: string;
+		firstPlay: string;
+		firstPlayHint: string;
+		firstPlayPick: string;
+		firstPlayLoading: string;
+		firstPlayFailed: string;
+		firstPlays: Record<string, string>;
 	};
 	similar: {
 		title: string;
@@ -1675,6 +1681,16 @@ export const toolsEn: ToolsMessages = {
 		linkedAt: "starts at {at}",
 		linkedLoop: "loops {from} to {to}",
 		linkedSep: ", ",
+		firstPlay: "First-play visuals",
+		firstPlayHint:
+			"Show the effects this chart has on its first play in the game. They can include flashing lights.",
+		firstPlayPick: "Which first play to show",
+		firstPlayLoading: "Loading the first-play visuals…",
+		firstPlayFailed: "The first-play visuals could not be loaded.",
+		firstPlays: {
+			"retribution-chariot": "After The Chariot ~REVIIVAL~",
+			"retribution-luminescence": "After Luminescence",
+		},
 	},
 	similar: {
 		title: "Similar charts",

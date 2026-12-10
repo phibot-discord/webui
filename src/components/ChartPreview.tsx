@@ -33,9 +33,11 @@ import {
 	type Hardest,
 	hardestWindow,
 } from "@/lib/chart-player/density";
+import type { FirstPlaySource } from "@/lib/chart-player/firstplay/types";
 import type { CaptionText } from "@/lib/chart-player/gl";
 import {
 	CHORD_KEY,
+	FIRSTPLAY_KEY,
 	loadedPlayerModule,
 	MIX_KEY,
 	NOISE_KEY,
@@ -70,6 +72,7 @@ import type { PreviewVersion } from "@/server/song-assets";
 type PreviewLevel = PreviewVersion["levels"][number];
 
 type Phase = "idle" | "loading" | "ready" | "failed" | "nogl";
+type FirstState = "off" | "loading" | "on" | "failed";
 type VideoState =
 	| { state: "idle" }
 	| { state: "rendering"; progress: number }
@@ -110,6 +113,29 @@ function startRank(
 		: pickRank(levels, top);
 }
 
+function firstPlaysFor(
+	plays: readonly FirstPlaySource[] | undefined,
+	tree: PreviewVersion["tree"] | undefined,
+	rank: string,
+): FirstPlaySource[] {
+	if (!plays || tree !== "current") return [];
+	return plays.filter((s) => s.play.levels.includes(rank));
+}
+
+function pickFirstPlay(
+	matches: readonly FirstPlaySource[],
+	id: string | null,
+): FirstPlaySource | null {
+	return matches.find((s) => s.play.id === id) ?? matches[0] ?? null;
+}
+
+function playLabel(labels: Record<string, string>, id: string): string {
+	const known = labels[id];
+	if (known) return known;
+	const words = id.replaceAll("-", " ");
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function isField(target: EventTarget | null): boolean {
 	return (
 		target instanceof HTMLElement &&
@@ -148,6 +174,7 @@ export function ChartPreview({
 	top,
 	constants,
 	link,
+	firstPlays,
 }: {
 	title: string;
 	versions: PreviewVersion[];
@@ -155,8 +182,9 @@ export function ChartPreview({
 	top: string;
 	constants?: Record<string, number>;
 	link?: PreviewLink;
+	firstPlays?: FirstPlaySource[];
 }) {
-	const { m } = useI18n();
+	const { m, locale } = useI18n();
 	const t = m.chartPlayer;
 	const ids = useId();
 	const [versionId, setVersionId] = useState(
@@ -205,7 +233,7 @@ export function ChartPreview({
 				(!d.version || d.version === versionId) &&
 				(!d.rank || d.rank === rank)
 			) {
-				player.current.seek(d.at);
+				player.current.seek(d.at + player.current.preRoll);
 			}
 		};
 		window.addEventListener("phi:preview-seek", onSeek);
@@ -242,8 +270,17 @@ export function ChartPreview({
 	const [video, setVideo] = useState<VideoState>({ state: "idle" });
 	const [loop, setLoop] = useState<Loop | null>(null);
 	const [looping, setLooping] = useState(false);
+	const [firstOn, setFirstOn] = useState(false);
+	const [firstPick, setFirstPick] = useState<string | null>(null);
+	const [firstState, setFirstState] = useState<FirstState>("off");
+	const [fxActive, setFxActive] = useState(false);
+	const firstWant = useRef({ on: false, pick: null as string | null });
+	firstWant.current = { on: firstOn, pick: firstPick };
+	const firstJob = useRef(0);
 	const loopRef = useRef<Loop | null>(null);
 	loopRef.current = looping ? loop : null;
+	const loopNow = useRef<Loop | null>(null);
+	loopNow.current = loop;
 	const videoAbort = useRef<AbortController | null>(null);
 	const settings = useRef({
 		hit: 1,
@@ -254,6 +291,8 @@ export function ChartPreview({
 		speed: 1,
 	});
 	const [duration, setDuration] = useState(0);
+	const timingNow = useRef<ChartPlayer["timing"]>(null);
+	timingNow.current = timing;
 	const box = useRef<HTMLDivElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const seekBar = useRef<HTMLInputElement>(null);
@@ -301,6 +340,7 @@ export function ChartPreview({
 	useEffect(() => {
 		if (readLocal(CHORD_KEY) === "1") setChords(true);
 		if (readLocal(NOISE_KEY) === "0") setNoise(false);
+		if (readLocal(FIRSTPLAY_KEY) === "1") setFirstOn(true);
 		const saved = storedNumber(VOLUME_KEY, 0, VOLUME_MAX);
 		if (saved !== null) setVolume(saved);
 		const size = storedNumber(SIZE_KEY, SIZE_MIN, SIZE_MAX);
@@ -410,13 +450,19 @@ export function ChartPreview({
 		linkedRef.current = null;
 		setLinked(null);
 		const length = p.duration;
-		const range = want.loop ? loopOf(want.loop[0], want.loop[1], length) : null;
+		const pre = p.preRoll;
+		const range = want.loop
+			? loopOf(want.loop[0] + pre, want.loop[1] + pre, length)
+			: null;
 		if (range) {
 			setLoop(range);
 			setLooping(true);
 			p.seek(range[0]);
-		} else if (want.at !== undefined && want.at < length - LOOP_END_SLACK) {
-			p.seek(want.at);
+		} else if (
+			want.at !== undefined &&
+			want.at + pre < length - LOOP_END_SLACK
+		) {
+			p.seek(want.at + pre);
 		}
 	}, []);
 
@@ -464,6 +510,48 @@ export function ChartPreview({
 		}
 	};
 
+	const syncFirst = (p: ChartPlayer) => {
+		setFxActive(p.firstPlayActive);
+		const next = p.timing;
+		const before = timingNow.current;
+		const shift = next && before ? next.offset - before.offset : 0;
+		timingNow.current = next;
+		setTiming(next);
+		shown.current.dur = -1;
+		setDuration(p.duration);
+		const was = loopNow.current;
+		if (shift && was) {
+			const moved = loopOf(was[0] + shift, was[1] + shift, p.duration);
+			loopNow.current = moved;
+			setLoop(moved);
+			if (!moved) setLooping(false);
+		}
+	};
+
+	const applyFirst = async (
+		p: ChartPlayer,
+		source: FirstPlaySource | null,
+		level: string,
+	): Promise<void> => {
+		if (!source && !p.firstPlayActive) {
+			++firstJob.current;
+			setFirstState("off");
+			void p.setFirstPlay(null);
+			return;
+		}
+		const job = ++firstJob.current;
+		setFirstState(source ? "loading" : "off");
+		let state: FirstState = source ? "on" : "off";
+		try {
+			await p.setFirstPlay(source ? { ...source, level, lang: locale } : null);
+		} catch {
+			state = source ? "failed" : "off";
+		}
+		if (job !== firstJob.current || player.current !== p) return;
+		setFirstState(state);
+		syncFirst(p);
+	};
+
 	const captionFor = (want: PreviewLevel, tree: PreviewVersion["tree"]) => {
 		const c = tree === "fools" ? undefined : constants?.[want.rank];
 		const name = levelLabel(want.rank);
@@ -508,9 +596,18 @@ export function ChartPreview({
 			return;
 		}
 		setHasNoise(p.hasNoise);
+		setFxActive(p.firstPlayActive);
 		setTiming(p.timing);
 		setPhase("ready");
-		await music;
+		const wish = firstWant.current;
+		const visuals = applyFirst(
+			p,
+			wish.on
+				? pickFirstPlay(firstPlaysFor(firstPlays, tree, want.rank), wish.pick)
+				: null,
+			want.rank,
+		);
+		await Promise.all([music, visuals]);
 		if (autoplay.current && player.current === p) {
 			autoplay.current = false;
 			applyLink(p);
@@ -618,6 +715,33 @@ export function ChartPreview({
 	};
 
 	const ready = phase === "ready";
+	const firstMatches = firstPlaysFor(firstPlays, version?.tree, rank);
+	const firstSource = pickFirstPlay(firstMatches, firstPick);
+	const firstFailed = firstOn && firstState === "failed";
+
+	const toggleFirst = () => {
+		const next = !firstOn;
+		setFirstOn(next);
+		firstWant.current = { on: next, pick: firstPick };
+		writeLocal(FIRSTPLAY_KEY, next ? "1" : "0");
+		const p = player.current;
+		if (p && ready) void applyFirst(p, next ? firstSource : null, rank);
+	};
+
+	const pickFirst = (id: string) => {
+		setFirstPick(id);
+		firstWant.current = { on: firstOn, pick: id };
+		const p = player.current;
+		if (p && ready && firstOn) {
+			void applyFirst(p, pickFirstPlay(firstMatches, id), rank);
+		}
+	};
+
+	const retryFirst = () => {
+		const p = player.current;
+		if (p && ready && firstOn) void applyFirst(p, firstSource, rank);
+	};
+
 	const label = fill(t.canvas, { title, level: rank });
 	const loud = !muted && volume > 0;
 	const linkedNote =
@@ -640,6 +764,7 @@ export function ChartPreview({
 			: "";
 	const copyLink = async () => {
 		window.clearTimeout(linkTimer.current);
+		const pre = player.current?.preRoll ?? 0;
 		const here: PreviewLink = {
 			rank,
 			...(version && version.id !== versions[0]?.id
@@ -647,8 +772,10 @@ export function ChartPreview({
 				: {}),
 			...(ready
 				? looping && loop
-					? { loop }
-					: { at: Number(seekBar.current?.value ?? 0) }
+					? {
+							loop: [Math.max(0, loop[0] - pre), Math.max(0, loop[1] - pre)],
+						}
+					: { at: Math.max(0, Number(seekBar.current?.value ?? 0) - pre) }
 				: {}),
 		};
 		try {
@@ -669,7 +796,9 @@ export function ChartPreview({
 			? t.loadingChart
 			: ready && audio?.kind === "loading" && !playing
 				? fill(t.loadingAudio, { p: Math.round(audio.progress * 100) })
-				: "";
+				: ready && firstOn && firstState === "loading" && !playing
+					? t.firstPlayLoading
+					: "";
 
 	return (
 		<section
@@ -759,7 +888,7 @@ export function ChartPreview({
 					/>
 					{phase === "loading" || phase === "ready" ? (
 						<div className="cp-labels" aria-hidden="true">
-							{caption ? (
+							{caption && !fxActive ? (
 								<span className="cp-caption">
 									<span className="cp-caption-title">{caption.title}</span>
 									{caption.level ? (
@@ -824,7 +953,9 @@ export function ChartPreview({
 				<p className="sr-only" aria-live="polite">
 					{phase === "failed"
 						? t.failed
-						: loadingText || (linkDone ? t.linkCopied : "")}
+						: loadingText ||
+							(firstFailed ? t.firstPlayFailed : "") ||
+							(linkDone ? t.linkCopied : "")}
 				</p>
 				<div className="cp-bar">
 					<button
@@ -982,6 +1113,32 @@ export function ChartPreview({
 						))}
 					</select>
 					<div className="cp-tools">
+						{firstMatches.length ? (
+							<button
+								type="button"
+								className="btn btn-ghost cp-dense"
+								aria-pressed={firstOn}
+								aria-describedby={`${ids}-fp`}
+								onClick={toggleFirst}
+							>
+								{t.firstPlay}
+							</button>
+						) : null}
+						{firstOn && firstMatches.length > 1 ? (
+							<select
+								className="cp-speed cp-firstplay-pick"
+								value={firstSource?.play.id}
+								aria-label={t.firstPlayPick}
+								title={t.firstPlayPick}
+								onChange={(event) => pickFirst(event.currentTarget.value)}
+							>
+								{firstMatches.map((s) => (
+									<option key={s.play.id} value={s.play.id}>
+										{playLabel(t.firstPlays, s.play.id)}
+									</option>
+								))}
+							</select>
+						) : null}
 						<button
 							type="button"
 							className="btn btn-ghost btn-icon"
@@ -1020,7 +1177,8 @@ export function ChartPreview({
 								disabled={
 									!ready ||
 									video.state === "rendering" ||
-									audio?.kind === "loading"
+									audio?.kind === "loading" ||
+									(firstOn && firstState === "loading")
 								}
 								title={t.videoHint}
 								onClick={() => void makeVideo()}
@@ -1046,6 +1204,29 @@ export function ChartPreview({
 						) : null}
 					</div>
 				</div>
+				{firstMatches.length ? (
+					<div className="cp-firstplay">
+						<p id={`${ids}-fp`} className="field-hint cp-firstplay-hint">
+							{t.firstPlayHint}
+						</p>
+						{firstOn && firstState === "loading" && playing ? (
+							<p className="field-hint">{t.firstPlayLoading}</p>
+						) : null}
+						{firstFailed ? (
+							<p className="cp-firstplay-failed">
+								{t.firstPlayFailed}
+								<button
+									type="button"
+									className="btn btn-ghost btn-sm"
+									disabled={!ready}
+									onClick={retryFirst}
+								>
+									{t.retry}
+								</button>
+							</p>
+						) : null}
+					</div>
+				) : null}
 				{video.state === "rendering" ? (
 					<div className="cp-video" role="status">
 						<progress max={1} value={video.progress} aria-label={t.video} />

@@ -21,7 +21,7 @@
 				"why": "change only when the game updates"
 			},
 			{
-				"match": "4-1/, removed/, info/oldInfo/, c9s6/, deduction/, collection-art/, texts/images/, pv/video/, pv/overlay/, pv/special/, guide/ (but their index.json and specials.json)",
+				"match": "4-1/, removed/, info/oldInfo/, c9s6/, firstplay/, deduction/, collection-art/, texts/images/, pv/video/, pv/overlay/, pv/special/, guide/ (but their index.json and specials.json)",
 				"edge": "1y (4xx: 60s, 5xx: never)",
 				"browser": "1 month",
 				"why": "archives, content-hashed guide videos, and story art that never change"
@@ -169,6 +169,12 @@
 			"writer": "phi-specials",
 			"contents": "the Chapter IX hidden song: chart, music, pack, cutscene",
 			"manifest": "c9s6/index.json"
+		},
+		{
+			"prefix": "firstplay/",
+			"writer": "phi-specials",
+			"contents": "first-play visuals (the game's LevelMod prefabs) for the site's chart player: index.json lists the plays per song and level, mods/<Name>.json holds each prefab's objects and decoded animation clips, a/<md5>.<ext> holds their textures, audio and fonts, named by content",
+			"manifest": "firstplay/index.json"
 		},
 		{
 			"prefix": "deduction/",

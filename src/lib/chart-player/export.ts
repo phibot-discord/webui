@@ -9,7 +9,15 @@ import {
 	QUALITY_HIGH,
 } from "mediabunny";
 import { AreaBuilder } from "./areas";
-import { HIT_GAIN, hitSounds, limiter, MUSIC_GAIN } from "./audio";
+import {
+	fxLimit,
+	HIT_GAIN,
+	hitSounds,
+	limiter,
+	MUSIC_GAIN,
+	type PlayPlan,
+	schedulePlan,
+} from "./audio";
 import type { CompiledChart } from "./chart";
 import { FrameBuilder } from "./frame";
 import {
@@ -17,9 +25,21 @@ import {
 	type Backdrop,
 	type CaptionText,
 	ChartRenderer,
+	type SceneFx,
 } from "./gl";
 
 const RATE = 48000;
+
+export type ExportFx = SceneFx & {
+	frame(t: number, time: number, w: number, h: number): void;
+	dispose(): void;
+};
+
+export type ExportFirstPlay = {
+	lead: number;
+	plan: PlayPlan;
+	create: (gl: WebGL2RenderingContext) => ExportFx;
+};
 
 export type ExportJob = {
 	chart: CompiledChart;
@@ -32,6 +52,7 @@ export type ExportJob = {
 	chordColors: boolean;
 	noise: boolean;
 	noteScale: number;
+	firstPlay?: ExportFirstPlay | null;
 	width: number;
 	height: number;
 	fps: number;
@@ -46,7 +67,27 @@ async function mix(job: ExportJob): Promise<AudioBuffer> {
 		RATE,
 	);
 	const out = limiter(ctx);
-	if (job.music) {
+	const fp = job.firstPlay ?? null;
+	const lead = fp ? fp.lead : 0;
+	const limit = fp ? fp.plan.hitLimit : Number.POSITIVE_INFINITY;
+	if (fp) {
+		const gain = ctx.createGain();
+		gain.gain.value = MUSIC_GAIN;
+		gain.connect(out);
+		const bus = ctx.createGain();
+		bus.connect(gain);
+		schedulePlan({
+			ctx,
+			plan: fp.plan,
+			music: job.music,
+			bus,
+			sfx: gain,
+			p0: -lead - job.chart.offset,
+			c0: 0,
+			speed: 1,
+			offset: job.chart.offset,
+		});
+	} else if (job.music) {
 		const src = ctx.createBufferSource();
 		src.buffer = job.music;
 		const gain = ctx.createGain();
@@ -67,7 +108,8 @@ async function mix(job: ExportJob): Promise<AudioBuffer> {
 		});
 		const { t, sound } = job.chart.hits;
 		for (let i = 0; i < t.length; i++) {
-			const at = t[i]! + job.chart.offset;
+			if (t[i]! >= limit) break;
+			const at = t[i]! + job.chart.offset + lead;
 			const kind = sound[i]!;
 			if (at < 0 || at >= job.duration || !(job.hitMix[kind] ?? 1)) continue;
 			const node = ctx.createBufferSource();
@@ -101,6 +143,8 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 	renderer.setBackdrop(job.backdrop);
 	renderer.setCaption(job.caption);
 	renderer.setNoteScale(job.noteScale);
+	const fp = job.firstPlay ?? null;
+	let fx: ExportFx | null = null;
 	const frame = new FrameBuilder(job.chart);
 	frame.chordColors = job.chordColors;
 	frame.noteScale = job.noteScale;
@@ -122,6 +166,12 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 		: null;
 	if (audio) output.addAudioTrack(audio);
 	try {
+		if (fp) {
+			fx = fp.create(renderer.context);
+			renderer.setFx(fx);
+		}
+		const lead = fp ? fp.lead : 0;
+		const view = renderer.viewSize();
 		const soundJob = audio ? mix(job) : null;
 		soundJob?.catch(() => undefined);
 		stopped(job.signal);
@@ -130,7 +180,11 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 		for (let i = 0; i < total; i++) {
 			stopped(job.signal);
 			const pos = i / job.fps;
-			const t = Math.max(0, pos - job.chart.offset);
+			const raw = pos - lead - job.chart.offset;
+			const ct = fp ? fp.plan.warp(raw) : raw;
+			const t = Math.max(0, ct);
+			fx?.frame(ct, pos, view.w, view.h);
+			frame.fxUntil = fxLimit(fp ? fp.plan : null, raw);
 			const n = frame.build(t);
 			const shown = areas ? areas.build(t) : 0;
 			if (af) af.time = t;
@@ -154,6 +208,7 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 		await output.cancel().catch(() => undefined);
 		throw err;
 	} finally {
+		fx?.dispose();
 		renderer.dispose();
 	}
 	const buffer = output.target.buffer;

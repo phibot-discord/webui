@@ -749,6 +749,16 @@ export const toolsJa: ToolsMessages = {
 		linkedAt: "{at} から再生",
 		linkedLoop: "{from} から {to} をループ",
 		linkedSep: "、",
+		firstPlay: "初回プレイ演出",
+		firstPlayHint:
+			"ゲームでこの譜面を初めてプレイしたときの演出を表示します。点滅する光を含むことがあります。",
+		firstPlayPick: "表示する初回プレイ",
+		firstPlayLoading: "初回プレイ演出を読み込み中…",
+		firstPlayFailed: "初回プレイ演出を読み込めませんでした。",
+		firstPlays: {
+			"retribution-chariot": "The Chariot ~REVIIVAL~ の後",
+			"retribution-luminescence": "Luminescence の後",
+		},
 	},
 	similar: {
 		title: "似た譜面",

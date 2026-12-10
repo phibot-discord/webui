@@ -1,7 +1,19 @@
 import type { AreaCounts } from "./areas";
 import { DISABLED_LEVEL } from "./areas";
 import { ASPECT, WATERMARK } from "./base";
-import { STRIDE, TAP_HH } from "./frame";
+import { FX_LIFE } from "./chart";
+import type { NoteSkin, SkinHit, SkinNotes } from "./firstplay/engine";
+import {
+	K_DRAG,
+	K_FLICK,
+	K_HOLD,
+	K_LINE,
+	K_RING,
+	K_TAP,
+	NOTE_HW,
+	STRIDE,
+	TAP_HH,
+} from "./frame";
 import { NOISE_SIZE, noiseData } from "./noise";
 
 const NOTE_VS = `#version 300 es
@@ -37,6 +49,7 @@ flat in vec4 v_s;
 flat in vec4 v_q;
 uniform float u_px;
 uniform float u_note;
+uniform float u_alpha;
 out vec4 o;
 const float HEAD = ${TAP_HH.toFixed(5)};
 const vec3 C_TAP = vec3(0.29, 0.78, 1.0);
@@ -120,6 +133,81 @@ void main() {
 	}
 	o = c * v_s.w;
 	if (kind > 4.5) o.a *= 0.4;
+	o *= u_alpha;
+}`;
+
+const SKIN_VS = `#version 300 es
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_i0;
+layout(location = 2) in vec4 a_i1;
+layout(location = 3) in vec4 a_i2;
+uniform vec2 u_scale;
+uniform vec4 u_box[2];
+uniform vec4 u_uv[2];
+uniform float u_body;
+out vec2 v_uv;
+flat out float v_hl;
+flat out float v_a;
+void main() {
+	vec2 ax = vec2(a_i0.w, a_i1.x);
+	float sg = a_i1.z < 0.0 ? -1.0 : 1.0;
+	vec2 ay = vec2(-ax.y, ax.x) * sg;
+	float hl = a_i2.x > 0.5 ? 1.0 : 0.0;
+	vec4 b = hl > 0.5 ? u_box[1] : u_box[0];
+	vec4 r = hl > 0.5 ? u_uv[1] : u_uv[0];
+	if (u_body > 0.0) b.yw = vec2(a_i2.z, a_i2.z + a_i2.w * u_body);
+	vec2 k = a_corner * 0.5 + 0.5;
+	vec2 lp = mix(b.xy, b.zw, k);
+	vec2 w = a_i0.yz + ax * lp.x + ay * lp.y;
+	gl_Position = vec4(w * u_scale, 0.0, 1.0);
+	v_uv = mix(r.xy, r.zw, k);
+	v_hl = hl;
+	v_a = a_i1.w;
+}`;
+
+const SKIN_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+flat in float v_hl;
+flat in float v_a;
+uniform sampler2D u_tex0;
+uniform sampler2D u_tex1;
+uniform float u_alpha;
+out vec4 o;
+void main() {
+	vec4 c = mix(texture(u_tex0, v_uv), texture(u_tex1, v_uv), v_hl);
+	o = vec4(c.rgb * c.a, c.a) * (v_a * u_alpha);
+}`;
+
+const HIT_VS = `#version 300 es
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_i0;
+layout(location = 2) in vec4 a_i1;
+layout(location = 3) in vec4 a_i2;
+uniform vec2 u_scale;
+uniform vec4 u_box;
+uniform vec3 u_clock;
+out vec3 v_uv;
+void main() {
+	vec2 k = a_corner * 0.5 + 0.5;
+	float f = min(floor(a_i2.x * u_clock.x * u_clock.y + 1e-3), u_clock.z - 1.0);
+	bool live = abs(a_i0.x - ${K_RING}.0) < 0.5 && f >= 0.0;
+	vec2 w = a_i0.yz + mix(u_box.xy, u_box.zw, k);
+	gl_Position = live ? vec4(w * u_scale, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+	v_uv = vec3(k, f);
+}`;
+
+const HIT_FS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+in vec3 v_uv;
+uniform sampler2DArray u_tex;
+uniform vec4 u_color;
+uniform float u_alpha;
+out vec4 o;
+void main() {
+	vec4 c = texture(u_tex, v_uv) * u_color;
+	o = vec4(c.rgb * c.a, c.a) * u_alpha;
 }`;
 
 const BG_VS = `#version 300 es
@@ -326,6 +414,7 @@ uniform sampler2D u_rings;
 uniform sampler2D u_noise;
 uniform sampler2D u_scene;
 uniform float u_time;
+uniform float u_alpha;
 out vec4 o;
 const vec2 CELLS = vec2(${SCENE_W}.0, ${SCENE_H}.0);
 const vec3 FILL = vec3(0.7132, 0.2355, 0.2355);
@@ -386,7 +475,7 @@ void main() {
 		float sp = texture(u_noise, v_uv * vec2(1.5, 0.6) + flow(a, b) * 1.145).g * (a + b) * 0.5;
 		c += f.b * (IDLE_FILL + IDLE_SPARK * sp) * (1.0 - alpha);
 	}
-	o = vec4(c, alpha);
+	o = vec4(c, alpha) * u_alpha;
 }`;
 
 function sampling(gl: WebGL2RenderingContext, filter: number, wrap: number) {
@@ -475,6 +564,23 @@ function target(
 	return { tex, fb };
 }
 
+type Sized = Target & { w: number; h: number };
+
+type SkinRes = {
+	note: WebGLProgram;
+	hit: WebGLProgram;
+	uScale: WebGLUniformLocation | null;
+	uBox: WebGLUniformLocation | null;
+	uUv: WebGLUniformLocation | null;
+	uBody: WebGLUniformLocation | null;
+	uAlpha: WebGLUniformLocation | null;
+	hScale: WebGLUniformLocation | null;
+	hBox: WebGLUniformLocation | null;
+	hClock: WebGLUniformLocation | null;
+	hColor: WebGLUniformLocation | null;
+	hAlpha: WebGLUniformLocation | null;
+};
+
 type Targets = {
 	scene: Target;
 	mask: Target;
@@ -502,12 +608,15 @@ type Res = {
 	tex: WebGLTexture | null;
 	noiseTex: WebGLTexture | null;
 	targets: Targets | null;
+	full: Sized | null;
+	skin: SkinRes | null;
 	mark: Label | null;
 	caption: Label | null;
 	labelsFor: number;
 	uScale: WebGLUniformLocation | null;
 	uPx: WebGLUniformLocation | null;
 	uNote: WebGLUniformLocation | null;
+	uAlpha: WebGLUniformLocation | null;
 	uUv: WebGLUniformLocation | null;
 	uDim: WebGLUniformLocation | null;
 	uWmUv: WebGLUniformLocation | null;
@@ -515,9 +624,33 @@ type Res = {
 	uAreaScale: WebGLUniformLocation | null;
 	uFieldTime: WebGLUniformLocation | null;
 	uOverlayTime: WebGLUniformLocation | null;
+	uOverlayAlpha: WebGLUniformLocation | null;
 };
 
 export type Backdrop = TexImageSource & { width: number; height: number };
+
+export type FxTarget = {
+	fb: WebGLFramebuffer | null;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+};
+
+export type FxSource = { tex: WebGLTexture; w: number; h: number };
+
+export interface SceneFx {
+	readonly backdrop: number;
+	readonly notes: number;
+	readonly caption: number;
+	readonly black: boolean;
+	under(target: FxTarget): void;
+	over(target: FxTarget): void;
+	post(src: FxSource, dst: FxTarget): void;
+	top(target: FxTarget): void;
+	restore(): void;
+	skin?(): NoteSkin | null;
+}
 
 export type AreaFrame = {
 	data: Float32Array;
@@ -591,7 +724,13 @@ export class ChartRenderer {
 	private captionText: CaptionText | null = null;
 	private noteScale = 1;
 	private lost = false;
+	private fx: SceneFx | null = null;
+	private alpha = 1;
+	private dim = 1;
+	private black = false;
 	private readonly box = new Float32Array(4);
+	private readonly skinBox = new Float32Array(8);
+	private readonly skinUv = new Float32Array(8);
 	private readonly view: [number, number, number, number] = [0, 0, 0, 0];
 
 	constructor(
@@ -625,7 +764,33 @@ export class ChartRenderer {
 		this.lost = false;
 		this.res = this.init();
 		if (this.backdrop) this.setBackdrop(this.backdrop);
+		this.fx?.restore();
 	};
+
+	get context(): WebGL2RenderingContext {
+		return this.gl;
+	}
+
+	setFx(fx: SceneFx | null) {
+		this.fx = fx;
+		if (!fx && this.res?.skin) this.dropSkin(this.res);
+		if (fx || !this.res?.full) return;
+		this.gl.deleteTexture(this.res.full.tex);
+		this.gl.deleteFramebuffer(this.res.full.fb);
+		this.res.full = null;
+	}
+
+	viewSize(): { w: number; h: number; x: number; y: number } {
+		const cw = this.canvas.width;
+		const ch = this.canvas.height;
+		let w = cw;
+		let h = Math.round(cw / ASPECT);
+		if (h > ch) {
+			h = ch;
+			w = Math.round(ch * ASPECT);
+		}
+		return { w, h, x: Math.floor((cw - w) / 2), y: Math.floor((ch - h) / 2) };
+	}
 
 	private init(): Res {
 		const gl = this.gl;
@@ -698,12 +863,15 @@ export class ChartRenderer {
 			tex: null,
 			noiseTex: null,
 			targets: null,
+			full: null,
+			skin: null,
 			mark: null,
 			caption: null,
 			labelsFor: -1,
 			uScale: gl.getUniformLocation(notes, "u_scale"),
 			uPx: gl.getUniformLocation(notes, "u_px"),
 			uNote: gl.getUniformLocation(notes, "u_note"),
+			uAlpha: gl.getUniformLocation(notes, "u_alpha"),
 			uUv: gl.getUniformLocation(bg, "u_uv"),
 			uDim: gl.getUniformLocation(bg, "u_dim"),
 			uWmUv: gl.getUniformLocation(wm, "u_uv"),
@@ -711,6 +879,7 @@ export class ChartRenderer {
 			uAreaScale: gl.getUniformLocation(area, "u_scale"),
 			uFieldTime: gl.getUniformLocation(field, "u_time"),
 			uOverlayTime: gl.getUniformLocation(overlay, "u_time"),
+			uOverlayAlpha: gl.getUniformLocation(overlay, "u_alpha"),
 		};
 	}
 
@@ -743,6 +912,10 @@ export class ChartRenderer {
 	draw(data: Float32Array, count: number, split: number, areas?: AreaFrame) {
 		const res = this.res;
 		if (!res || this.lost) return;
+		if (this.fx) {
+			this.drawFx(res, this.fx, data, count, split, areas);
+			return;
+		}
 		const gl = this.gl;
 		const cw = this.canvas.width;
 		const ch = this.canvas.height;
@@ -773,6 +946,71 @@ export class ChartRenderer {
 			this.notes(res, split, count - split, w);
 		}
 		if (this.withLabels) this.labels(res, x, y, w, h);
+	}
+
+	private drawFx(
+		res: Res,
+		fx: SceneFx,
+		data: Float32Array,
+		count: number,
+		split: number,
+		areas?: AreaFrame,
+	) {
+		const gl = this.gl;
+		const { w, h, x, y } = this.viewSize();
+		this.alpha = fx.notes;
+		this.dim = fx.backdrop;
+		this.black = fx.black;
+		const skin = fx.skin?.() ?? null;
+		try {
+			this.upload(res, data, count);
+			const fields = areas?.counts.total
+				? this.fields(res, areas, split)
+				: null;
+			const full = this.full(res, w, h);
+			const inner: FxTarget = { fb: full.fb, x: 0, y: 0, w, h };
+			gl.bindFramebuffer(gl.FRAMEBUFFER, full.fb);
+			gl.viewport(0, 0, w, h);
+			this.backdropLayer(res, null);
+			fx.under(inner);
+			if (!fields || !areas) {
+				this.layer(res, skin, data, 0, count, w);
+			} else {
+				this.layer(res, skin, data, 0, split, w);
+				this.overlay(res, areas.time, fields, 0, 0, w, h);
+				this.layer(res, skin, data, split, count - split, w);
+			}
+			fx.over(inner);
+			this.labels(res, 0, 0, w, h, 1, fx.caption);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+			gl.clearColor(0, 0, 0, 1);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			gl.viewport(x, y, w, h);
+			const outer: FxTarget = { fb: null, x, y, w, h };
+			fx.post({ tex: full.tex, w, h }, outer);
+			fx.top(outer);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.viewport(x, y, w, h);
+			if (this.withLabels) this.labels(res, x, y, w, h, 2, 1);
+		} finally {
+			this.alpha = 1;
+			this.dim = 1;
+			this.black = false;
+		}
+	}
+
+	private full(res: Res, w: number, h: number): Sized {
+		const cur = res.full;
+		if (cur && cur.w === w && cur.h === h) return cur;
+		const gl = this.gl;
+		if (cur) {
+			gl.deleteTexture(cur.tex);
+			gl.deleteFramebuffer(cur.fb);
+		}
+		const next = { ...target(gl, w, h, gl.RGBA8, gl.LINEAR), w, h };
+		res.full = next;
+		return next;
 	}
 
 	private upload(res: Res, data: Float32Array, count: number) {
@@ -853,6 +1091,7 @@ export class ChartRenderer {
 		// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
 		gl.useProgram(res.overlay);
 		gl.uniform1f(res.uOverlayTime, time);
+		gl.uniform1f(res.uOverlayAlpha, this.alpha);
 		gl.activeTexture(gl.TEXTURE3);
 		gl.bindTexture(gl.TEXTURE_2D, tg.scene.tex);
 		gl.activeTexture(gl.TEXTURE2);
@@ -880,20 +1119,38 @@ export class ChartRenderer {
 		return t;
 	}
 
-	private labels(res: Res, x: number, y: number, w: number, h: number) {
+	private labels(
+		res: Res,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		parts = 3,
+		fade = 1,
+	) {
 		const gl = this.gl;
 		if (res.labelsFor !== h) this.makeLabels(res, w, h);
-		if (!res.mark && !res.caption) return;
+		const mark = parts & 2 ? res.mark : null;
+		const caption = parts & 1 && fade > 0 ? res.caption : null;
+		if (!mark && !caption) return;
 		const margin = Math.round(h * 0.02);
 		// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
 		gl.useProgram(res.wm);
 		gl.uniform4f(res.uWmUv, 0, 0, 1, 1);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindVertexArray(res.bgVao);
-		if (res.mark) {
-			this.label(res, res.mark, x + w - res.mark.w - margin, y + margin, 0.55);
+		if (mark) {
+			this.label(res, mark, x + w - mark.w - margin, y + margin, 0.55);
 		}
-		if (res.caption) this.label(res, res.caption, x + margin, y + margin, 0.92);
+		if (caption) {
+			this.label(
+				res,
+				caption,
+				x + margin,
+				y + margin,
+				0.92 * Math.min(fade, 1),
+			);
+		}
 		gl.bindVertexArray(null);
 		gl.viewport(x, y, w, h);
 	}
@@ -933,15 +1190,31 @@ export class ChartRenderer {
 		w: number,
 		box: [number, number, number, number] | null,
 	) {
+		this.backdropLayer(res, box);
+		this.notes(res, 0, count, w);
+	}
+
+	private backdropLayer(
+		res: Res,
+		box: [number, number, number, number] | null,
+	) {
 		const gl = this.gl;
-		if (res.tex && this.backdrop) {
+		if (this.black) {
+			if (box) {
+				gl.enable(gl.SCISSOR_TEST);
+				gl.scissor(box[0], box[1], box[2], box[3]);
+			}
+			gl.clearColor(0, 0, 0, 1);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			gl.disable(gl.SCISSOR_TEST);
+		} else if (res.tex && this.backdrop) {
 			const ia = this.backdrop.width / Math.max(1, this.backdrop.height);
 			const sx = ia > ASPECT ? ASPECT / ia : 1;
 			const sy = ia > ASPECT ? 1 : ia / ASPECT;
 			// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
 			gl.useProgram(res.bg);
 			gl.uniform4f(res.uUv, (1 - sx) / 2, (1 - sy) / 2, sx, sy);
-			gl.uniform1f(res.uDim, 0.38);
+			gl.uniform1f(res.uDim, 0.38 * this.dim);
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, res.tex);
 			gl.bindVertexArray(res.bgVao);
@@ -953,11 +1226,11 @@ export class ChartRenderer {
 				gl.enable(gl.SCISSOR_TEST);
 				gl.scissor(box[0], box[1], box[2], box[3]);
 			}
-			gl.clearColor(0.06, 0.07, 0.09, 1);
+			const d = this.dim;
+			gl.clearColor(0.06 * d, 0.07 * d, 0.09 * d, 1);
 			gl.clear(gl.COLOR_BUFFER_BIT);
 			gl.disable(gl.SCISSOR_TEST);
 		}
-		this.notes(res, 0, count, w);
 	}
 
 	private drawAreas(res: Res, areas: AreaFrame) {
@@ -1002,6 +1275,178 @@ export class ChartRenderer {
 		gl.bindVertexArray(null);
 	}
 
+	private layer(
+		res: Res,
+		skin: NoteSkin | null,
+		data: Float32Array,
+		first: number,
+		n: number,
+		w: number,
+	) {
+		if (!skin || n <= 0) {
+			this.notes(res, first, n, w);
+			return;
+		}
+		const end = first + n;
+		let fx = end;
+		while (fx > first && data[(fx - 1) * STRIDE]! >= K_RING) fx--;
+		const notes = skin.notes;
+		if (notes) {
+			let i = first;
+			while (i < fx && data[i * STRIDE] === K_LINE) i++;
+			this.notes(res, first, i - first, w);
+			while (i < fx) {
+				const kind = data[i * STRIDE]!;
+				const head = kind === K_HOLD ? data[i * STRIDE + 9]! : 0;
+				let j = i + 1;
+				while (
+					j < fx &&
+					data[j * STRIDE] === kind &&
+					(kind !== K_HOLD || data[j * STRIDE + 9] === head)
+				) {
+					j++;
+				}
+				this.skinNotes(res, skin.unit, notes, kind, head > 0.5, i, j - i, w);
+				i = j;
+			}
+		} else {
+			this.notes(res, first, fx - first, w);
+		}
+		if (fx >= end) return;
+		if (skin.hit) this.skinHit(res, skin.unit, skin.hit, fx, end - fx);
+		else this.notes(res, fx, end - fx, w);
+	}
+
+	private skinRes(res: Res): SkinRes {
+		if (res.skin) return res.skin;
+		const gl = this.gl;
+		const note = program(gl, SKIN_VS, SKIN_FS);
+		const hit = program(gl, HIT_VS, HIT_FS);
+		samplers(gl, note, ["u_tex0", "u_tex1"]);
+		samplers(gl, hit, ["u_tex"]);
+		const at = (p: WebGLProgram, name: string) =>
+			gl.getUniformLocation(p, name);
+		const made: SkinRes = {
+			note,
+			hit,
+			uScale: at(note, "u_scale"),
+			uBox: at(note, "u_box"),
+			uUv: at(note, "u_uv"),
+			uBody: at(note, "u_body"),
+			uAlpha: at(note, "u_alpha"),
+			hScale: at(hit, "u_scale"),
+			hBox: at(hit, "u_box"),
+			hClock: at(hit, "u_clock"),
+			hColor: at(hit, "u_color"),
+			hAlpha: at(hit, "u_alpha"),
+		};
+		res.skin = made;
+		return made;
+	}
+
+	private dropSkin(res: Res) {
+		const s = res.skin;
+		if (!s) return;
+		this.gl.deleteProgram(s.note);
+		this.gl.deleteProgram(s.hit);
+		res.skin = null;
+	}
+
+	private skinNotes(
+		res: Res,
+		unit: number,
+		notes: SkinNotes,
+		kind: number,
+		head: boolean,
+		first: number,
+		n: number,
+		w: number,
+	) {
+		const pair =
+			kind === K_HOLD
+				? head
+					? notes.head
+					: notes.body
+				: kind === K_DRAG
+					? notes.drag
+					: kind === K_TAP
+						? notes.tap
+						: kind === K_FLICK
+							? notes.flick
+							: null;
+		if (!pair) {
+			this.notes(res, first, n, w);
+			return;
+		}
+		const gl = this.gl;
+		const s = this.skinRes(res);
+		const k = (2 * NOTE_HW * this.noteScale) / unit;
+		const box = this.skinBox;
+		const uv = this.skinUv;
+		for (let p = 0; p < 2; p++) {
+			const sp = pair[p]!;
+			for (let c = 0; c < 4; c++) {
+				box[p * 4 + c] = sp.box[c]! * k;
+				uv[p * 4 + c] = sp.uv[c]!;
+			}
+		}
+		// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
+		gl.useProgram(s.note);
+		gl.uniform2f(s.uScale, 1, ASPECT);
+		gl.uniform4fv(s.uBox, box);
+		gl.uniform4fv(s.uUv, uv);
+		gl.uniform1f(s.uBody, kind === K_HOLD && !head ? notes.stretch : 0);
+		gl.uniform1f(s.uAlpha, this.alpha);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, pair[1].tex.tex);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, pair[0].tex.tex);
+		this.instances(res, first, n);
+	}
+
+	private skinHit(
+		res: Res,
+		unit: number,
+		hit: SkinHit,
+		first: number,
+		n: number,
+	) {
+		const gl = this.gl;
+		const s = this.skinRes(res);
+		const k = (2 * NOTE_HW * this.noteScale) / unit;
+		const b = hit.box;
+		const c = hit.color;
+		// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
+		gl.useProgram(s.hit);
+		gl.uniform2f(s.hScale, 1, ASPECT);
+		gl.uniform4f(s.hBox, b[0] * k, b[1] * k, b[2] * k, b[3] * k);
+		gl.uniform3f(s.hClock, FX_LIFE, hit.fps, hit.frames);
+		gl.uniform4f(s.hColor, c[0], c[1], c[2], c[3]);
+		gl.uniform1f(s.hAlpha, this.alpha);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D_ARRAY, hit.tex.tex);
+		this.instances(res, first, n);
+		gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+	}
+
+	private instances(res: Res, first: number, n: number) {
+		const gl = this.gl;
+		gl.bindVertexArray(res.vao);
+		gl.bindBuffer(gl.ARRAY_BUFFER, res.inst);
+		for (let i = 0; i < 3; i++) {
+			gl.vertexAttribPointer(
+				1 + i,
+				4,
+				gl.FLOAT,
+				false,
+				STRIDE * 4,
+				first * STRIDE * 4 + i * 16,
+			);
+		}
+		gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+		gl.bindVertexArray(null);
+	}
+
 	private notes(res: Res, first: number, n: number, w: number) {
 		if (n <= 0) return;
 		const gl = this.gl;
@@ -1010,6 +1455,7 @@ export class ChartRenderer {
 		gl.uniform2f(res.uScale, 1, ASPECT);
 		gl.uniform1f(res.uPx, 2 / w);
 		gl.uniform1f(res.uNote, this.noteScale);
+		gl.uniform1f(res.uAlpha, this.alpha);
 		gl.bindVertexArray(res.vao);
 		gl.bindBuffer(gl.ARRAY_BUFFER, res.inst);
 		for (let i = 0; i < 3; i++) {

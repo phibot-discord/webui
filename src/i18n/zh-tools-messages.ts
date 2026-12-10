@@ -723,6 +723,15 @@ export const toolsZh: ToolsMessages = {
 		linkedAt: "从 {at} 开始",
 		linkedLoop: "循环 {from} 到 {to}",
 		linkedSep: "，",
+		firstPlay: "首次游玩特效",
+		firstPlayHint: "显示这张谱面在游戏中首次游玩时的特效，可能包含闪烁画面。",
+		firstPlayPick: "要显示的首次游玩",
+		firstPlayLoading: "正在加载首次游玩特效…",
+		firstPlayFailed: "首次游玩特效加载失败。",
+		firstPlays: {
+			"retribution-chariot": "接在 The Chariot ~REVIIVAL~ 之后",
+			"retribution-luminescence": "接在 Luminescence 之后",
+		},
 	},
 	similar: {
 		title: "相似谱面",

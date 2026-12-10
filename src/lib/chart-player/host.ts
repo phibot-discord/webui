@@ -7,6 +7,7 @@ export const MIX_KEY = "webChartHitMix";
 export const CHORD_KEY = "webChartChordColors";
 export const NOISE_KEY = "webChartNoise";
 export const SIZE_KEY = "webChartNoteSize";
+export const FIRSTPLAY_KEY = "webChartFirstPlay";
 export const VOLUME_MAX = 1.5;
 export const SIZE_MIN = 0.6;
 export const SIZE_MAX = 1.5;

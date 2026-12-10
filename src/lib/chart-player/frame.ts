@@ -63,6 +63,7 @@ export class FrameBuilder {
 	readonly stats: FrameStats = { lines: 0, notes: 0, fx: 0 };
 	chordColors = false;
 	noteScale = 1;
+	fxUntil = Number.POSITIVE_INFINITY;
 	private readonly lx: Float64Array;
 	private readonly ly: Float64Array;
 	private readonly lc: Float64Array;
@@ -266,7 +267,7 @@ export class FrameBuilder {
 		this.stats.notes = this.n - this.stats.lines;
 		const fx = chart.fx;
 		const a = firstAfter(fx.t, t - FX_LIFE);
-		const b = firstAfter(fx.t, t);
+		const b = Math.max(a, firstAfter(fx.t, Math.min(t, this.fxUntil)));
 		for (let j = a; j < b; j++) {
 			const age = (t - fx.t[j]!) / FX_LIFE;
 			const x = fx.x[j]!;

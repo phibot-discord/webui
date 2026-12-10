@@ -14,6 +14,7 @@ import {
 	SOUND_TAP,
 	segValue,
 	TAP,
+	withoutNotes,
 } from "./chart";
 
 type Ev = {
@@ -260,4 +261,37 @@ test("hit effects: one per note, holds every 0.15 s and at the end", () => {
 test("rejects input without judge lines", () => {
 	assert.throws(() => compileChart({ formatVersion: 3, judgeLineList: [] }));
 	assert.throws(() => compileChart(null));
+});
+
+test("withoutNotes drops matching notes and rebuilds effects, hits and chords", () => {
+	const r = 1.875 / 120;
+	const chart = compileChart({
+		formatVersion: 3,
+		judgeLineList: [
+			line({
+				notesAbove: [
+					{ type: 1, time: 64, positionX: 0, speed: 1 },
+					{ type: 3, time: 64, positionX: 1, holdTime: 64, speed: 1 },
+					{ type: 2, time: 128, positionX: 0, speed: 1 },
+				],
+			}),
+		],
+	});
+	assert.equal(chart.notes.time.length, 3);
+	assert.ok(chart.notes.flags[0]! & MULTI);
+	const next = withoutNotes(chart, (n) => n.kind === "hold");
+	assert.equal(next.notes.time.length, 2);
+	assert.equal(next.counts.hold, 0);
+	assert.equal(next.counts.tap, 1);
+	assert.equal(next.counts.drag, 1);
+	assert.equal(next.notes.maxHold, 0);
+	assert.equal(next.notes.flags[0]! & MULTI, 0);
+	assert.equal(next.fx.t.length, 2);
+	assert.deepEqual([...next.hits.t], [64 * r, 128 * r]);
+	assert.equal(next.notes.byKind[HOLD]!.length, 0);
+	assert.equal(
+		withoutNotes(chart, () => false),
+		chart,
+	);
+	assert.equal(chart.notes.time.length, 3);
 });

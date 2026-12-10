@@ -1,8 +1,10 @@
 import { evictOldest } from "@/phi/lib/lru";
 import { AreaBuilder } from "./areas";
-import { AudioEngine } from "./audio";
-import type { CompiledChart } from "./chart";
+import { AudioEngine, fxLimit, PlayPlan } from "./audio";
+import { type CompiledChart, withoutNotes } from "./chart";
 import { noiseSpans, noteWeights, type Span } from "./density";
+import type { FirstPlayBundle, FirstPlayEngine } from "./firstplay/engine";
+import type { FirstPlaySource } from "./firstplay/types";
 import { FrameBuilder, NOTE_SCALE_MAX, NOTE_SCALE_MIN } from "./frame";
 import { type AreaFrame, type CaptionText, ChartRenderer } from "./gl";
 import { fetchBytes, loadBackdrop, loadChart } from "./load";
@@ -39,6 +41,7 @@ export class ChartPlayer {
 	private readonly observer: ResizeObserver;
 	private readonly seen: IntersectionObserver;
 	private chart: CompiledChart | null = null;
+	private base: CompiledChart | null = null;
 	private frame: FrameBuilder | null = null;
 	private areas: AreaBuilder | null = null;
 	private chordColors = false;
@@ -62,6 +65,13 @@ export class ChartPlayer {
 	private raf = 0;
 	private job = 0;
 	private disposed = false;
+	private fx: FirstPlayEngine | null = null;
+	private fxMake: ((gl: WebGL2RenderingContext) => FirstPlayEngine) | null =
+		null;
+	private fxJob = 0;
+	private fxModule: typeof import("./firstplay/engine") | null = null;
+	private plan: PlayPlan | null = null;
+	private lead = 0;
 
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
@@ -81,9 +91,24 @@ export class ChartPlayer {
 		this.fit();
 	}
 
-	get duration(): number {
+	private span(): number {
+		const chart = this.chart;
+		const end = this.plan?.end ?? Number.POSITIVE_INFINITY;
+		if (chart && Number.isFinite(end)) return Math.max(0, end + chart.offset);
 		if (this.audio.duration) return this.audio.duration;
-		return this.chart ? this.chart.end + this.chart.offset + TAIL : 0;
+		return chart ? chart.end + chart.offset + TAIL : 0;
+	}
+
+	get duration(): number {
+		return this.span() + this.lead;
+	}
+
+	get firstPlayActive(): boolean {
+		return this.fx !== null;
+	}
+
+	get preRoll(): number {
+		return this.lead;
 	}
 
 	get playing(): boolean {
@@ -104,7 +129,7 @@ export class ChartPlayer {
 		return chart
 			? {
 					times: chart.notes.time,
-					offset: chart.offset,
+					offset: chart.offset + this.lead,
 					weights: noteWeights(chart),
 					spans: noiseSpans(chart),
 				}
@@ -195,10 +220,11 @@ export class ChartPlayer {
 		}
 		const { chart, music } = loaded;
 		if (job !== this.job || this.disposed) return null;
+		this.base = chart;
 		this.chart = chart;
-		this.frame = new FrameBuilder(chart);
-		this.frame.chordColors = this.chordColors;
-		this.frame.noteScale = this.noteScale;
+		this.fxJob++;
+		this.dropFirstPlay();
+		this.showChart(chart);
 		this.areas = chart.areas.count ? new AreaBuilder(chart.areas) : null;
 		this.areaFrame = this.areas
 			? { data: this.areas.data, counts: this.areas.counts, time: 0 }
@@ -241,6 +267,79 @@ export class ChartPlayer {
 
 	setCaption(text: CaptionText | null) {
 		this.caption = text;
+		this.renderer.setCaption(text);
+	}
+
+	async setFirstPlay(source: FirstPlaySource | null): Promise<void> {
+		const job = ++this.fxJob;
+		if (!source?.mods.length) {
+			this.dropFirstPlay();
+			return;
+		}
+		try {
+			const mod = await import("./firstplay/engine");
+			this.fxModule = mod;
+			if (job !== this.fxJob || this.disposed) return;
+			const bundle: FirstPlayBundle = await mod.loadFirstPlay(
+				source,
+				this.audio.ctx,
+			);
+			if (job !== this.fxJob || this.disposed) return;
+			const make = (gl: WebGL2RenderingContext) =>
+				new mod.FirstPlayEngine(bundle, gl);
+			const engine = make(this.renderer.context);
+			this.dropFirstPlay(false);
+			this.fx = engine;
+			this.fxMake = make;
+			this.renderer.setFx(engine);
+			const drop = engine.drop();
+			if (drop && this.base) this.showChart(withoutNotes(this.base, drop));
+			this.applyPlan(
+				new PlayPlan(engine.plans, engine.lead, (pid) => engine.sound(pid)),
+			);
+		} catch (err) {
+			if (job !== this.fxJob || this.disposed) return;
+			this.dropFirstPlay();
+			throw err;
+		}
+	}
+
+	private showChart(chart: CompiledChart) {
+		this.chart = chart;
+		this.frame = new FrameBuilder(chart);
+		this.frame.chordColors = this.chordColors;
+		this.frame.noteScale = this.noteScale;
+	}
+
+	private dropFirstPlay(replan = true) {
+		const fx = this.fx;
+		this.fx = null;
+		this.fxMake = null;
+		if (fx) {
+			this.renderer.setFx(null);
+			fx.dispose();
+		}
+		if (this.base && this.chart !== this.base) this.showChart(this.base);
+		if (replan && this.plan) this.applyPlan(null);
+	}
+
+	private applyPlan(plan: PlayPlan | null) {
+		const pos = this.audio.position();
+		const atStart = pos <= this.audio.start + 1e-3;
+		this.plan = plan;
+		this.lead = plan?.lead ?? 0;
+		this.audio.setPlan(plan);
+		const next = Math.min(
+			Math.max(atStart ? -this.lead : pos, -this.lead),
+			Math.max(this.span(), 0),
+		);
+		const chart = this.chart;
+		if (this.audio.playing && chart) {
+			this.audio.play(next, chart.hits, chart.offset);
+		} else {
+			this.audio.seek(next);
+		}
+		this.request();
 	}
 
 	async exportVideo(opts: {
@@ -269,6 +368,10 @@ export class ChartPlayer {
 			chordColors: this.chordColors,
 			noise: this.noise,
 			noteScale: this.noteScale,
+			firstPlay:
+				this.fxMake && this.plan
+					? { lead: this.lead, plan: this.plan, create: this.fxMake }
+					: null,
 			...opts,
 		});
 	}
@@ -277,7 +380,7 @@ export class ChartPlayer {
 		const chart = this.chart;
 		if (!chart || this.disposed) return;
 		let from = this.audio.position();
-		if (from >= this.duration - 0.05) from = 0;
+		if (from >= this.span() - 0.05) from = this.audio.start;
 		this.audio.play(from, chart.hits, chart.offset);
 		this.events.onPlaying(true);
 		this.request();
@@ -296,7 +399,10 @@ export class ChartPlayer {
 	}
 
 	seek(pos: number) {
-		const p = Math.min(Math.max(0, pos), this.duration);
+		const p = Math.min(
+			Math.max(this.audio.start, pos - this.lead),
+			this.span(),
+		);
 		if (this.audio.playing && this.chart) {
 			this.audio.play(p, this.chart.hits, this.chart.offset);
 		} else {
@@ -306,7 +412,7 @@ export class ChartPlayer {
 	}
 
 	skip(by: number) {
-		this.seek(this.audio.position() + by);
+		this.seek(this.audio.position() + this.lead + by);
 	}
 
 	setHitVolume(v: number) {
@@ -389,12 +495,12 @@ export class ChartPlayer {
 	private tick = (ts: number) => {
 		this.raf = 0;
 		if (this.disposed) return;
-		const duration = this.duration;
+		const end = this.span();
 		let pos = this.audio.position();
-		if (this.audio.playing && duration > 0 && pos >= duration) {
+		if (this.audio.playing && end > 0 && pos >= end) {
 			this.audio.pause();
-			this.audio.seek(duration);
-			pos = duration;
+			this.audio.seek(end);
+			pos = end;
 			this.events.onPlaying(false);
 		}
 		if (this.visible) {
@@ -404,7 +510,7 @@ export class ChartPlayer {
 		} else {
 			this.lastTs = 0;
 		}
-		this.events.onTime(pos, duration);
+		this.events.onTime(pos + this.lead, end + this.lead);
 		if (this.audio.playing) {
 			if (this.chart) this.audio.schedule(this.chart.hits, this.chart.offset);
 			this.queue();
@@ -414,8 +520,15 @@ export class ChartPlayer {
 	};
 
 	private render(pos: number) {
-		const { chart, frame, areas } = this;
-		const t = chart ? Math.max(0, pos - chart.offset) : 0;
+		const { chart, frame, areas, fx } = this;
+		const raw = chart ? pos - chart.offset : 0;
+		const ct = this.plan ? this.plan.warp(raw) : raw;
+		const t = chart ? Math.max(0, ct) : 0;
+		if (fx) {
+			const view = this.renderer.viewSize();
+			fx.frame(ct, pos + this.lead, view.w, view.h);
+		}
+		if (frame) frame.fxUntil = fxLimit(this.plan, raw);
 		const count = chart && frame ? frame.build(t) : 0;
 		const split = frame ? frame.stats.lines + frame.stats.notes : 0;
 		const shown = areas && this.noise ? areas.build(t) : 0;
@@ -435,6 +548,10 @@ export class ChartPlayer {
 		this.raf = 0;
 		this.observer.disconnect();
 		this.seen.disconnect();
+		this.fxJob++;
+		this.fx?.dispose();
+		this.fx = null;
+		this.fxModule?.releaseFirstPlay();
 		this.audio.close();
 		this.renderer.dispose();
 	}

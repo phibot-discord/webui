@@ -2,6 +2,26 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-10",
+		sections: [
+			{
+				heading: {
+					en: "Chart preview",
+					zh: "谱面预览",
+					ja: "譜面プレビュー",
+				},
+				items: [
+					{
+						en: "The chart preview can now show first-play visuals: the special effects some charts have the first time you play them in the game, such as Distorted Fate, Rrharil and the Chapter 8 and 9 story songs. Turn on First-play visuals in the player's control bar and it stays on for next time. They can include flashing lights.",
+						zh: "谱面预览现可显示「首次游玩特效」：部分谱面在游戏中首次游玩时才会出现的特殊演出，例如 Distorted Fate、Rrharil 以及第八、九章的剧情曲目。在播放器控制栏中打开「首次游玩特效」即可，下次访问时仍会保持开启。特效可能包含闪烁画面。",
+						ja: "譜面プレビューで「初回プレイ演出」を表示できるようになりました。Distorted Fate や Rrharil、第 8 章・第 9 章のストーリー曲など、ゲームで初めてプレイしたときにだけ見られる特別な演出です。プレイヤーの操作バーで「初回プレイ演出」をオンにすると、次回以降もオンのままになります。点滅する光を含むことがあります。",
+						href: "/songs/DistortedFate-Sakuzyo#song-preview",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-05",
 		sections: [
 			{

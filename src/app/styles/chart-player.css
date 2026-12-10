@@ -222,6 +222,32 @@
 	margin: 0;
 }
 
+.cp-firstplay-pick {
+	max-width: 100%;
+	padding-inline-end: var(--space-2);
+}
+
+.cp-firstplay {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+}
+
+.cp-firstplay .field-hint {
+	margin: 0;
+}
+
+.cp-firstplay-failed {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	margin: 0;
+	color: var(--danger);
+	font-size: var(--text-sm);
+}
+
 .cp:fullscreen {
 	justify-content: safe center;
 	padding: var(--space-3);
@@ -237,7 +263,8 @@
 	background: #000;
 }
 
-.cp:fullscreen .cp-keys {
+.cp:fullscreen .cp-keys,
+.cp:fullscreen .cp-firstplay-hint {
 	display: none;
 }
 

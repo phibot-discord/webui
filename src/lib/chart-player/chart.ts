@@ -481,6 +481,94 @@ function hitsOf(chart: CompiledChart): Hits {
 	};
 }
 
+export type NoteKindName = "hold" | "drag" | "tap" | "flick";
+
+export type NoteInfo = {
+	time: number;
+	end: number;
+	line: number;
+	kind: NoteKindName;
+};
+
+const KIND_NAMES: NoteKindName[] = ["hold", "drag", "tap", "flick"];
+
+function select<
+	T extends Float64Array | Float32Array | Uint16Array | Uint8Array,
+>(a: T, keep: Int32Array): T {
+	const out = new (a.constructor as new (n: number) => T)(keep.length);
+	for (let j = 0; j < keep.length; j++) out[j] = a[keep[j]!]!;
+	return out;
+}
+
+export function withoutNotes(
+	chart: CompiledChart,
+	drop: (note: NoteInfo) => boolean,
+): CompiledChart {
+	const { notes } = chart;
+	const kept: number[] = [];
+	for (let i = 0; i < notes.time.length; i++) {
+		const info: NoteInfo = {
+			time: notes.time[i]!,
+			end: notes.end[i]!,
+			line: notes.line[i]!,
+			kind: KIND_NAMES[notes.kind[i]!] ?? "tap",
+		};
+		if (!drop(info)) kept.push(i);
+	}
+	if (kept.length === notes.time.length) return chart;
+	const keep = Int32Array.from(kept);
+	const next: Notes = {
+		time: select(notes.time, keep),
+		end: select(notes.end, keep),
+		floor: select(notes.floor, keep),
+		tail: select(notes.tail, keep),
+		x: select(notes.x, keep),
+		speed: select(notes.speed, keep),
+		line: select(notes.line, keep),
+		kind: select(notes.kind, keep),
+		flags: select(notes.flags, keep),
+		tint: select(notes.tint, keep),
+		byKind: [],
+		kindTime: [],
+		maxHold: 0,
+	};
+	const same = new Map<number, number>();
+	for (let j = 0; j < keep.length; j++) {
+		const k = timeKey(next.time[j]!);
+		same.set(k, (same.get(k) ?? 0) + 1);
+	}
+	const buckets: number[][] = [[], [], [], []];
+	let end = 0;
+	for (let j = 0; j < keep.length; j++) {
+		next.flags[j] =
+			(next.flags[j]! & BELOW) |
+			((same.get(timeKey(next.time[j]!)) ?? 0) > 1 ? MULTI : 0);
+		const kind = next.kind[j]!;
+		buckets[kind]?.push(j);
+		if (kind === HOLD)
+			next.maxHold = Math.max(next.maxHold, next.end[j]! - next.time[j]!);
+		end = Math.max(end, next.end[j]!);
+	}
+	next.byKind = buckets.map((b) => Int32Array.from(b));
+	next.kindTime = buckets.map((b) =>
+		Float64Array.from(b, (i) => next.time[i]!),
+	);
+	const out: CompiledChart = {
+		...chart,
+		end,
+		notes: next,
+		counts: {
+			tap: buckets[TAP]!.length,
+			drag: buckets[DRAG]!.length,
+			hold: buckets[HOLD]!.length,
+			flick: buckets[FLICK]!.length,
+		},
+	};
+	out.fx = effectsOf(out);
+	out.hits = hitsOf(out);
+	return out;
+}
+
 export function transferables(chart: CompiledChart): ArrayBuffer[] {
 	const out = new Set<ArrayBuffer>();
 	const walk = (v: unknown) => {
