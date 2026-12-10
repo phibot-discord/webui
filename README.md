@@ -1,6 +1,5 @@
 # PhiBot WebUI
 
-![Coding with Cursor](https://cwab.nuclearrockstone.xyz/api/badge?name=Cursor&line1=Built+together+with&theme=dark)
 ![Coding with Claude](https://cwab.nuclearrockstone.xyz/api/badge?name=Claude&line1=Co-engineered+with&theme=dark)
 
 > This is part of the "PhiBot" project, in the "Main" scope
