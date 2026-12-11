@@ -27,7 +27,7 @@ import {
 import { SegRadio } from "@/components/SegRadio";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob, shownVersion, versionSpan } from "@/lib/apk-version";
-import { WATERMARK } from "@/lib/chart-player/base";
+import { COMBO_MIN, COMBO_WORD, WATERMARK } from "@/lib/chart-player/base";
 import {
 	densityOf,
 	type Hardest,
@@ -37,6 +37,7 @@ import type { FirstPlaySource } from "@/lib/chart-player/firstplay/types";
 import type { CaptionText } from "@/lib/chart-player/gl";
 import {
 	CHORD_KEY,
+	COMBO_KEY,
 	FIRSTPLAY_KEY,
 	loadedPlayerModule,
 	MIX_KEY,
@@ -261,6 +262,7 @@ export function ChartPreview({
 	const [muted, setMuted] = useState(false);
 	const [mix, setMix] = useState<number[]>(DEFAULT_MIX);
 	const [chords, setChords] = useState(false);
+	const [comboOn, setComboOn] = useState(true);
 	const [speed, setSpeed] = useState(1);
 	const [noise, setNoise] = useState(true);
 	const [noteSize, setNoteSize] = useState(1);
@@ -286,6 +288,7 @@ export function ChartPreview({
 		hit: 1,
 		mix: DEFAULT_MIX,
 		chords: false,
+		combo: true,
 		noise: true,
 		size: 1,
 		speed: 1,
@@ -302,6 +305,8 @@ export function ChartPreview({
 	const dragging = useRef(false);
 	const autoplay = useRef(false);
 	const shown = useRef({ sec: -1, dur: -1, bar: -1 });
+	const comboEl = useRef<HTMLSpanElement | null>(null);
+	const comboNow = useRef(0);
 	const fullscreen = useFullscreen(box);
 	const poster = level?.source.cover ?? cover;
 
@@ -339,6 +344,7 @@ export function ChartPreview({
 
 	useEffect(() => {
 		if (readLocal(CHORD_KEY) === "1") setChords(true);
+		if (readLocal(COMBO_KEY) === "0") setComboOn(false);
 		if (readLocal(NOISE_KEY) === "0") setNoise(false);
 		if (readLocal(FIRSTPLAY_KEY) === "1") setFirstOn(true);
 		const saved = storedNumber(VOLUME_KEY, 0, VOLUME_MAX);
@@ -352,6 +358,11 @@ export function ChartPreview({
 		settings.current.chords = chords;
 		player.current?.setChordColors(chords);
 	}, [chords]);
+
+	useEffect(() => {
+		settings.current.combo = comboOn;
+		player.current?.setCombo(comboOn);
+	}, [comboOn]);
 
 	useEffect(() => {
 		settings.current.noise = noise;
@@ -444,6 +455,32 @@ export function ChartPreview({
 		}
 	}, []);
 
+	const paintCombo = useCallback(() => {
+		const el = comboEl.current;
+		if (!el) return;
+		const n = comboNow.current;
+		const show = n >= COMBO_MIN;
+		el.toggleAttribute("data-show", show);
+		const count = el.firstElementChild;
+		if (show && count) count.textContent = String(n);
+	}, []);
+
+	const comboRef = useCallback(
+		(el: HTMLSpanElement | null) => {
+			comboEl.current = el;
+			paintCombo();
+		},
+		[paintCombo],
+	);
+
+	const onCombo = useCallback(
+		(n: number) => {
+			comboNow.current = n;
+			paintCombo();
+		},
+		[paintCombo],
+	);
+
 	const applyLink = useCallback((p: ChartPlayer) => {
 		const want = linkedRef.current;
 		if (!want) return;
@@ -493,6 +530,7 @@ export function ChartPreview({
 				onTime,
 				onPlaying: setPlaying,
 				onAudio,
+				onCombo,
 			});
 			const s = settings.current;
 			p.setHitVolume(s.hit);
@@ -500,6 +538,7 @@ export function ChartPreview({
 				p.setHitMix(k, v);
 			});
 			p.setChordColors(s.chords);
+			p.setCombo(s.combo);
 			p.setSpeed(s.speed);
 			p.setNoise(s.noise);
 			p.setNoteScale(s.size);
@@ -705,11 +744,13 @@ export function ChartPreview({
 		setMuted(false);
 		setMix(DEFAULT_MIX);
 		setChords(false);
+		setComboOn(true);
 		setNoise(true);
 		setNoteSize(1);
 		writeLocal(VOLUME_KEY, "1");
 		writeLocal(MIX_KEY, DEFAULT_MIX.join(","));
 		writeLocal(CHORD_KEY, "0");
+		writeLocal(COMBO_KEY, "1");
 		writeLocal(NOISE_KEY, "1");
 		writeLocal(SIZE_KEY, "1");
 	};
@@ -888,6 +929,12 @@ export function ChartPreview({
 					/>
 					{phase === "loading" || phase === "ready" ? (
 						<div className="cp-labels" aria-hidden="true">
+							{comboOn && !fxActive ? (
+								<span className="cp-combo" ref={comboRef}>
+									<span className="cp-combo-count" />
+									<span className="cp-combo-word">{COMBO_WORD}</span>
+								</span>
+							) : null}
 							{caption && !fxActive ? (
 								<span className="cp-caption">
 									<span className="cp-caption-title">{caption.title}</span>
@@ -1360,6 +1407,21 @@ export function ChartPreview({
 							<span>
 								{t.chordColors}
 								<small>{t.chordColorsHint}</small>
+							</span>
+						</label>
+						<label className="cp-check">
+							<input
+								type="checkbox"
+								checked={comboOn}
+								onChange={(event) => {
+									const next = event.currentTarget.checked;
+									setComboOn(next);
+									writeLocal(COMBO_KEY, next ? "1" : "0");
+								}}
+							/>
+							<span>
+								{t.combo}
+								<small>{t.comboHint}</small>
 							</span>
 						</label>
 						{hasNoise ? (

@@ -2,6 +2,7 @@ import { evictOldest } from "@/phi/lib/lru";
 import { AreaBuilder } from "./areas";
 import { AudioEngine, fxLimit, PlayPlan } from "./audio";
 import { type CompiledChart, withoutNotes } from "./chart";
+import { comboAt, judgeTimes } from "./combo";
 import { noiseSpans, noteWeights, type Span } from "./density";
 import type { FirstPlayBundle, FirstPlayEngine } from "./firstplay/engine";
 import type { FirstPlaySource } from "./firstplay/types";
@@ -19,6 +20,7 @@ export type PlayerEvents = {
 	onTime: (pos: number, duration: number) => void;
 	onPlaying: (playing: boolean) => void;
 	onAudio: (state: AudioState) => void;
+	onCombo?: (combo: number) => void;
 };
 
 export type PlayerSource = { chart: string; pack: boolean; music?: string };
@@ -26,6 +28,7 @@ export type PlayerSource = { chart: string; pack: boolean; music?: string };
 const DECODED_KEPT = 1;
 
 const EMPTY = new Float32Array(0);
+const NO_LAYERS = { lines: 0, notes: 0 };
 const TAIL = 2;
 const SCALES = [1, 0.8, 0.65, 0.5];
 
@@ -72,6 +75,9 @@ export class ChartPlayer {
 	private fxModule: typeof import("./firstplay/engine") | null = null;
 	private plan: PlayPlan | null = null;
 	private lead = 0;
+	private judged: Float64Array = new Float64Array(0);
+	private comboOn = false;
+	private comboShown = -1;
 
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
@@ -306,6 +312,7 @@ export class ChartPlayer {
 
 	private showChart(chart: CompiledChart) {
 		this.chart = chart;
+		this.judged = judgeTimes(chart);
 		this.frame = new FrameBuilder(chart);
 		this.frame.chordColors = this.chordColors;
 		this.frame.noteScale = this.noteScale;
@@ -368,6 +375,7 @@ export class ChartPlayer {
 			chordColors: this.chordColors,
 			noise: this.noise,
 			noteScale: this.noteScale,
+			combo: this.comboOn,
 			firstPlay:
 				this.fxMake && this.plan
 					? { lead: this.lead, plan: this.plan, create: this.fxMake }
@@ -438,6 +446,11 @@ export class ChartPlayer {
 
 	setNoise(on: boolean) {
 		this.noise = on;
+		this.request();
+	}
+
+	setCombo(on: boolean) {
+		this.comboOn = on;
 		this.request();
 	}
 
@@ -530,14 +543,22 @@ export class ChartPlayer {
 		}
 		if (frame) frame.fxUntil = fxLimit(this.plan, raw);
 		const count = chart && frame ? frame.build(t) : 0;
-		const split = frame ? frame.stats.lines + frame.stats.notes : 0;
 		const shown = areas && this.noise ? areas.build(t) : 0;
 		const af = this.areaFrame;
 		if (af) af.time = t;
+		const combo =
+			chart && this.comboOn
+				? comboAt(this.judged, raw, this.plan?.hitLimit)
+				: 0;
+		this.renderer.setCombo(combo);
+		if (combo !== this.comboShown) {
+			this.comboShown = combo;
+			this.events.onCombo?.(combo);
+		}
 		this.renderer.draw(
 			frame ? frame.data : EMPTY,
 			count,
-			split,
+			frame ? frame.stats : NO_LAYERS,
 			af && shown ? af : undefined,
 		);
 	}

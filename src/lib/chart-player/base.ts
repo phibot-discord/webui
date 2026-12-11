@@ -2,6 +2,10 @@ export const ASPECT = 16 / 9;
 
 export const WATERMARK = "Rendered by PhiBot";
 
+export const COMBO_MIN = 3;
+
+export const COMBO_WORD = "COMBO";
+
 export function lastAtOrBefore(
 	keys: Float64Array,
 	lo: number,

@@ -737,6 +737,9 @@ export const toolsJa: ToolsMessages = {
 		chordColors: "同時押しを色分け",
 		chordColorsHint:
 			"同時押しが近接している場合や 3 ノーツ以上の場合に、それぞれの同時押しに別の発光色をつけます。",
+		combo: "コンボ数",
+		comboHint:
+			"プレイヤー上部と書き出した動画に現在のコンボ数を表示します。ホールドは終点で加算されます。",
 		fullscreen: "全画面",
 		exitFullscreen: "全画面を終了",
 		canvas: "{title} {level} 譜面のプレビュー",

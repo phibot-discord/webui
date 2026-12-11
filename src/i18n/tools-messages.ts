@@ -612,6 +612,8 @@ export type ToolsMessages = {
 		close: string;
 		chordColors: string;
 		chordColorsHint: string;
+		combo: string;
+		comboHint: string;
 		speed: string;
 		video: string;
 		videoHint: string;
@@ -1669,6 +1671,9 @@ export const toolsEn: ToolsMessages = {
 		chordColors: "Color chords",
 		chordColorsHint:
 			"Give each chord its own glow color when chords sit close together or have three or more notes.",
+		combo: "Combo counter",
+		comboHint:
+			"Show the running combo at the top of the player and in exported videos. Holds count when they end.",
 		fullscreen: "Full screen",
 		exitFullscreen: "Exit full screen",
 		canvas: "{title} {level} chart preview",

@@ -1,6 +1,6 @@
 import type { AreaCounts } from "./areas";
 import { DISABLED_LEVEL } from "./areas";
-import { ASPECT, WATERMARK } from "./base";
+import { ASPECT, COMBO_MIN, COMBO_WORD, WATERMARK } from "./base";
 import { FX_LIFE } from "./chart";
 import type { NoteSkin, SkinHit, SkinNotes } from "./firstplay/engine";
 import {
@@ -248,6 +248,14 @@ type TextRun = { text: string; weight: number; alpha: number };
 type Label = { tex: WebGLTexture; w: number; h: number };
 
 const TEXT_LINE = 1.5;
+const TEXT_FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const COMBO_TOP = 0.02;
+const COMBO_PX = 0.06;
+const COMBO_LINE = 1.2;
+const COMBO_WORD_H = 0.03;
+const COMBO_ALPHA = 0.95;
+
+type Digits = Label & { cell: number; advance: number };
 
 function textCanvas(
 	runs: TextRun[],
@@ -257,8 +265,7 @@ function textCanvas(
 	const c = document.createElement("canvas");
 	const g = c.getContext("2d");
 	if (!g) return null;
-	const font = (px: number, weight: number) =>
-		`${weight} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+	const font = (px: number, weight: number) => `${weight} ${px}px ${TEXT_FONT}`;
 	const base = height / TEXT_LINE;
 	const widths = runs.map((r) => {
 		g.font = font(base, r.weight);
@@ -283,6 +290,36 @@ function textCanvas(
 		x += widths[i]! * k + px * 0.45;
 	});
 	return c;
+}
+
+function digitStrip(
+	px: number,
+): { canvas: HTMLCanvasElement; cell: number; advance: number } | null {
+	const c = document.createElement("canvas");
+	const g = c.getContext("2d");
+	if (!g) return null;
+	const font = `700 ${px}px ${TEXT_FONT}`;
+	g.font = font;
+	let widest = 0;
+	for (let d = 0; d < 10; d++) {
+		widest = Math.max(widest, g.measureText(String(d)).width);
+	}
+	const shadow = Math.max(1, Math.round(px * 0.047));
+	const cell = Math.ceil(widest + shadow) + 2;
+	c.width = cell * 10;
+	c.height = Math.max(1, Math.round(px * COMBO_LINE));
+	g.font = font;
+	g.textAlign = "center";
+	g.textBaseline = "middle";
+	const y = c.height / 2;
+	for (let d = 0; d < 10; d++) {
+		const x = d * cell + (cell - shadow) / 2;
+		g.fillStyle = "rgba(0, 0, 0, 0.6)";
+		g.fillText(String(d), x + shadow, y + shadow);
+		g.fillStyle = "#ffffff";
+		g.fillText(String(d), x, y);
+	}
+	return { canvas: c, cell, advance: Math.ceil(widest) };
 }
 
 function labelTexture(
@@ -612,6 +649,8 @@ type Res = {
 	skin: SkinRes | null;
 	mark: Label | null;
 	caption: Label | null;
+	digits: Digits | null;
+	comboWord: Label | null;
 	labelsFor: number;
 	uScale: WebGLUniformLocation | null;
 	uPx: WebGLUniformLocation | null;
@@ -651,6 +690,8 @@ export interface SceneFx {
 	restore(): void;
 	skin?(): NoteSkin | null;
 }
+
+export type Layers = { lines: number; notes: number };
 
 export type AreaFrame = {
 	data: Float32Array;
@@ -722,6 +763,7 @@ export class ChartRenderer {
 	private res: Res | null = null;
 	private backdrop: Backdrop | null = null;
 	private captionText: CaptionText | null = null;
+	private comboCount = 0;
 	private noteScale = 1;
 	private lost = false;
 	private fx: SceneFx | null = null;
@@ -867,6 +909,8 @@ export class ChartRenderer {
 			skin: null,
 			mark: null,
 			caption: null,
+			digits: null,
+			comboWord: null,
 			labelsFor: -1,
 			uScale: gl.getUniformLocation(notes, "u_scale"),
 			uPx: gl.getUniformLocation(notes, "u_px"),
@@ -909,13 +953,18 @@ export class ChartRenderer {
 		this.noteScale = scale;
 	}
 
-	draw(data: Float32Array, count: number, split: number, areas?: AreaFrame) {
+	setCombo(count: number) {
+		this.comboCount = count;
+	}
+
+	draw(data: Float32Array, count: number, layers: Layers, areas?: AreaFrame) {
 		const res = this.res;
 		if (!res || this.lost) return;
 		if (this.fx) {
-			this.drawFx(res, this.fx, data, count, split, areas);
+			this.drawFx(res, this.fx, data, count, layers, areas);
 			return;
 		}
+		const split = layers.lines + layers.notes;
 		const gl = this.gl;
 		const cw = this.canvas.width;
 		const ch = this.canvas.height;
@@ -928,7 +977,9 @@ export class ChartRenderer {
 		const x = Math.floor((cw - w) / 2);
 		const y = Math.floor((ch - h) / 2);
 		this.upload(res, data, count);
-		const fields = areas?.counts.total ? this.fields(res, areas, split) : null;
+		const fields = areas?.counts.total
+			? this.fields(res, areas, layers.lines)
+			: null;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		gl.viewport(0, 0, cw, ch);
 		gl.clearColor(0, 0, 0, 1);
@@ -953,11 +1004,12 @@ export class ChartRenderer {
 		fx: SceneFx,
 		data: Float32Array,
 		count: number,
-		split: number,
+		layers: Layers,
 		areas?: AreaFrame,
 	) {
 		const gl = this.gl;
 		const { w, h, x, y } = this.viewSize();
+		const split = layers.lines + layers.notes;
 		this.alpha = fx.notes;
 		this.dim = fx.backdrop;
 		this.black = fx.black;
@@ -965,7 +1017,7 @@ export class ChartRenderer {
 		try {
 			this.upload(res, data, count);
 			const fields = areas?.counts.total
-				? this.fields(res, areas, split)
+				? this.fields(res, areas, layers.lines)
 				: null;
 			const full = this.full(res, w, h);
 			const inner: FxTarget = { fb: full.fb, x: 0, y: 0, w, h };
@@ -1024,14 +1076,14 @@ export class ChartRenderer {
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count * STRIDE);
 	}
 
-	private fields(res: Res, areas: AreaFrame, split: number): Float32Array {
+	private fields(res: Res, areas: AreaFrame, lines: number): Float32Array {
 		const gl = this.gl;
 		const tg = res.targets ?? this.makeTargets(res);
 		if (!res.noiseTex) res.noiseTex = noiseTexture(gl);
 		const box = areaBounds(areas, this.box);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, tg.scene.fb);
 		gl.viewport(0, 0, SCENE_W, SCENE_H);
-		this.scene(res, split, SCENE_W, null);
+		this.scene(res, lines, SCENE_W, null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, tg.mask.fb);
 		gl.viewport(0, 0, MASK_W, MASK_H);
 		gl.clearColor(0, 0, 0, 0);
@@ -1132,7 +1184,8 @@ export class ChartRenderer {
 		if (res.labelsFor !== h) this.makeLabels(res, w, h);
 		const mark = parts & 2 ? res.mark : null;
 		const caption = parts & 1 && fade > 0 ? res.caption : null;
-		if (!mark && !caption) return;
+		const combo = parts & 1 && fade > 0 && this.comboCount >= COMBO_MIN;
+		if (!mark && !caption && !combo) return;
 		const margin = Math.round(h * 0.02);
 		// biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
 		gl.useProgram(res.wm);
@@ -1151,6 +1204,7 @@ export class ChartRenderer {
 				0.92 * Math.min(fade, 1),
 			);
 		}
+		if (combo) this.combo(res, x, y, w, h, COMBO_ALPHA * Math.min(fade, 1));
 		gl.bindVertexArray(null);
 		gl.viewport(x, y, w, h);
 	}
@@ -1159,8 +1213,12 @@ export class ChartRenderer {
 		const gl = this.gl;
 		if (res.mark) gl.deleteTexture(res.mark.tex);
 		if (res.caption) gl.deleteTexture(res.caption.tex);
+		if (res.digits) gl.deleteTexture(res.digits.tex);
+		if (res.comboWord) gl.deleteTexture(res.comboWord.tex);
 		res.mark = null;
 		res.caption = null;
+		res.digits = null;
+		res.comboWord = null;
 		res.labelsFor = h;
 		const mark = textCanvas(
 			[{ text: WATERMARK, weight: 600, alpha: 1 }],
@@ -1168,12 +1226,62 @@ export class ChartRenderer {
 			w * 0.4,
 		);
 		if (mark) res.mark = labelTexture(gl, mark);
+		const strip = digitStrip(Math.max(12, Math.round(h * COMBO_PX)));
+		if (strip) {
+			res.digits = {
+				...labelTexture(gl, strip.canvas),
+				cell: strip.cell,
+				advance: strip.advance,
+			};
+		}
+		const word = textCanvas(
+			[{ text: COMBO_WORD, weight: 600, alpha: 1 }],
+			Math.max(8, Math.round(h * COMBO_WORD_H)),
+			w * 0.4,
+		);
+		if (word) res.comboWord = labelTexture(gl, word);
 		const text = this.captionText;
 		if (!text) return;
 		const runs: TextRun[] = [{ text: text.title, weight: 600, alpha: 1 }];
 		if (text.level) runs.push({ text: text.level, weight: 500, alpha: 0.78 });
 		const cap = textCanvas(runs, Math.max(10, Math.round(h * 0.046)), w * 0.6);
 		if (cap) res.caption = labelTexture(gl, cap);
+	}
+
+	private combo(
+		res: Res,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		alpha: number,
+	) {
+		const digits = res.digits;
+		if (!digits) return;
+		const gl = this.gl;
+		const text = String(this.comboCount);
+		const dy = y + h - Math.round(h * COMBO_TOP) - digits.h;
+		const wide = (text.length - 1) * digits.advance + digits.cell;
+		let dx = x + Math.round((w - wide) / 2);
+		gl.uniform1f(res.uWmAlpha, alpha);
+		gl.bindTexture(gl.TEXTURE_2D, digits.tex);
+		for (let i = 0; i < text.length; i++) {
+			gl.uniform4f(res.uWmUv, (text.charCodeAt(i) - 48) / 10, 0, 0.1, 1);
+			gl.viewport(dx, dy, digits.cell, digits.h);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			dx += digits.advance;
+		}
+		gl.uniform4f(res.uWmUv, 0, 0, 1, 1);
+		const word = res.comboWord;
+		if (word) {
+			this.label(
+				res,
+				word,
+				x + Math.round((w - word.w) / 2),
+				dy - word.h,
+				alpha * 0.85,
+			);
+		}
 	}
 
 	private label(res: Res, label: Label, lx: number, ly: number, alpha: number) {

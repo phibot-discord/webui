@@ -711,6 +711,8 @@ export const toolsZh: ToolsMessages = {
 		noiseHint: "显示谱面的噪域，即游戏中屏蔽触摸的红色区域。",
 		chordColors: "多押分色",
 		chordColorsHint: "相邻的多押或三押及以上的多押，各用不同颜色的光晕区分。",
+		combo: "连击数",
+		comboHint: "在播放器顶部和导出的视频中显示当前连击数，长条在结束时计入。",
 		fullscreen: "全屏",
 		exitFullscreen: "退出全屏",
 		canvas: "{title} {level} 谱面预览",

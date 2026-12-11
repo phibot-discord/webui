@@ -19,6 +19,7 @@ import {
 	schedulePlan,
 } from "./audio";
 import type { CompiledChart } from "./chart";
+import { comboAt, judgeTimes } from "./combo";
 import { FrameBuilder } from "./frame";
 import {
 	type AreaFrame,
@@ -52,6 +53,7 @@ export type ExportJob = {
 	chordColors: boolean;
 	noise: boolean;
 	noteScale: number;
+	combo: boolean;
 	firstPlay?: ExportFirstPlay | null;
 	width: number;
 	height: number;
@@ -146,6 +148,7 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 	const fp = job.firstPlay ?? null;
 	let fx: ExportFx | null = null;
 	const frame = new FrameBuilder(job.chart);
+	const judged = judgeTimes(job.chart);
 	frame.chordColors = job.chordColors;
 	frame.noteScale = job.noteScale;
 	const areas =
@@ -188,12 +191,10 @@ export async function exportVideo(job: ExportJob): Promise<Blob> {
 			const n = frame.build(t);
 			const shown = areas ? areas.build(t) : 0;
 			if (af) af.time = t;
-			renderer.draw(
-				frame.data,
-				n,
-				frame.stats.lines + frame.stats.notes,
-				af && shown ? af : undefined,
+			renderer.setCombo(
+				job.combo ? comboAt(judged, raw, fp?.plan.hitLimit) : 0,
 			);
+			renderer.draw(frame.data, n, frame.stats, af && shown ? af : undefined);
 			await video.add(pos, 1 / job.fps);
 			if (i % 15 === 0) job.onProgress(i / total);
 		}

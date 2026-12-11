@@ -2,6 +2,31 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-11",
+		sections: [
+			{
+				heading: {
+					en: "Chart preview",
+					zh: "谱面预览",
+					ja: "譜面プレビュー",
+				},
+				items: [
+					{
+						en: "The chart preview now shows a combo counter at the top of the player, counting each note as it is hit, and it is included in exported videos. You can turn it off with Combo counter in the player settings.",
+						zh: "谱面预览现在会在播放器顶部显示连击数，每个音符被击打时计入，导出的视频中也会显示。可在播放器设置中关闭「连击数」。",
+						ja: "譜面プレビューのプレイヤー上部にコンボ数が表示されるようになりました。ノーツを処理するたびに加算され、書き出した動画にも表示されます。プレイヤー設定の「コンボ数」でオフにできます。",
+						href: "/songs/DistortedFate-Sakuzyo#song-preview",
+					},
+					{
+						en: "Notes passing under a noise field no longer change color (a blue note could turn yellow or purple); the field now only dims them.",
+						zh: "音符从噪域下方经过时不再变色（蓝色音符可能会变成黄色或紫色），噪域现在只会让音符变暗。",
+						ja: "ノイズ領域の下を通過するノーツの色が変わらなくなりました（青いノーツが黄色や紫に見えることがありました）。領域はノーツを暗く見せるだけになります。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-10",
 		sections: [
 			{
