@@ -8,8 +8,8 @@ import { UnbindButton } from "@/components/UnbindButton";
 import { getMessages, localeHref } from "@/i18n/server";
 import { phiraProfileUrl } from "@/lib/phira-account";
 import {
-	buildCommunityOfflineItems,
-	type CommunityOfflineItem,
+	buildCommunityManualItems,
+	type CommunityManualItem,
 	type CommunitySnapshot,
 	computeCommunityPool,
 	type PhiraCommunityKind,
@@ -47,7 +47,7 @@ export type LoadedCommunityDesk =
 			needsSync: boolean;
 			catalog: SuonasiCatalog;
 			snapshot: CommunitySnapshot | null;
-			offlineItems: CommunityOfflineItem[];
+			manualItems: CommunityManualItem[];
 			onlineChartCount: number;
 	  }
 	| {
@@ -111,12 +111,13 @@ export async function loadCommunityCardDesk(
 
 	const catalog = catalogRes as SuonasiCatalog;
 	const chartById = new Map(catalog.charts.map((c) => [c.id, c]));
-	const offlineItems = buildCommunityOfflineItems(
+	const manualItems = buildCommunityManualItems(
 		catalog,
 		bind.phiraId,
 		manual,
-		snapshot?.suonasiManuals,
+		snapshot,
 	).map((item) => {
+		if (item.online) return item;
 		const rawCover = chartById.get(item.id)?.coverUrl;
 		const legacyStem = suonasiLegacyCoverStem(rawCover);
 		if (legacyStem) {
@@ -139,7 +140,7 @@ export async function loadCommunityCardDesk(
 		needsSync: snapshot === null,
 		catalog,
 		snapshot,
-		offlineItems,
+		manualItems,
 		onlineChartCount,
 		desk: {
 			switcher: <GameSwitch active="community" kind={kind} />,

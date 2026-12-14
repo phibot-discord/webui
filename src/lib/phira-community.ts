@@ -9,6 +9,7 @@ import {
 	phiraRecordRks,
 	phiraRoundDifficulty,
 } from "@/lib/phira-account";
+import { recordBeats } from "@/phi/lib/manual-score";
 import { rksGoal, roundUp } from "@/phi/lib/targets";
 
 export const PHIRA_COMMUNITY_KINDS = ["b30", "x30", "fc30"] as const;
@@ -74,18 +75,19 @@ export type CommunitySnapshot = {
 	rev: string;
 };
 
-export type CommunityOfflineItem = {
+export type CommunityManualItem = {
 	id: string;
 	name: string;
 	difficulty: number;
 	badge: string;
 	rank: PhiraRank;
+	online: boolean;
 	hasCover: boolean;
 	hasPack: boolean;
 	coverSrc?: string;
-	score?: number;
-	accuracy?: number;
-	source?: "local" | "suonasi";
+	synced?: { score: number; accuracy: number; from: "phira" | "suonasi" };
+	edit?: { score: number; accuracy: number };
+	hidden?: true;
 };
 
 export type CommunityPlayEntry = {
@@ -228,64 +230,153 @@ export function normalizeManualScore(input: {
 	return { score, accuracy: roundedAcc };
 }
 
-export function effectiveManualForChart(
+export type CommunityScoreValue = { score: number; accuracy: number };
+
+export type CommunitySyncedScore = CommunityScoreValue & {
+	from: "phira" | "suonasi";
+};
+
+export type CommunityScoreSource = "local" | "phira" | "suonasi";
+
+export function communitySyncedScore(
+	chart: Pick<SuonasiChart, "id" | "isOffline">,
+	snapshot:
+		| Pick<CommunitySnapshot, "onlineRecords" | "suonasiManuals">
+		| null
+		| undefined,
+): CommunitySyncedScore | undefined {
+	if (!snapshot) return undefined;
+	if (chart.isOffline) {
+		const imported = snapshot.suonasiManuals?.[chart.id];
+		return imported
+			? {
+					score: imported.score,
+					accuracy: imported.accuracy,
+					from: "suonasi",
+				}
+			: undefined;
+	}
+	const rec = snapshot.onlineRecords?.[chart.id];
+	return rec
+		? {
+				score: Math.round(rec.score),
+				accuracy: phiraAccPercent(rec.accuracy),
+				from: "phira",
+			}
+		: undefined;
+}
+
+export function beatsSyncedScore(
+	local: CommunityScoreValue,
+	synced: CommunityScoreValue | undefined,
+): boolean {
+	if (!synced) return true;
+	return recordBeats(
+		{ acc: local.accuracy, score: local.score },
+		{ acc: synced.accuracy, score: synced.score },
+	);
+}
+
+export function localCommunityScore(
 	chartId: string,
 	phiraId: number,
 	manualStore: CommunityManualStore | null | undefined,
-	suonasiManuals: Record<string, CommunitySuonasiManual> | undefined,
-): { score: number; accuracy: number; source: "local" | "suonasi" } | null {
-	if (manualStore && manualStore.phiraId === phiraId) {
-		if (Object.hasOwn(manualStore.scores, chartId)) {
-			const entry = manualStore.scores[chartId];
-			if (!entry) return null;
-			return {
-				score: entry.score,
-				accuracy: entry.accuracy,
-				source: "local",
-			};
-		}
+): CommunityManualScore | null | undefined {
+	if (!manualStore || manualStore.phiraId !== phiraId) return undefined;
+	if (!Object.hasOwn(manualStore.scores, chartId)) return undefined;
+	return manualStore.scores[chartId] ?? null;
+}
+
+export function effectiveScoreForChart(
+	chart: Pick<SuonasiChart, "id" | "isOffline">,
+	phiraId: number,
+	manualStore: CommunityManualStore | null | undefined,
+	snapshot:
+		| Pick<CommunitySnapshot, "onlineRecords" | "suonasiManuals">
+		| null
+		| undefined,
+): (CommunityScoreValue & { source: CommunityScoreSource }) | null {
+	const local = localCommunityScore(chart.id, phiraId, manualStore);
+	const synced = communitySyncedScore(chart, snapshot);
+	if (local === null && chart.isOffline) return null;
+	if (local && beatsSyncedScore(local, synced)) {
+		return { score: local.score, accuracy: local.accuracy, source: "local" };
 	}
-	const imported = suonasiManuals?.[chartId];
-	if (!imported) return null;
+	if (!synced) return null;
 	return {
-		score: imported.score,
-		accuracy: imported.accuracy,
-		source: "suonasi",
+		score: synced.score,
+		accuracy: synced.accuracy,
+		source: synced.from,
 	};
 }
 
-export function buildCommunityOfflineItems(
+export function pruneCommunityScores(
+	catalog: SuonasiCatalog,
+	snapshot:
+		| Pick<CommunitySnapshot, "onlineRecords" | "suonasiManuals">
+		| null
+		| undefined,
+	scores: Record<string, CommunityManualScore | null>,
+): { scores: Record<string, CommunityManualScore | null>; removed: string[] } {
+	const charts = new Map(catalog.charts.map((c) => [c.id, c]));
+	const out: Record<string, CommunityManualScore | null> = {};
+	const removed: string[] = [];
+	for (const [id, val] of Object.entries(scores)) {
+		const chart = charts.get(id);
+		if (!chart) {
+			out[id] = val;
+			continue;
+		}
+		const synced = communitySyncedScore(chart, snapshot);
+		if (val === null) {
+			if (!snapshot || (chart.isOffline && synced)) out[id] = null;
+			else removed.push(id);
+			continue;
+		}
+		if (snapshot && !beatsSyncedScore(val, synced)) {
+			removed.push(id);
+			continue;
+		}
+		out[id] = val;
+	}
+	return { scores: out, removed };
+}
+
+export function buildCommunityManualItems(
 	catalog: SuonasiCatalog,
 	phiraId: number,
 	manualStore: CommunityManualStore | null | undefined,
-	suonasiManuals: Record<string, CommunitySuonasiManual> | undefined,
-): CommunityOfflineItem[] {
+	snapshot: CommunitySnapshot | null | undefined,
+): CommunityManualItem[] {
 	return catalog.charts
-		.filter((c) => c.isOffline && c.difficulty != null && c.difficulty > 0)
+		.filter((c) => c.difficulty != null && c.difficulty > 0)
 		.map((c) => {
-			const eff = effectiveManualForChart(
-				c.id,
-				phiraId,
-				manualStore,
-				suonasiManuals,
-			);
-			const hasPack = suonasiOfflineCoverPath(c.coverUrl) !== null;
-			return {
+			const synced = communitySyncedScore(c, snapshot);
+			const local = localCommunityScore(c.id, phiraId, manualStore);
+			const hasPack =
+				c.isOffline && suonasiOfflineCoverPath(c.coverUrl) !== null;
+			const item: CommunityManualItem = {
 				id: c.id,
 				name: c.name,
 				difficulty: phiraRoundDifficulty(c.difficulty ?? 0),
 				badge: c.badge.replace(/[\r\n]+/g, " ").trim(),
-				rank: parseCommunityRank(c.badge),
-				hasCover: hasPack || suonasiLegacyCoverStem(c.coverUrl) !== null,
+				rank: parseCommunityRank(
+					c.badge,
+					c.isOffline ? undefined : snapshot?.onlineCharts[c.id]?.level,
+				),
+				online: !c.isOffline,
+				hasCover:
+					c.isOffline &&
+					(hasPack || suonasiLegacyCoverStem(c.coverUrl) !== null),
 				hasPack,
-				...(eff
-					? {
-							score: eff.score,
-							accuracy: eff.accuracy,
-							source: eff.source,
-						}
-					: {}),
 			};
+			if (synced) item.synced = synced;
+			if (local && beatsSyncedScore(local, synced)) {
+				item.edit = { score: local.score, accuracy: local.accuracy };
+			} else if (local === null && c.isOffline && synced) {
+				item.hidden = true;
+			}
+			return item;
 		})
 		.sort(
 			(a, b) =>
@@ -304,57 +395,64 @@ export function resolveCommunityEntries(
 	for (const chart of catalog.charts) {
 		const diff = phiraRoundDifficulty(chart.difficulty ?? 0);
 		if (!(diff > 0)) continue;
+		const picked = effectiveScoreForChart(
+			chart,
+			snapshot.user.id,
+			manualStore,
+			snapshot,
+		);
+		if (!picked) continue;
+		const phiraChart = chart.isOffline
+			? undefined
+			: snapshot.onlineCharts[chart.id];
+		const rank = parseCommunityRank(chart.badge, phiraChart?.level);
 
-		if (!chart.isOffline) {
-			const rec = snapshot.onlineRecords[chart.id];
-			if (!rec) continue;
-			const phiraChart = snapshot.onlineCharts[chart.id];
+		if (picked.source === "phira") {
+			const rec = snapshot.onlineRecords[chart.id]!;
 			const acc = phiraAccPercent(rec.accuracy);
 			const score = Math.round(rec.score);
 			const isPhi = score >= 1_000_000 || acc >= 100;
-			const rks = phiraRecordRks(acc, diff);
 			out.push({
 				chart,
 				phiraChart,
 				phiraRecord: rec,
 				source: "phira",
-				rank: parseCommunityRank(chart.badge, phiraChart?.level),
+				rank,
 				difficulty: diff,
 				score,
 				acc,
 				fullCombo: Boolean(rec.fullCombo),
 				isPhi,
 				rating: phiraRating(score, Boolean(rec.fullCombo)),
-				rks,
+				rks: phiraRecordRks(acc, diff),
 			});
 			continue;
 		}
 
-		const manual = effectiveManualForChart(
-			chart.id,
-			snapshot.user.id,
-			manualStore,
-			snapshot.suonasiManuals,
-		);
-		if (!manual) continue;
-		const acc = Math.max(0, Math.min(100, manual.accuracy));
-		const score = Math.max(0, Math.min(1_000_000, Math.round(manual.score)));
+		const acc = Math.max(0, Math.min(100, picked.accuracy));
+		const score = Math.max(0, Math.min(1_000_000, Math.round(picked.score)));
 		const isPhi = score >= 1_000_000 || acc >= 100;
-		const rks = phiraRecordRks(acc, diff);
 		out.push({
 			chart,
+			...(phiraChart ? { phiraChart } : {}),
 			source: "manual",
-			rank: parseCommunityRank(chart.badge),
+			rank,
 			difficulty: diff,
 			score,
 			acc,
 			fullCombo: isPhi,
 			isPhi,
 			rating: phiraRating(score, isPhi),
-			rks,
+			rks: phiraRecordRks(acc, diff),
 		});
 	}
 	return out;
+}
+
+export function usesHandEnteredScores(
+	entries: readonly CommunityPlayEntry[],
+): boolean {
+	return entries.some((e) => e.source === "manual");
 }
 
 function accForTargetRks(targetRks: number, difficulty: number): number {

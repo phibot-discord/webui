@@ -49,6 +49,7 @@ import {
 	writeCachedHeight,
 	writeCachedPng,
 } from "./cache";
+import { cardBadge } from "./card-badge";
 import {
 	CARD_DISPLAY,
 	cardCacheInput,
@@ -515,7 +516,7 @@ function renderOpts(
 		encoding: CARD_DISPLAY,
 		...inputs,
 		signal: prep.signal ? AbortSignal.any([prep.signal, timeout]) : timeout,
-		badge: saveSourceOf(prep.token) === "phibot",
+		badge: cardBadge(prep.token, prep.save, prep.locale),
 	};
 }
 

@@ -14,6 +14,7 @@ import {
 	snapshotR2Key,
 	storeRawCard,
 } from "@/server/cache";
+import { cardBadge } from "@/server/card-badge";
 import { cardLink } from "@/server/card-store";
 import { chartCatalog } from "@/server/charts";
 import { getHost } from "@/server/host";
@@ -184,7 +185,7 @@ export async function GET(request: Request) {
 						const img = await host.render(snap.id, snap.data, {
 							height: snap.height,
 							encoding: SNAP_ENCODING,
-							badge: saveSourceOf(bound.token) === "phibot",
+							badge: cardBadge(bound.token, bound.save, locale),
 							signal: AbortSignal.any([
 								sharedSignal,
 								AbortSignal.timeout(PAINT_MS),

@@ -47,6 +47,7 @@ import { persistCardReload } from "@/lib/save-refresh";
 import type { LevelKind } from "@/phi/lib/const";
 import {
 	chartRks,
+	editedRow,
 	estimateScore,
 	MANUAL_CHALLENGE_MAX_SUM,
 	MANUAL_CHALLENGE_MIN_SUM,
@@ -58,6 +59,10 @@ import {
 	manualRecordKey,
 	parseAcc,
 	rankingScoreOf,
+	recordBeats,
+	roundAcc,
+	SAVE_EDITS_MAX,
+	type SyncedRecord,
 	validChallengeRank,
 	validScore,
 } from "@/phi/lib/manual-score";
@@ -78,6 +83,8 @@ type Row = {
 
 type Field = "acc" | "score";
 
+type EditStatus = "added" | "same" | "edited" | "lower";
+
 function parseScore(raw: string): number | undefined | null {
 	if (raw === "") return null;
 	if (!/^\d{1,7}$/.test(raw)) return;
@@ -86,15 +93,52 @@ function parseScore(raw: string): number | undefined | null {
 	return validScore(n) ? n : undefined;
 }
 
-function rowsFrom(records: ManualRecord[]): Row[] {
-	return records.map((rec) => ({
+function rowFrom(rec: ManualRecord, known?: SyncedRecord): Row {
+	const acc = roundAcc(rec.acc);
+	return {
 		key: manualRecordKey(rec.id, rec.rank),
 		id: rec.id,
 		rank: rec.rank,
-		acc: String(rec.acc),
+		acc: String(acc),
 		score: rec.score != null ? String(rec.score) : "",
-		fc: rec.fc === true || rec.acc >= 100,
-	}));
+		fc: rec.fc === true || acc >= 100,
+		...(known?.song ? { song: known.song } : {}),
+		...(known ? { difficulty: known.difficulty } : {}),
+	};
+}
+
+function rowsFrom(records: ManualRecord[]): Row[] {
+	return records.map((rec) => rowFrom(rec));
+}
+
+function editRows(synced: SyncedRecord[], edits: ManualRecord[]): Row[] {
+	const byKey = new Map(edits.map((e) => [manualRecordKey(e.id, e.rank), e]));
+	const rows = synced.map((rec) => {
+		const key = manualRecordKey(rec.id, rec.rank);
+		const edit = byKey.get(key);
+		byKey.delete(key);
+		return rowFrom(edit ?? rec, rec);
+	});
+	return [...rowsFrom([...byKey.values()]), ...rows];
+}
+
+function editStatus(
+	base: ManualRecord | undefined,
+	acc: number,
+	score: number | null,
+	fc: boolean,
+): EditStatus {
+	if (!base) return "added";
+	const next = editedRow({ acc, score: score ?? undefined, fc });
+	const prev = { acc: base.acc, score: base.score ?? 0, fc: base.fc === true };
+	if (
+		Math.abs(acc - roundAcc(base.acc)) < 1e-6 &&
+		next.score === prev.score &&
+		next.fc === prev.fc
+	) {
+		return "same";
+	}
+	return recordBeats(next, prev) ? "edited" : "lower";
 }
 
 function fieldOf(
@@ -113,13 +157,26 @@ export function ManualScores({
 	initial,
 	defaultName,
 	avatars = [],
+	synced,
+	edits,
 }: {
 	initial: ManualSaveData | null;
 	defaultName: string;
 	avatars?: readonly string[];
+	synced?: SyncedRecord[];
+	edits?: ManualRecord[];
 }) {
 	const { m, locale } = useI18n();
 	const t = m.manual;
+	const editMode = synced !== undefined;
+	const syncedMap = useMemo(
+		() =>
+			synced
+				? new Map(synced.map((r) => [manualRecordKey(r.id, r.rank), r]))
+				: undefined,
+		[synced],
+	);
+	const hadEdits = Boolean(edits?.length);
 	const router = useRouter();
 	const nav = useRouteNavigation();
 	const catalog = useChartCatalog();
@@ -152,7 +209,7 @@ export function ManualScores({
 	const [filterText, setFilterText] = useState("");
 	const [filterLevel, setFilterLevel] = useState<FilterLevel>("ALL");
 	const [rows, setRows] = useState<Row[]>(() =>
-		rowsFrom(initial?.records ?? []),
+		synced ? editRows(synced, edits ?? []) : rowsFrom(initial?.records ?? []),
 	);
 	const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
 	const [submitted, setSubmitted] = useState(false);
@@ -186,6 +243,11 @@ export function ManualScores({
 				const acc = parseAcc(row.acc);
 				const score = parseScore(row.score);
 				const fc = row.fc || acc === 100;
+				const base = syncedMap?.get(row.key);
+				const status =
+					syncedMap && acc != null && score !== undefined
+						? editStatus(base, acc, score, fc)
+						: undefined;
 				return {
 					row,
 					index,
@@ -207,10 +269,16 @@ export function ManualScores({
 								? t.accRequired
 								: t.accInvalid,
 					scoreError: score === undefined ? t.scoreInvalid : undefined,
+					base,
+					status,
+					lowerError: status === "lower" ? t.editLower : undefined,
 				};
 			}),
-		[rows, list, t],
+		[rows, list, t, syncedMap],
 	);
+	const editCount = parsed.filter(
+		(p) => p.status === "added" || p.status === "edited",
+	).length;
 	const sorted = useMemo(
 		() =>
 			orderByConstant(
@@ -246,7 +314,9 @@ export function ManualScores({
 		const rank = challengeColor * 100 + sum;
 		return validChallengeRank(rank) ? rank : 0;
 	}, [challengeColor, challengeSum]);
-	const allValid = parsed.every((p) => !p.accError && !p.scoreError);
+	const allValid = parsed.every(
+		(p) => !p.accError && !p.scoreError && !p.lowerError,
+	);
 	const rks = parsed.every((p) => p.difficulty != null)
 		? rankingScoreOf(
 				parsed.flatMap((p) =>
@@ -254,7 +324,12 @@ export function ManualScores({
 				),
 			)
 		: undefined;
-	const full = rows.length >= MANUAL_MAX_RECORDS;
+	const full = editMode
+		? editCount >= SAVE_EDITS_MAX
+		: rows.length >= MANUAL_MAX_RECORDS;
+	const importMax = editMode
+		? rows.length + Math.max(0, SAVE_EDITS_MAX - editCount)
+		: MANUAL_MAX_RECORDS;
 
 	useEffect(() => {
 		const next = focusNext.current;
@@ -325,13 +400,13 @@ export function ManualScores({
 		setPreview({
 			file: file.name,
 			parsed: parsedFile,
-			summary: planImport(rows, parsedFile, known, MANUAL_MAX_RECORDS).summary,
+			summary: planImport(rows, parsedFile, known, importMax).summary,
 		});
 	}
 
 	function applyPreview() {
 		if (!preview || pending) return;
-		const plan = planImport(rows, preview.parsed, known, MANUAL_MAX_RECORDS);
+		const plan = planImport(rows, preview.parsed, known, importMax);
 		setRows(applyImport(rows, plan, rowOf));
 		setPreview(undefined);
 		setImportNote(
@@ -381,6 +456,13 @@ export function ManualScores({
 		setSaid(t.removed.replaceAll("{chart}", gone.chart));
 	}
 
+	function revert(key: string) {
+		const p = parsed.find((x) => x.row.key === key);
+		if (!p?.base) return;
+		patch(key, rowFrom(p.base, p.base));
+		setSaid(t.reverted.replaceAll("{chart}", p.chart));
+	}
+
 	function pickOrder(next: ManualOrder) {
 		setPickedOrder(next);
 		writeLocal(MANUAL_ORDER_KEY, next);
@@ -404,28 +486,28 @@ export function ManualScores({
 		if (pending) return;
 		if (!allValid) {
 			setSubmitted(true);
-			const bad = sorted.find((p) => p.accError || p.scoreError);
+			const bad = sorted.find(
+				(p) => p.accError || p.scoreError || p.lowerError,
+			);
 			if (bad) {
+				const field = bad.scoreError ? "score" : "acc";
 				const visible = displayed.some((p) => p.row.key === bad.row.key);
 				if (!visible) {
 					setFilterText("");
 					setFilterLevel("ALL");
-					focusNext.current = {
-						key: bad.row.key,
-						field: bad.accError ? "acc" : "score",
-					};
+					focusNext.current = { key: bad.row.key, field };
 				} else {
-					fieldOf(
-						listRef.current,
-						bad.row.key,
-						bad.accError ? "acc" : "score",
-					)?.focus();
+					fieldOf(listRef.current, bad.row.key, field)?.focus();
 				}
 			}
 			return;
 		}
 		setPending("save");
 		setError(undefined);
+		if (editMode) {
+			await saveEdits();
+			return;
+		}
 		try {
 			const records = parsed.map((p) => ({
 				id: p.row.id,
@@ -444,6 +526,37 @@ export function ManualScores({
 					avatar: avatar || undefined,
 					selfIntro: selfIntro.trim() || undefined,
 				}),
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as { error?: string };
+				setError(data.error || t.saveFailed);
+				return;
+			}
+			persistCardReload();
+			const next = localePath("/me/b30", locale);
+			if (!nav?.go(next)) router.push(next);
+		} catch {
+			setError(t.saveFailed);
+		} finally {
+			setPending(undefined);
+		}
+	}
+
+	async function saveEdits() {
+		try {
+			const records = parsed
+				.filter((p) => p.status === "added" || p.status === "edited")
+				.map((p) => ({
+					id: p.row.id,
+					rank: p.row.rank,
+					acc: p.acc,
+					score: p.score ?? undefined,
+					fc: p.fc || undefined,
+				}));
+			const res = await fetch("/api/me/edits", {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ records }),
 			});
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -480,14 +593,16 @@ export function ManualScores({
 		setPending("clear");
 		setError(undefined);
 		try {
-			const res = await fetch("/api/manual", { method: "DELETE" });
+			const res = await fetch(editMode ? "/api/me/edits" : "/api/manual", {
+				method: "DELETE",
+			});
 			if (!res.ok) {
 				setError(t.clearFailed);
 				setConfirmClear("back");
 				return;
 			}
 			persistCardReload();
-			const next = localePath("/me", locale);
+			const next = localePath(editMode ? "/me/b30" : "/me", locale);
 			if (!nav?.go(next)) router.push(next);
 		} catch {
 			setError(t.clearFailed);
@@ -499,22 +614,24 @@ export function ManualScores({
 
 	return (
 		<>
-			<h1>{t.title}</h1>
-			<p className="lede">{t.lede}</p>
-			<p className="manual-notice">{t.notice}</p>
+			<h1>{editMode ? t.editTitle : t.title}</h1>
+			<p className="lede">{editMode ? t.editLede : t.lede}</p>
+			<p className="manual-notice">{editMode ? t.editNotice : t.notice}</p>
 
 			<div className="manual-head">
-				<label className="field field-col">
-					<span className="field-label">{t.playerName}</span>
-					<input
-						type="text"
-						autoComplete="off"
-						maxLength={MANUAL_NAME_MAX}
-						value={name}
-						placeholder={t.playerNamePlaceholder}
-						onChange={(e) => setName(e.target.value)}
-					/>
-				</label>
+				{editMode ? null : (
+					<label className="field field-col">
+						<span className="field-label">{t.playerName}</span>
+						<input
+							type="text"
+							autoComplete="off"
+							maxLength={MANUAL_NAME_MAX}
+							value={name}
+							placeholder={t.playerNamePlaceholder}
+							onChange={(e) => setName(e.target.value)}
+						/>
+					</label>
+				)}
 				<div className="field field-col" ref={searchRef}>
 					<span className="field-label" id={addLabelId}>
 						{t.addChart}
@@ -531,85 +648,89 @@ export function ManualScores({
 					/>
 					{full ? (
 						<span className="field-hint">
-							{t.full.replaceAll("{n}", String(MANUAL_MAX_RECORDS))}
+							{editMode
+								? t.editFull.replaceAll("{n}", String(SAVE_EDITS_MAX))
+								: t.full.replaceAll("{n}", String(MANUAL_MAX_RECORDS))}
 						</span>
 					) : null}
 				</div>
 			</div>
 
-			<details
-				className="manual-profile"
-				open={Boolean(
-					initial?.challengeModeRank || initial?.avatar || initial?.selfIntro,
-				)}
-			>
-				<summary>{t.profileTitle}</summary>
-				<div className="manual-profile-grid">
-					<label className="field field-col">
-						<span className="field-label">{t.challengeColor}</span>
-						<select
-							className="input"
-							value={String(challengeColor)}
-							onChange={(e) => {
-								const next = Number(e.target.value);
-								setChallengeColor(next);
-								if (next > 0 && !challengeSum) setChallengeSum("45");
-							}}
-						>
-							<option value="0">{t.challengeNone}</option>
-							{[1, 2, 3, 4, 5].map((tier) => (
-								<option key={tier} value={String(tier)}>
-									{m.compare.challengeColors[tier]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="field field-col">
-						<span className="field-label">{t.challengeSum}</span>
-						<input
-							className="input"
-							type="number"
-							inputMode="numeric"
-							min={MANUAL_CHALLENGE_MIN_SUM}
-							max={MANUAL_CHALLENGE_MAX_SUM}
-							disabled={challengeColor === 0}
-							value={challengeColor === 0 ? "" : challengeSum}
-							placeholder="45"
-							onChange={(e) =>
-								setChallengeSum(e.target.value.replace(/\D/g, "").slice(0, 2))
-							}
-						/>
-					</label>
-					{avatars.length ? (
+			{editMode ? null : (
+				<details
+					className="manual-profile"
+					open={Boolean(
+						initial?.challengeModeRank || initial?.avatar || initial?.selfIntro,
+					)}
+				>
+					<summary>{t.profileTitle}</summary>
+					<div className="manual-profile-grid">
 						<label className="field field-col">
-							<span className="field-label">{t.avatar}</span>
+							<span className="field-label">{t.challengeColor}</span>
 							<select
 								className="input"
-								value={avatar}
-								onChange={(e) => setAvatar(e.target.value)}
+								value={String(challengeColor)}
+								onChange={(e) => {
+									const next = Number(e.target.value);
+									setChallengeColor(next);
+									if (next > 0 && !challengeSum) setChallengeSum("45");
+								}}
 							>
-								<option value="">{t.avatarDefault}</option>
-								{avatars.map((a) => (
-									<option key={a} value={a}>
-										{a}
+								<option value="0">{t.challengeNone}</option>
+								{[1, 2, 3, 4, 5].map((tier) => (
+									<option key={tier} value={String(tier)}>
+										{m.compare.challengeColors[tier]}
 									</option>
 								))}
 							</select>
 						</label>
-					) : null}
-					<label className="field field-col manual-profile-intro">
-						<span className="field-label">{t.selfIntro}</span>
-						<textarea
-							className="input"
-							rows={2}
-							maxLength={MANUAL_INTRO_MAX}
-							value={selfIntro}
-							placeholder={t.selfIntroPlaceholder}
-							onChange={(e) => setSelfIntro(e.target.value)}
-						/>
-					</label>
-				</div>
-			</details>
+						<label className="field field-col">
+							<span className="field-label">{t.challengeSum}</span>
+							<input
+								className="input"
+								type="number"
+								inputMode="numeric"
+								min={MANUAL_CHALLENGE_MIN_SUM}
+								max={MANUAL_CHALLENGE_MAX_SUM}
+								disabled={challengeColor === 0}
+								value={challengeColor === 0 ? "" : challengeSum}
+								placeholder="45"
+								onChange={(e) =>
+									setChallengeSum(e.target.value.replace(/\D/g, "").slice(0, 2))
+								}
+							/>
+						</label>
+						{avatars.length ? (
+							<label className="field field-col">
+								<span className="field-label">{t.avatar}</span>
+								<select
+									className="input"
+									value={avatar}
+									onChange={(e) => setAvatar(e.target.value)}
+								>
+									<option value="">{t.avatarDefault}</option>
+									{avatars.map((a) => (
+										<option key={a} value={a}>
+											{a}
+										</option>
+									))}
+								</select>
+							</label>
+						) : null}
+						<label className="field field-col manual-profile-intro">
+							<span className="field-label">{t.selfIntro}</span>
+							<textarea
+								className="input"
+								rows={2}
+								maxLength={MANUAL_INTRO_MAX}
+								value={selfIntro}
+								placeholder={t.selfIntroPlaceholder}
+								onChange={(e) => setSelfIntro(e.target.value)}
+							/>
+						</label>
+					</div>
+				</details>
+			)}
 
 			<div className="manual-import">
 				<button
@@ -747,6 +868,11 @@ export function ManualScores({
 						? t.chartsOne
 						: t.charts.replaceAll("{n}", String(rows.length))}
 				</span>
+				{editMode ? (
+					<span className="meta-label">
+						{t.editCount.replaceAll("{n}", String(editCount))}
+					</span>
+				) : null}
 			</p>
 
 			<Announce>{said}</Announce>
@@ -820,11 +946,16 @@ export function ManualScores({
 										Boolean(p.scoreError) &&
 										(submitted || touched.has(`${row.key}:score`));
 									const estimatedHint = p.score === null && p.estimated != null;
+									const showLower = Boolean(p.lowerError);
+									const changed = p.status === "added" || p.status === "edited";
 									return (
 										<li
 											key={row.key}
 											className="manual-row"
-											data-invalid={showAcc || showScore ? "true" : undefined}
+											data-invalid={
+												showAcc || showScore || showLower ? "true" : undefined
+											}
+											data-edited={editMode && changed ? "true" : undefined}
 										>
 											<div className="manual-song">
 												<span className={`chart-level chart-level-${row.rank}`}>
@@ -834,6 +965,11 @@ export function ManualScores({
 													) : null}
 												</span>
 												<span className="manual-song-title">{p.song}</span>
+												{editMode && changed ? (
+													<span className="manual-edited-tag">
+														{p.base ? t.editEdited : t.editAdded}
+													</span>
+												) : null}
 												<span id={chartId} hidden>
 													{p.chart}
 												</span>
@@ -855,9 +991,9 @@ export function ManualScores({
 													inputMode="decimal"
 													autoComplete="off"
 													aria-labelledby={`${base}-acc-l ${chartId}`}
-													aria-invalid={showAcc || undefined}
+													aria-invalid={showAcc || showLower || undefined}
 													aria-describedby={
-														showAcc ? `${base}-acc-e` : undefined
+														showAcc || showLower ? `${base}-acc-e` : undefined
 													}
 													value={row.acc}
 													onBlur={() => touch(row.key, "acc")}
@@ -872,6 +1008,17 @@ export function ManualScores({
 												{showAcc ? (
 													<span className="field-error" id={`${base}-acc-e`}>
 														{p.accError}
+													</span>
+												) : showLower ? (
+													<span className="field-error" id={`${base}-acc-e`}>
+														{p.lowerError}
+													</span>
+												) : editMode && p.base && p.status !== "same" ? (
+													<span className="manual-estimated">
+														{t.editSynced.replaceAll(
+															"{acc}",
+															String(roundAcc(p.base.acc)),
+														)}
 													</span>
 												) : null}
 											</div>
@@ -924,6 +1071,13 @@ export function ManualScores({
 													>
 														{t.scoreEstimated}
 													</span>
+												) : editMode && p.base && p.status !== "same" ? (
+													<span className="manual-estimated">
+														{t.editSyncedScore.replaceAll(
+															"{score}",
+															String(p.base.score ?? 0),
+														)}
+													</span>
 												) : null}
 											</div>
 											<div className="manual-cell manual-fc">
@@ -950,20 +1104,39 @@ export function ManualScores({
 													</span>
 												</p>
 												<div className="manual-cell manual-remove">
-													<button
-														type="button"
-														className="btn btn-quiet btn-icon"
-														data-row={row.key}
-														data-field="remove"
-														aria-label={t.removeRow.replaceAll(
-															"{chart}",
-															p.chart,
-														)}
-														title={t.remove}
-														onClick={() => remove(row.key)}
-													>
-														<Trash size={18} aria-hidden />
-													</button>
+													{editMode && p.base ? (
+														p.status !== "same" && (
+															<button
+																type="button"
+																className="btn btn-quiet btn-icon"
+																data-row={row.key}
+																data-field="remove"
+																aria-label={t.revertRow.replaceAll(
+																	"{chart}",
+																	p.chart,
+																)}
+																title={t.revert}
+																onClick={() => revert(row.key)}
+															>
+																<ArrowCounterClockwise size={18} aria-hidden />
+															</button>
+														)
+													) : (
+														<button
+															type="button"
+															className="btn btn-quiet btn-icon"
+															data-row={row.key}
+															data-field="remove"
+															aria-label={t.removeRow.replaceAll(
+																"{chart}",
+																p.chart,
+															)}
+															title={t.remove}
+															onClick={() => remove(row.key)}
+														>
+															<Trash size={18} aria-hidden />
+														</button>
+													)}
 												</div>
 											</div>
 										</li>
@@ -1000,9 +1173,9 @@ export function ManualScores({
 					aria-busy={pending === "save" || undefined}
 					onClick={() => void save()}
 				>
-					{pending === "save" ? t.saving : t.save}
+					{pending === "save" ? t.saving : editMode ? t.editSave : t.save}
 				</button>
-				{initial ? (
+				{(editMode ? hadEdits : initial) ? (
 					confirmClear === true ? (
 						<fieldset
 							className="manual-confirm"
@@ -1010,7 +1183,9 @@ export function ManualScores({
 								if (e.key === "Escape" && !pending) setConfirmClear("back");
 							}}
 						>
-							<legend>{t.clearConfirm}</legend>
+							<legend>
+								{editMode ? t.editDiscardConfirm : t.clearConfirm}
+							</legend>
 							<div className="manual-confirm-actions">
 								<button
 									type="button"
@@ -1019,7 +1194,11 @@ export function ManualScores({
 									aria-busy={pending === "clear" || undefined}
 									onClick={() => void clear()}
 								>
-									{pending === "clear" ? t.clearing : t.clear}
+									{pending === "clear"
+										? t.clearing
+										: editMode
+											? t.editDiscard
+											: t.clear}
 								</button>
 								<button
 									ref={keepRef}
@@ -1044,7 +1223,7 @@ export function ManualScores({
 								if (!pending) setConfirmClear(true);
 							}}
 						>
-							{t.clear}
+							{editMode ? t.editDiscard : t.clear}
 						</button>
 					)
 				) : null}

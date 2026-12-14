@@ -10,6 +10,7 @@ import { getDataHost } from "@/server/data-host";
 import { withDiscordUid } from "@/server/logger";
 import { loadManual } from "@/server/manual";
 import { pageMetadata } from "@/server/og-meta";
+import { loadSaveEditView } from "@/server/save-edits";
 import { ensureSongInfo } from "@/server/song-info";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,20 @@ export default async function ManualPage() {
 	const name = session.user.name?.trim() || "";
 	return withDiscordUid(userId, async () => {
 		const host = await getDataHost();
-		if (await host.lib.getToken(host.rt, userId))
-			redirect(await localeHref("/me/b30"));
+		if (await host.lib.getToken(host.rt, userId)) {
+			const view = await loadSaveEditView(userId);
+			if ("error" in view) redirect(await localeHref("/me/b30"));
+			return (
+				<main id="content" className="page manual-page">
+					<ManualScores
+						initial={null}
+						defaultName={name}
+						synced={view.synced}
+						edits={view.edits}
+					/>
+				</main>
+			);
+		}
 		const [data] = await Promise.all([
 			loadManual(host.db, userId),
 			ensureSongInfo().catch(() => undefined),

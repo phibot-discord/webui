@@ -5,9 +5,15 @@ import type { Kv } from "@/server/sdk";
 import { ensureSongInfo } from "@/server/song-info";
 import { kvKey } from "./const";
 import { evictOldest } from "./lru";
+import {
+	keepBetterEdits,
+	parseSaveEdits,
+	type SaveEdits,
+} from "./manual-score";
 import { isPhigrosCloudError, isSessionAcceptedError } from "./phigros";
 import type { PhiRuntime } from "./runtime";
 import type { Save, SavePayload } from "./save";
+import { rawLookup } from "./save-edits";
 import {
 	isTapApiError,
 	isTapApiFailure,
@@ -422,6 +428,7 @@ async function updateSaveFor(
 	await user.buildRecord();
 	const boundJob = stillBound();
 	const orphaned = async () => unbound() || !(await boundJob);
+	const manualEdits = carriedEdits(cached?.manualEdits, user.gameRecord);
 	const payload = JSON.stringify({
 		session: user.session,
 		global: user.global,
@@ -433,6 +440,7 @@ async function updateSaveFor(
 		gamesettings: user.gamesettings,
 		Recordver: user.Recordver,
 		unlocks: user.unlocks,
+		manualEdits,
 	});
 	const save = new rt.Save(user as unknown as SavePayload);
 	await Promise.all([
@@ -462,6 +470,44 @@ async function updateSaveFor(
 	if (await orphaned()) blobMem.delete(token);
 	else remember(payload, true);
 	return save;
+}
+
+function carriedEdits(
+	raw: unknown,
+	gameRecord: unknown,
+): SaveEdits | undefined {
+	const edits = parseSaveEdits(raw);
+	if (!edits) return undefined;
+	const records = keepBetterEdits(edits.records, rawLookup(gameRecord));
+	return records.length ? { ...edits, records } : undefined;
+}
+
+export async function patchSaveBlob(
+	db: Kv,
+	token: string,
+	patch: (blob: Record<string, unknown>) => boolean,
+): Promise<Record<string, unknown> | undefined> {
+	const drop = saveDropGen(token);
+	const raw = await readSaveRaw(db, token);
+	if (!raw || drop !== saveDropGen(token)) return undefined;
+	let blob: Record<string, unknown>;
+	try {
+		blob = JSON.parse(raw) as Record<string, unknown>;
+	} catch {
+		return undefined;
+	}
+	if (!blob || typeof blob !== "object" || !blob.gameRecord) return undefined;
+	if (!patch(blob)) return blob;
+	const next = JSON.stringify(blob);
+	await db.set(SAVE(token), next);
+	if (drop === saveDropGen(token)) {
+		rememberBlob(
+			token,
+			saveRev(blob.saveInfo as Parameters<typeof saveRev>[0]),
+			next,
+		);
+	}
+	return blob;
 }
 
 export async function snapshotB30(

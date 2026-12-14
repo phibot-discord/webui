@@ -1681,6 +1681,23 @@
 	font-weight: 600;
 }
 
+.community-offline-synced {
+	color: var(--ink);
+}
+
+.community-offline-edited {
+	padding: 0 0.35rem;
+	border-radius: 3px;
+	background: var(--primary-soft);
+	color: var(--primary);
+	font-weight: 600;
+}
+
+.community-offline-more {
+	display: flex;
+	margin: var(--space-2) auto 0;
+}
+
 .community-offline-inputs {
 	display: flex;
 	align-items: flex-end;

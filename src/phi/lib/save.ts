@@ -125,6 +125,7 @@ export type SavePayload = {
 		>
 	>;
 	unlocks?: unknown;
+	manualEdits?: unknown;
 };
 
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -142,6 +143,8 @@ export class Save {
 	sortedRecord?: LevelRecordInfo[];
 	declare moneyUnread?: true;
 	declare unlocks?: unknown;
+	declare manualEdits?: unknown;
+	declare handEntered?: { rev: string; count: number };
 
 	constructor(data: SavePayload, ignore = false) {
 		this.session = data.session;
@@ -154,6 +157,7 @@ export class Save {
 		}
 		this.Recordver = data.Recordver;
 		if (data.unlocks !== undefined) this.unlocks = data.unlocks;
+		if (data.manualEdits !== undefined) this.manualEdits = data.manualEdits;
 		this.gameProgress = data.gameProgress
 			? { money: [0, 0, 0, 0, 0], ...data.gameProgress }
 			: { money: [0, 0, 0, 0, 0] };

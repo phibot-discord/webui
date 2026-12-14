@@ -1,9 +1,11 @@
 import type { CardStats } from "@/lib/card-stats";
-import type {
-	CommunityManualStore,
-	CommunitySnapshot,
-	PhiraCommunityKind,
-	SuonasiCatalog,
+import {
+	type CommunityManualStore,
+	type CommunitySnapshot,
+	type PhiraCommunityKind,
+	resolveCommunityEntries,
+	type SuonasiCatalog,
+	usesHandEnteredScores,
 } from "@/lib/phira-community";
 import {
 	isPhiLocale,
@@ -39,6 +41,7 @@ import {
 	writeCachedHeight,
 	writeCachedPng,
 } from "./cache";
+import { communityBadge } from "./card-badge";
 import {
 	CARD_DISPLAY,
 	cardCacheInput,
@@ -124,6 +127,7 @@ type CommunityCardPrep = {
 	catalog: SuonasiCatalog;
 	snapshot: CommunitySnapshot;
 	manual: CommunityManualStore | null;
+	handEntered: boolean;
 	locale: PhiLocale;
 	nnum: number;
 	statsOn: boolean;
@@ -182,7 +186,7 @@ async function prepareCommunityCardCache(
 	const cacheInput = cardCacheInput({
 		kind: cacheKind,
 		userId,
-		saveRevision: `suonasi3:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
+		saveRevision: `suonasi4:${snapshot.user.id}:${snapshot.rev}:${catalog.revision}:${manualHash}`,
 		locale,
 		epoch: resolveCommunityCardEpoch(opts.epoch, epoch, userId),
 		count: nnum,
@@ -207,6 +211,9 @@ async function prepareCommunityCardCache(
 		catalog,
 		snapshot,
 		manual,
+		handEntered: usesHandEnteredScores(
+			resolveCommunityEntries(catalog, snapshot, manual),
+		),
 		locale,
 		nnum,
 		statsOn,
@@ -493,7 +500,7 @@ function renderOpts(
 		encoding: CARD_DISPLAY,
 		...inputs,
 		signal: prep.signal ? AbortSignal.any([prep.signal, timeout]) : timeout,
-		badge: "Suonasi",
+		badge: communityBadge(prep.handEntered, prep.locale),
 	};
 }
 

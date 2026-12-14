@@ -404,6 +404,17 @@ export type ClientMessages = ToolsMessages & {
 		offlineFromSuonasi: string;
 		offlineRksPreview: string;
 		offlineDownloadPack: string;
+		manualOnline: string;
+		manualOffline: string;
+		manualSynced: string;
+		manualHidden: string;
+		manualEdited: string;
+		manualRevert: string;
+		manualRevertChart: string;
+		manualBelowSynced: string;
+		manualFilterOffline: string;
+		manualShowMore: string;
+		manualDropped: string;
 	};
 	simulate: {
 		listLabel: string;
@@ -490,6 +501,23 @@ export type ClientMessages = ToolsMessages & {
 		edit: string;
 		clear: string;
 		clearConfirm: string;
+		editTitle: string;
+		editLede: string;
+		editNotice: string;
+		editSave: string;
+		editDiscard: string;
+		editDiscardConfirm: string;
+		editLower: string;
+		editEdited: string;
+		editAdded: string;
+		editSynced: string;
+		editSyncedScore: string;
+		editCount: string;
+		editFull: string;
+		revert: string;
+		revertRow: string;
+		reverted: string;
+		deskEdited: string;
 		clearQuestion: string;
 		clearHold: string;
 		clearYes: string;
@@ -1755,27 +1783,27 @@ export const en: ClientMessages = {
 			"Only runs on first visit or when you click Refresh. Subsequent visits load immediately from cache.",
 		syncErrorTitle: "Could not sync community scores",
 		syncFailed: "Failed to scan Phira community charts. Try again shortly.",
-		offlineTitle: "Offline charts (manual input)",
-		offlineCount: "{n} offline",
+		offlineTitle: "Manual input",
+		offlineCount: "{n} charts",
 		offlineEntered: "{n} entered",
 		offlineUnsaved: "{n} unsaved",
 		offlineHint:
-			"These charts are in the Suonasi community rating table but not uploaded to Phira. Enter your accuracy (%) and score for any chart you have played, then save to include them in your cards.",
-		offlineSearchLabel: "Filter offline charts",
+			"Enter a score for any chart in the table, online or offline. A synced Phira or Suonasi score stays unless yours is higher, and your entry drops off once a sync matches it. Cards that use hand-entered scores are marked Manually edited.",
+		offlineSearchLabel: "Filter charts",
 		offlineSearchPlaceholder: "Filter by title, #ID, or constant…",
 		offlineFilterAll: "All ({n})",
 		offlineFilterEntered: "Entered ({n})",
 		offlineDiscard: "Discard",
 		offlineSave: "Save & re-render",
 		offlineSaving: "Saving…",
-		offlineSaved: "Offline scores saved. Card is refreshing.",
-		offlineSaveFailed: "Could not save offline scores.",
+		offlineSaved: "Scores saved. Card is refreshing.",
+		offlineSaveFailed: "Could not save scores.",
 		offlineFixErrors: "Fix highlighted rows before saving.",
 		offlineBothRequired: "Enter both accuracy and score, or clear both.",
 		offlineBadAcc: "Accuracy must be a number between 0 and 100.",
 		offlineBadScore: "Score must be an integer between 0 and 1,000,000.",
-		offlineNoEntered: "No offline chart scores entered yet.",
-		offlineNoMatch: "No offline charts match your search.",
+		offlineNoEntered: "No hand-entered scores yet.",
+		offlineNoMatch: "No charts match your search.",
 		offlineAccLabel: "Accuracy (%)",
 		offlineScoreLabel: "Score",
 		offlineClear: "Clear",
@@ -1783,6 +1811,19 @@ export const en: ClientMessages = {
 		offlineFromSuonasi: "Suonasi",
 		offlineRksPreview: "RKS {rks}",
 		offlineDownloadPack: "Download pack",
+		manualOnline: "Online",
+		manualOffline: "Offline",
+		manualSynced: "{source} {acc}% · {score}",
+		manualHidden: "Suonasi score hidden",
+		manualEdited: "Edited",
+		manualRevert: "Use synced score",
+		manualRevertChart: "Use the synced score for {name}",
+		manualBelowSynced:
+			"Your synced score is higher. Entries only count when they beat it.",
+		manualFilterOffline: "Offline ({n})",
+		manualShowMore: "Show {n} more ({shown} of {total} shown)",
+		manualDropped:
+			"Saved. {n} entries were not kept because a synced score is as good or better.",
 	},
 	simulate: {
 		listLabel: "Charts to edit",
@@ -1875,6 +1916,26 @@ export const en: ClientMessages = {
 		saving: "Saving…",
 		saveFailed: "Could not save.",
 		edit: "Edit scores",
+		editTitle: "Edit synced scores",
+		editLede:
+			"Your synced save is listed below. Raise a chart's accuracy or score, or add a chart you played somewhere the sync can't see. Score and FC are optional; a blank score is estimated from the accuracy.",
+		editNotice:
+			"Edits sit on top of your synced save and never change it. An edit drops off once a sync brings an equal or better score, and every card drawn from an edited save is marked Manually edited.",
+		editSave: "Save edits",
+		editDiscard: "Discard all edits",
+		editDiscardConfirm: "Remove every edit and go back to your synced scores?",
+		editLower: "Your synced score is higher. Edits can only raise a score.",
+		editEdited: "Edited",
+		editAdded: "Added",
+		editSynced: "Synced {acc}%",
+		editSyncedScore: "Synced {score}",
+		editCount: "{n} edited",
+		editFull: "That's the limit of {n} edits.",
+		revert: "Revert",
+		revertRow: "Revert {chart} to the synced score",
+		reverted: "Reverted {chart}.",
+		deskEdited:
+			"Hand-edited charts: {n}. Cards are marked Manually edited, and an edit drops off once a sync brings an equal or better score.",
 		clear: "Delete manual scores",
 		clearConfirm: "Delete every manually entered score for this login?",
 		clearQuestion: "Delete scores?",

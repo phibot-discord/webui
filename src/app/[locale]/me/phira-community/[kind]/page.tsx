@@ -5,7 +5,7 @@ import { preconnect } from "react-dom";
 import { auth } from "@/auth";
 import { CardNav } from "@/components/CardNav";
 import { CardStage } from "@/components/CardStage";
-import { CommunityOfflineAccordion } from "@/components/CommunityOfflineAccordion";
+import { CommunityManualAccordion } from "@/components/CommunityManualAccordion";
 import { CommunitySyncGate } from "@/components/CommunitySyncGate";
 import { Desk } from "@/components/Desk";
 import { getMessages, signInHref } from "@/i18n/server";
@@ -89,7 +89,7 @@ export default async function PhiraCommunityKindPage({
 			);
 		}
 
-		const { desk, needsSync, offlineItems, onlineChartCount } = loaded;
+		const { desk, needsSync, manualItems, onlineChartCount } = loaded;
 		const q = await searchParams;
 		const cardOrigin = cardLinkOrigin();
 		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
@@ -107,7 +107,7 @@ export default async function PhiraCommunityKindPage({
 					/>
 				}
 			>
-				<CommunityOfflineAccordion items={offlineItems} />
+				<CommunityManualAccordion items={manualItems} />
 				{needsSync ? (
 					<CommunitySyncGate onlineChartCount={onlineChartCount} />
 				) : (

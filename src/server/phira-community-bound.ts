@@ -14,6 +14,7 @@ import {
 	manualStoreDigestInput,
 	normalizeManualScore,
 	pickBetterPhiraRecord,
+	pruneCommunityScores,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
 } from "@/lib/phira-community";
@@ -593,18 +594,20 @@ async function syncPhiraCommunityFor(
 	const before = prevSnap
 		? refreshSideFromCommunity(catalog, prevSnap, manual)
 		: null;
+	let nextManual = manual;
 	if (!(opts.signal?.aborted && prevSnap && !prevSnap.partial)) {
 		await host.store.set(
 			communitySnapshotKey(userId),
 			JSON.stringify(snapshot),
 		);
+		nextManual = await pruneManualAfterSync(userId, catalog, snapshot, manual);
 	}
 
 	let summary: RefreshSummary | null = null;
 	try {
 		summary = refreshSummary(
 			before,
-			refreshSideFromCommunity(catalog, snapshot, manual),
+			refreshSideFromCommunity(catalog, snapshot, nextManual),
 		);
 	} catch {
 		summary = null;
@@ -617,7 +620,32 @@ async function syncPhiraCommunityFor(
 		found: onlineRecords.size,
 	});
 
-	return { bind, catalog, snapshot, manual, summary };
+	return { bind, catalog, snapshot, manual: nextManual, summary };
+}
+
+async function pruneManualAfterSync(
+	userId: string,
+	catalog: SuonasiCatalog,
+	snapshot: CommunitySnapshot,
+	manual: CommunityManualStore | null,
+): Promise<CommunityManualStore | null> {
+	if (!manual) return manual;
+	const pruned = pruneCommunityScores(catalog, snapshot, manual.scores);
+	if (!pruned.removed.length) return manual;
+	const next: CommunityManualStore = { ...manual, scores: pruned.scores };
+	try {
+		const host = await getDataHost();
+		await host.store.set(communityManualKey(userId), JSON.stringify(next));
+		logger.info(
+			`phira community dropped ${pruned.removed.length} manual scores matched by sync`,
+		);
+		return next;
+	} catch (err) {
+		logger.warn(
+			`phira community manual prune not saved: ${err instanceof Error ? err.message : err}`,
+		);
+		return manual;
+	}
 }
 
 export async function loadCommunityBound(
@@ -668,6 +696,7 @@ export async function saveCommunityManualScores(
 			ok: true;
 			rks: number | null;
 			enteredCount: number;
+			dropped: number;
 			updatedAt: string;
 	  }
 	| PhiraCommunityErr
@@ -685,6 +714,7 @@ async function saveCommunityManualScoresFor(
 			ok: true;
 			rks: number | null;
 			enteredCount: number;
+			dropped: number;
 			updatedAt: string;
 	  }
 	| PhiraCommunityErr
@@ -698,10 +728,8 @@ async function saveCommunityManualScoresFor(
 	} catch (err) {
 		return mapCommunityApiErr(err);
 	}
-	const offlineIds = new Set(
-		catalog.charts
-			.filter((c) => c.isOffline && (c.difficulty ?? 0) > 0)
-			.map((c) => c.id),
+	const chartIds = new Set(
+		catalog.charts.filter((c) => (c.difficulty ?? 0) > 0).map((c) => c.id),
 	);
 
 	const host = await getDataHost();
@@ -719,22 +747,20 @@ async function saveCommunityManualScoresFor(
 			? { ...prevManual.scores }
 			: {};
 
+	const touched: string[] = [];
 	for (const [chartId, val] of Object.entries(rawScores)) {
-		if (!offlineIds.has(chartId)) {
+		if (!chartIds.has(chartId)) {
 			return {
 				error: "invalid_input",
 				status: 400,
-				detail: `Unknown offline chart: ${chartId}`,
+				detail: `Unknown chart: ${chartId}`,
 			};
 		}
 		if (val === null) {
-			if (snapshot?.suonasiManuals[chartId]) {
-				nextScores[chartId] = null;
-			} else {
-				delete nextScores[chartId];
-			}
+			delete nextScores[chartId];
 			continue;
 		}
+		touched.push(chartId);
 		const norm = normalizeManualScore(val);
 		if ("error" in norm) {
 			return {
@@ -750,22 +776,20 @@ async function saveCommunityManualScoresFor(
 		};
 	}
 
+	const pruned = pruneCommunityScores(catalog, snapshot, nextScores);
+	const removed = new Set(pruned.removed);
+	const dropped = touched.filter((id) => removed.has(id)).length;
 	const nextStore: CommunityManualStore = {
 		phiraId: bind.phiraId,
-		scores: nextScores,
+		scores: pruned.scores,
 		updatedAt: nowIso,
 	};
 	await host.store.set(communityManualKey(userId), JSON.stringify(nextStore));
 	runInBackground(dropUserPhiraCommunityCards(userId));
 
-	let enteredCount = 0;
-	for (const id of offlineIds) {
-		if (Object.hasOwn(nextScores, id)) {
-			if (nextScores[id] != null) enteredCount += 1;
-		} else if (snapshot?.suonasiManuals[id]) {
-			enteredCount += 1;
-		}
-	}
+	const enteredCount = Object.values(pruned.scores).filter(
+		(v) => v != null,
+	).length;
 
 	let rks: number | null = null;
 	if (snapshot) {
@@ -773,7 +797,7 @@ async function saveCommunityManualScoresFor(
 		rks = computeCommunityPool(entries).rks;
 	}
 
-	return { ok: true, rks, enteredCount, updatedAt: nowIso };
+	return { ok: true, rks, enteredCount, dropped, updatedAt: nowIso };
 }
 
 export async function refreshPhiraCommunity(userId: string): Promise<

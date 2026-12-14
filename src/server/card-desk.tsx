@@ -10,6 +10,7 @@ import { ShareToggle } from "@/components/ShareToggle";
 import { UnbindButton } from "@/components/UnbindButton";
 import { getMessages, localeHref } from "@/i18n/server";
 import { displayPlayerId, displayRks } from "@/lib/player-display";
+import { fill } from "@/phi/lib/card-i18n";
 import { type SaveSource, saveSourceOf } from "@/phi/lib/cloud-sync";
 import {
 	type Bound,
@@ -57,7 +58,11 @@ export async function loadCardDesk(
 			rks: displayRks(got.save.saveInfo.summary?.rankingScore),
 			lastSyncedIso: lastSyncedIso(got.save),
 			saveSource: saveSourceOf(got.token),
-			note: got.manual ? m.manual.deskNote : undefined,
+			note: got.manual
+				? m.manual.deskNote
+				: got.save.handEntered
+					? fill(m.manual.deskEdited, { n: got.save.handEntered.count })
+					: undefined,
 			tools: (
 				<>
 					{got.manual ? (
@@ -69,7 +74,16 @@ export async function loadCardDesk(
 							{m.manual.edit}
 						</Link>
 					) : (
-						<RefreshButton cooldownMs={cooldown} />
+						<>
+							<RefreshButton cooldownMs={cooldown} />
+							<Link
+								className="btn btn-ghost"
+								href="/me/manual"
+								prefetch={false}
+							>
+								{m.manual.edit}
+							</Link>
+						</>
 					)}
 					<ShareToggle slug={shareSlug} />
 					<MoreMenu>

@@ -2,6 +2,37 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-14",
+		sections: [
+			{
+				heading: {
+					en: "Manual scores",
+					zh: "手动成绩",
+					ja: "手動スコア",
+				},
+				items: [
+					{
+						en: "You can now edit a synced Phigros save. Press Edit scores on Cards to raise a chart's accuracy or score, or to add a chart the sync can't see. Each edit can be reverted on its own, and it drops off once a sync brings an equal or better score.",
+						zh: "现在可以编辑已同步的 Phigros 存档。在卡片页点击「编辑成绩」，即可提高某张谱面的准确度或分数，或补充同步拿不到的谱面。每条编辑都可以单独还原；同步带来相同或更好的成绩后，对应编辑会自动移除。",
+						ja: "同期済みの Phigros セーブを編集できるようになりました。カードの「スコアを編集」から譜面の精度やスコアを上げたり、同期で取得できない譜面を追加したりできます。編集は 1 件ずつ元に戻せ、同期で同等以上のスコアが届くと自動で外れます。",
+						href: "/me/manual",
+					},
+					{
+						en: "Manual input on Phira Community now covers every chart in the Suonasi table, online charts included. A synced Phira or Suonasi score stays unless yours is higher.",
+						zh: "Phira 社区定数的手动录入现已覆盖 Suonasi 定数表中的所有谱面，包括在线谱面。除非你填写的成绩更高，否则以 Phira 或 Suonasi 同步的成绩为准。",
+						ja: "Phira コミュニティ定数の手動入力が、オンライン譜面を含む Suonasi 定数表のすべての譜面に対応しました。入力したスコアが高い場合を除き、Phira または Suonasi の同期スコアが使われます。",
+						href: "/me/phira-community/b30",
+					},
+					{
+						en: "Cards drawn from hand-entered scores now carry a Manually edited badge. This covers edited saves, no-account cards, and community cards that use entered scores.",
+						zh: "使用手动录入成绩生成的卡片现在会带有「手动编辑」标记，包括编辑过的存档、无账号模式的卡片，以及使用了录入成绩的社区定数卡片。",
+						ja: "手動入力のスコアから描いたカードに「手動編集」のバッジが付くようになりました。編集済みのセーブ、アカウントなしモードのカード、入力スコアを使ったコミュニティ定数カードが対象です。",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-11",
 		sections: [
 			{

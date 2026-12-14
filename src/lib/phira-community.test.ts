@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PhiraRecord, PhiraUser } from "./phira-account";
 import {
-	buildCommunityOfflineItems,
+	buildCommunityManualItems,
 	type CommunityManualStore,
 	type CommunitySnapshot,
 	computeCommunityPool,
@@ -12,11 +12,13 @@ import {
 	parseCommunityRank,
 	parseSuonasiOnlineId,
 	pickBetterPhiraRecord,
+	pruneCommunityScores,
 	resolveCommunityEntries,
 	type SuonasiCatalog,
 	suonasiLegacyCoverStem,
 	suonasiOfflineCoverKey,
 	suonasiOfflineCoverPath,
+	usesHandEnteredScores,
 } from "./phira-community";
 
 const TEST_USER: PhiraUser = {
@@ -252,23 +254,147 @@ test("resolveCommunityEntries excludes non-Suonasi charts and applies manual ove
 	assert.equal(off2.score, 990_000);
 	assert.equal(off2.acc, 99.5);
 
-	const offlineUi = buildCommunityOfflineItems(
+	assert.equal(usesHandEnteredScores(entries), true);
+
+	const ui = buildCommunityManualItems(
 		catalog,
 		TEST_USER.id,
 		manualStore,
-		snapshot.suonasiManuals,
+		snapshot,
 	);
-	assert.equal(offlineUi.length, 3);
-	assert.equal(offlineUi[0]?.id, "-1");
-	assert.equal(offlineUi[0]?.hasCover, true);
-	assert.equal(offlineUi[0]?.hasPack, false);
-	assert.equal(offlineUi[0]?.source, "local");
-	assert.equal(offlineUi[1]?.id, "-2");
-	assert.equal(offlineUi[1]?.hasCover, true);
-	assert.equal(offlineUi[1]?.hasPack, true);
-	assert.equal(offlineUi[1]?.source, "suonasi");
-	assert.equal(offlineUi[2]?.id, "-3");
-	assert.equal(offlineUi[2]?.score, undefined);
+	assert.deepEqual(
+		ui.map((i) => i.id),
+		["-1", "-2", "-3", "1001"],
+	);
+	assert.equal(ui[0]?.hasCover, true);
+	assert.equal(ui[0]?.hasPack, false);
+	assert.deepEqual(ui[0]?.edit, { score: 1_000_000, accuracy: 100 });
+	assert.equal(ui[0]?.synced?.from, "suonasi");
+	assert.equal(ui[1]?.hasPack, true);
+	assert.equal(ui[1]?.edit, undefined);
+	assert.deepEqual(ui[1]?.synced, {
+		score: 990_000,
+		accuracy: 99.5,
+		from: "suonasi",
+	});
+	assert.equal(ui[2]?.hidden, true);
+	assert.equal(ui[3]?.online, true);
+	assert.equal(ui[3]?.hasCover, false);
+	assert.equal(ui[3]?.synced?.from, "phira");
+	assert.equal(ui[3]?.synced?.accuracy, 100);
+});
+
+test("hand entries count only while they beat the synced score", () => {
+	const catalog: SuonasiCatalog = {
+		revision: 1,
+		version: "v1",
+		total: 3,
+		fetchedAt: "2026-12-05T00:00:00Z",
+		charts: [
+			{
+				id: "2001",
+				name: "Online Raised",
+				difficulty: 17,
+				badge: "IN Lv.17",
+				coverUrl: null,
+				onlineChartId: 2001,
+				isOffline: false,
+				updatedAt: "2026-12-05T00:00:00Z",
+			},
+			{
+				id: "2002",
+				name: "Online Lower",
+				difficulty: 16,
+				badge: "IN Lv.16",
+				coverUrl: null,
+				onlineChartId: 2002,
+				isOffline: false,
+				updatedAt: "2026-12-05T00:00:00Z",
+			},
+			{
+				id: "-9",
+				name: "Offline Lower",
+				difficulty: 15,
+				badge: "AT Lv.15",
+				coverUrl: null,
+				onlineChartId: null,
+				isOffline: true,
+				updatedAt: "2026-12-05T00:00:00Z",
+			},
+		],
+	};
+	const snapshot: CommunitySnapshot = {
+		user: TEST_USER,
+		catalogRevision: 1,
+		catalogVersion: "v1",
+		onlineRecords: {
+			"2001": makeRecord({
+				id: 1,
+				chart: 2001,
+				accuracy: 0.97,
+				score: 950_000,
+			}),
+			"2002": makeRecord({
+				id: 2,
+				chart: 2002,
+				accuracy: 0.995,
+				score: 990_000,
+			}),
+		},
+		onlineCharts: {},
+		suonasiManuals: { "-9": { score: 990_000, accuracy: 99 } },
+		scannedCharts: 2,
+		totalOnlineCharts: 2,
+		syncedAt: "2026-12-05T00:00:00Z",
+		rev: "r",
+	};
+	const at = "2026-12-05T00:00:00Z";
+	const manualStore: CommunityManualStore = {
+		phiraId: TEST_USER.id,
+		scores: {
+			"2001": { score: 990_000, accuracy: 99.2, updatedAt: at },
+			"2002": { score: 980_000, accuracy: 98, updatedAt: at },
+			"-9": { score: 980_000, accuracy: 98, updatedAt: at },
+		},
+		updatedAt: at,
+	};
+
+	const entries = resolveCommunityEntries(catalog, snapshot, manualStore);
+	const byId = new Map(entries.map((e) => [e.chart.id, e]));
+	assert.equal(byId.get("2001")?.source, "manual");
+	assert.equal(byId.get("2001")?.acc, 99.2);
+	assert.equal(byId.get("2002")?.source, "phira");
+	assert.ok(Math.abs((byId.get("2002")?.acc ?? 0) - 99.5) < 1e-9);
+	assert.equal(byId.get("-9")?.acc, 99);
+	assert.equal(
+		filterCommunityX30(entries).some((e) => e.chart.id === "2001"),
+		false,
+	);
+
+	const plain = resolveCommunityEntries(
+		{ ...catalog, charts: catalog.charts.slice(0, 2) },
+		snapshot,
+		null,
+	);
+	assert.equal(usesHandEnteredScores(plain), false);
+
+	const pruned = pruneCommunityScores(catalog, snapshot, {
+		...manualStore.scores,
+		"2002-gone": { score: 1, accuracy: 1, updatedAt: at },
+		"2001": manualStore.scores["2001"] ?? null,
+	});
+	assert.deepEqual(pruned.removed.sort(), ["-9", "2002"]);
+	assert.deepEqual(Object.keys(pruned.scores).sort(), ["2001", "2002-gone"]);
+
+	const legacy = pruneCommunityScores(catalog, snapshot, {
+		"-9": null,
+		"2001": null,
+	});
+	assert.deepEqual(Object.keys(legacy.scores), ["-9"]);
+	assert.deepEqual(legacy.removed, ["2001"]);
+
+	const unsynced = pruneCommunityScores(catalog, null, manualStore.scores);
+	assert.deepEqual(unsynced.removed, []);
 });
 
 test("suonasiLegacyCoverStem and suonasiOfflineCoverKey parse legacy IPA cover paths safely", () => {

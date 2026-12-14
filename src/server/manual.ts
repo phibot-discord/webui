@@ -123,25 +123,15 @@ function displayName(raw: unknown, fallback: string) {
 	return name || fallback;
 }
 
-export function normalizeManualInput(
-	input: ManualInput,
-	fallbackName: string,
-):
-	| {
-			playerId: string;
-			records: ManualRecord[];
-			challengeModeRank?: number;
-			avatar?: string;
-			selfIntro?: string;
-	  }
-	| ManualErr {
-	if (!Array.isArray(input.records))
-		return { error: "bad_request", status: 400 };
-	if (input.records.length > MANUAL_MAX_RECORDS)
-		return { error: "too_many", status: 400 };
+export function normalizeManualRecords(
+	input: unknown,
+	max: number = MANUAL_MAX_RECORDS,
+): ManualRecord[] | ManualErr {
+	if (!Array.isArray(input)) return { error: "bad_request", status: 400 };
+	if (input.length > max) return { error: "too_many", status: 400 };
 	const seen = new Set<string>();
 	const records: ManualRecord[] = [];
-	for (const raw of input.records) {
+	for (const raw of input) {
 		if (!raw || typeof raw !== "object")
 			return { error: "bad_request", status: 400 };
 		const r = raw as Record<string, unknown>;
@@ -173,6 +163,23 @@ export function normalizeManualInput(
 		if (r.fc === true || acc >= 100) rec.fc = true;
 		records.push(rec);
 	}
+	return records;
+}
+
+export function normalizeManualInput(
+	input: ManualInput,
+	fallbackName: string,
+):
+	| {
+			playerId: string;
+			records: ManualRecord[];
+			challengeModeRank?: number;
+			avatar?: string;
+			selfIntro?: string;
+	  }
+	| ManualErr {
+	const records = normalizeManualRecords(input.records);
+	if (!Array.isArray(records)) return records;
 	let challengeModeRank = 0;
 	if (input.challengeModeRank != null && input.challengeModeRank !== "") {
 		if (!validChallengeRank(input.challengeModeRank)) {
@@ -260,6 +267,7 @@ export function manualSave(
 	userId: string,
 ): Save {
 	const save = new rt.Save(manualSavePayload(data, userId));
+	save.handEntered = { rev: "manual", count: data.records.length };
 	if (Object.keys(getInfo.ori_info).length) {
 		const records = save.getRecord();
 		save.saveInfo.summary.rankingScore = rankingScoreOf(records);

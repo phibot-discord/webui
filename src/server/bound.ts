@@ -6,6 +6,7 @@ import {
 } from "@/lib/refresh-summary";
 import { kvKey } from "@/phi/lib/const";
 import type { Save } from "@/phi/lib/save";
+import { applySaveEdits } from "@/phi/lib/save-edits";
 import { saveIdentity } from "@/phi/lib/saves";
 import { isTapApiFailure, isTapRateLimited } from "@/phi/lib/tapapi";
 import { noteTokenUser } from "./account-link";
@@ -49,7 +50,8 @@ export type BoundErr = {
 };
 
 export function saveRevision(save: Save): string {
-	return saveIdentity(save.saveInfo);
+	const base = saveIdentity(save.saveInfo);
+	return save.handEntered ? `${base}|h${save.handEntered.rev}` : base;
 }
 
 function refreshSide(save: Save): RefreshSide {
@@ -188,6 +190,7 @@ async function loadBoundFor(
 	if (!save) {
 		return { error: "no_save", status: 409 };
 	}
+	applySaveEdits(save);
 	return { save, token };
 }
 
