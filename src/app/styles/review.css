@@ -6,7 +6,7 @@
 }
 
 .review-years [aria-current="page"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	color: var(--primary);
 }
 
@@ -327,9 +327,9 @@
 }
 
 .pgti-letter[aria-pressed="true"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
-	box-shadow: inset 0 0 0 1px var(--primary);
+	box-shadow: inset 0 0 0 1px var(--ring);
 }
 
 .pgti-letter[aria-pressed="true"] .pgti-glyph {
@@ -2103,7 +2103,7 @@ button.recap-hero-art {
 }
 
 .dk-motion[aria-pressed="true"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 	color: var(--ink);
 }

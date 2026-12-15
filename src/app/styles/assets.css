@@ -131,8 +131,8 @@
 
 .asset-kinds button[aria-pressed="true"] {
 	background: var(--primary-soft);
-	border-color: var(--primary);
-	box-shadow: inset 0 0 0 1px var(--primary);
+	border-color: var(--ring);
+	box-shadow: inset 0 0 0 1px var(--ring);
 	color: var(--ink);
 }
 
@@ -293,7 +293,7 @@
 
 .asset-view[aria-expanded="true"] {
 	background: var(--primary-soft);
-	border-color: var(--primary);
+	border-color: var(--ring);
 	color: var(--ink);
 }
 

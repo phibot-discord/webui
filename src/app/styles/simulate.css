@@ -271,7 +271,7 @@
 	}
 
 	.sim-row[data-better] {
-		border-color: var(--primary);
+		border-color: var(--ring);
 	}
 
 	.sim-row > .sim-slot {

@@ -1,11 +1,15 @@
 import type { CardKind } from "@/server/card-kinds";
 import { cardCopy, type PhiLocale } from "../card-i18n";
+import { fCompute } from "../fcompute";
 import { escapeHtml } from "../html";
 import { fitEm, textEm } from "../text-fit";
 import {
+	barFill,
+	barRange,
 	type FittedTip,
 	fitTip,
 	pickTip,
+	pushTier,
 	type RankParts,
 	rankLines,
 } from "./b19-common";
@@ -26,81 +30,101 @@ export { nameLines, truncateEm };
 
 export const GEOMETRY = {
 	cardW: 640,
-	nameW: 448,
-	infoW: 410,
-	accPx: 22,
-	pushPx: 20,
-	pushMarkW: 16,
-	peerMarkW: 17,
-	metaGap: 12,
-	peerPadW: 16,
-	plotW: 496,
+	nameW: 512,
+	infoW: 336,
+	peerMarkW: 13,
+	plotW: 540,
 	plotH: 184,
 	xLabelW: 60,
-	panelW: 560,
+	panelW: 592,
 	tagNameW: 172,
 	chipTextW: 114,
-	kickerW: 600,
-	kickerGap: 12,
-	chipPadW: 36,
-	kindPx: 22,
-	kindTrackPx: 3,
-	kindPadW: 40,
+	kickerW: 592,
+	kickerGap: 8,
+	chipPadW: 26,
 	rankTagGapW: 8,
 	rankGapW: 6,
 	rankPctGapW: 14,
-	tipW: 480,
+	tipW: 392,
 } as const;
 
-const TITLE_MAX_PX = 30;
-const TITLE_MIN_PX = 28;
-const TITLE_TWO_MIN_PX = 26;
-const NAME_MAX_PX = 42;
-const NAME_MIN_PX = 28;
-const NAME_WRAP_MAX_PX = 32;
-const NAME_WRAP_MIN_PX = 22;
-const SMALL_MAX_PX = 20;
-const SMALL_MIN_PX = 18;
-const CHIP_MAX_PX = 22;
+const TITLE_MAX_PX = 25;
+const TITLE_MIN_PX = 22;
+const TITLE_TWO_MIN_PX = 19;
+const TITLE_LH = 1.2;
+const NAME_MAX_PX = 32;
+const NAME_MIN_PX = 24;
+const NAME_WRAP_MAX_PX = 28;
+const NAME_WRAP_MIN_PX = 20;
+const NAME_LH = 1.2;
+const SMALL_MAX_PX = 17;
+const SMALL_MIN_PX = 15;
+const CHIP_MAX_PX = 17;
+const CHIP_MIN_PX = 14;
+const KICKER_PX = 16;
+const KICKER_MIN_PX = 13;
+const RANK_NUM_PX = { wide: 40, long: 28 };
 const SLACK = 0.95;
 const BOLD_SLACK = 0.88;
 
-const HEIGHTS = {
-	headTop: 28,
-	kickerLine: 36,
-	kickerGap: 10,
-	idTop: 20,
-	avatar: 132,
-	rksLine: 66,
-	meta: 68,
-	stats: 170,
-	listTop: 24,
-	legend: 28,
-	empty: 64,
-	overflow: 88,
-	none: 120,
-	analysisHead: 77,
-	summary: 114,
-	histogram: 266,
-	tagsTop: 77,
-	tagsMeta: 28,
-	tagsCols: 54,
-	tagRow: 36,
-	noteLine: 27,
-	foot: 158,
+export const HEIGHTS = {
+	headTop: 40,
+	mast: 24,
+	chipsTop: 14,
+	chipLineGap: 8,
+	chipPad: 8,
+	rksTop: 10,
+	rks: 112,
+	byTop: 22,
+	avatar: 64,
+	meta: 40,
+	stats: 182,
+	listTop: 40,
+	legend: 40,
+	section: 55,
+	sectionFirst: 29,
+	empty: 128,
+	none: 140,
+	analysisTop: 48,
+	analysisHead: 29,
+	summary: 84,
+	histogram: 268,
+	tagsTop: 69,
+	tagsMeta: 22,
+	tagsCols: 43,
+	tagRow: 41,
+	noteTop: 14,
+	noteLine: 24,
+	msgTop: 18,
+	msgLine: 28,
+	foot: 101,
+	tipHead: 22,
+	brand: 44,
+	slack: 24,
 	rows: {
-		normal: { min: 112, base: 80, rank: 26, gap: 6, lh: 1.1 },
-		compact: { min: 104, base: 66, rank: 24, gap: 3, lh: 1.05 },
+		normal: { pad: 25, jacket: 99, l2: 34, l3: 28, bar: 11, peer: 24 },
+		compact: { pad: 15, jacket: 81, l2: 31, l3: 26, bar: 8, peer: 22 },
 	},
 };
-const TIP_PX = [22, 20, 18];
-const RANK_PX = [20, 18];
+const TIP_PX = [18, 16, 15];
+const RANK_PX = [17, 15];
 const SHARP_MAX_H = 6460;
 
 const COPY = {
 	en: {
 		kindTitle: { b30: "BEST 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
 		rks: "RKS",
+		rksEyebrow: "Ranking score",
+		sdB30: "B30 SD",
+		sectionPhi: "Phi · P1–P3",
+		sectionPhiNote: "Your best All Perfect charts",
+		sectionBest: "Best 27",
+		sectionBestNote: "Highest single-chart RKS",
+		sectionBest20: "Best 20 · B1–B20",
+		sectionBest20Note: "Highest single-chart RKS",
+		sectionRecent10: "Recent 10 · R1–R10",
+		sectionRecent10Note: "Recent ranked plays counted in RKS",
+		generated: "Generated",
 		statsRows: ["Clear", "FC", "Phi"],
 		legendScore: "Score · Acc",
 		legendScorePeer: "Score · Acc · Peers",
@@ -127,6 +151,17 @@ const COPY = {
 	zh: {
 		kindTitle: { b30: "B30 成绩", x30: "性30", fc30: "FC30", ct30: "越30" },
 		rks: "RKS",
+		rksEyebrow: "RKS",
+		sdB30: "B30 标准差",
+		sectionPhi: "Phi · P1–P3",
+		sectionPhiNote: "最高的 AP 谱面",
+		sectionBest: "Best 27",
+		sectionBestNote: "单曲 RKS 最高的 27 张",
+		sectionBest20: "Best 20 · B1–B20",
+		sectionBest20Note: "单曲 RKS 最高的 20 张",
+		sectionRecent10: "Recent 10 · R1–R10",
+		sectionRecent10Note: "计入 RKS 的近期排名成绩",
+		generated: "生成于",
 		statsRows: ["通过", "FC", "Phi"],
 		legendScore: "分数 · ACC",
 		legendScorePeer: "分数 · ACC · 均值",
@@ -153,6 +188,17 @@ const COPY = {
 	ja: {
 		kindTitle: { b30: "BEST 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
 		rks: "RKS",
+		rksEyebrow: "RKS",
+		sdB30: "B30 SD",
+		sectionPhi: "Phi · P1–P3",
+		sectionPhiNote: "最高の AP 譜面",
+		sectionBest: "Best 27",
+		sectionBestNote: "譜面別 RKS の上位",
+		sectionBest20: "Best 20 · B1–B20",
+		sectionBest20Note: "譜面別 RKS の上位 20 譜面",
+		sectionRecent10: "Recent 10 · R1–R10",
+		sectionRecent10Note: "RKS に含まれる最近のランク記録",
+		generated: "生成日時",
 		statsRows: ["クリア", "FC", "Phi"],
 		legendScore: "スコア · Acc",
 		legendScorePeer: "スコア · Acc · 平均",
@@ -204,7 +250,9 @@ type Row = {
 	slotLabel?: unknown;
 };
 
-export type ChartRowView = {
+export type RankMark = { rankPre: string; rankNum: string; rankPx: number };
+
+export type ChartRowView = RankMark & {
 	type: "chart";
 	label: string;
 	gold: boolean;
@@ -218,13 +266,16 @@ export type ChartRowView = {
 	chipThin: boolean;
 	titleLines: string[];
 	titlePx: number;
+	titleLh: number;
 	rating: string;
 	score: string;
 	digits: { c: string; pad: boolean }[];
 	acc: string;
 	rks: string;
+	bar: number;
 	push: string;
 	pushMuted: boolean;
+	pushTier: string;
 	peer: string;
 	peerDir: "" | "up" | "down";
 	peerPx: number;
@@ -233,10 +284,30 @@ export type ChartRowView = {
 
 export type RankView = FittedRank;
 
+export type SectionView = {
+	type: "section";
+	label: string;
+	note: string;
+	gold: boolean;
+	first: boolean;
+};
+
 export type RowView =
 	| ChartRowView
-	| { type: "empty"; label: string }
-	| { type: "overflow"; note: string };
+	| (RankMark & { type: "empty"; label: string })
+	| { type: "overflow"; note: string; first: boolean }
+	| SectionView;
+
+export function rankMark(label: string): RankMark {
+	const m = /^(\D*?)#?(\d+)$/.exec(label.trim());
+	const rankPre = m ? m[1]! : "";
+	const rankNum = m ? m[2]! : label.trim();
+	return {
+		rankPre,
+		rankNum,
+		rankPx: rankNum.length > 2 ? RANK_NUM_PX.long : RANK_NUM_PX.wide,
+	};
+}
 
 const CJK =
 	/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
@@ -353,7 +424,7 @@ export function fillTwoLines(text: string, lineEm: number): string[] {
 	if (
 		!atBreak &&
 		space > 0 &&
-		textEm(chars.slice(0, space).join("")) >= lineEm * 0.7
+		textEm(chars.slice(0, space).join("")) >= lineEm * 0.5
 	)
 		cut = space;
 	const first = chars.slice(0, cut).join("").trimEnd();
@@ -495,8 +566,8 @@ export function fitSmall(
 export function fitChip(text: string): { px: number; thin: boolean } {
 	const em = textEm(text);
 	const bold = fitEm(em, GEOMETRY.chipTextW * BOLD_SLACK, CHIP_MAX_PX);
-	if (bold >= SMALL_MIN_PX) return { px: bold, thin: false };
-	return { px: SMALL_MIN_PX, thin: true };
+	if (bold >= CHIP_MIN_PX) return { px: bold, thin: false };
+	return { px: CHIP_MIN_PX, thin: true };
 }
 
 export function scoreDigits(score: string): { c: string; pad: boolean }[] {
@@ -546,19 +617,8 @@ function chartRow(
 	let peerText = "";
 	let peerPx = SMALL_MAX_PX;
 	if (peer.texts.length) {
-		const { infoW, accPx, pushPx, pushMarkW, peerMarkW, peerPadW, metaGap } =
-			GEOMETRY;
-		const pushW = push
-			? textEm(push) * pushPx + (pushMuted ? 0 : pushMarkW) + metaGap
-			: 0;
-		const avail =
-			infoW -
-			textEm(accText) * accPx -
-			metaGap -
-			pushW -
-			peerPadW -
-			(peer.dir ? peerMarkW : 0);
-		const fit = fitSmall(peer.texts, avail);
+		const { infoW, peerMarkW } = GEOMETRY;
+		const fit = fitSmall(peer.texts, infoW - (peer.dir ? peerMarkW : 0));
 		peerText = fit.text;
 		peerPx = fit.px;
 	}
@@ -569,6 +629,7 @@ function chartRow(
 	return {
 		type: "chart",
 		label: opts.label,
+		...rankMark(opts.label),
 		gold: opts.gold,
 		over: opts.over,
 		ap: perfect,
@@ -580,18 +641,28 @@ function chartRow(
 		chipThin: chip.thin,
 		titleLines: title.lines,
 		titlePx: title.px,
+		titleLh: Math.round(title.px * TITLE_LH),
 		rating: RATINGS.has(rating) ? rating : "",
 		score: scoreText,
 		digits: scoreDigits(scoreText),
 		acc: accText,
 		rks: str(row.cross) || fixed(row.rks, 4),
+		bar: num(row.rks) ?? 0,
 		push,
 		pushMuted,
+		pushTier: push && !pushMuted ? pushTier(push) : "",
 		peer: peerText,
 		peerDir: peerText ? peer.dir : "",
 		peerPx,
 		peerRanks: ranks.map((r) => fitRank(r)),
 	};
+}
+
+function fillBars(rows: RowView[]): RowView[] {
+	const charts = rows.filter((r): r is ChartRowView => r.type === "chart");
+	const { lo, hi } = barRange(charts.map((r) => r.bar));
+	for (const r of charts) r.bar = barFill(r.bar, lo, hi);
+	return rows;
 }
 
 export function buildRows(
@@ -600,6 +671,8 @@ export function buildRows(
 	vt: PortraitCopy,
 ): RowView[] {
 	const out: RowView[] = [];
+	const section = (label: string, note: string, gold: boolean) =>
+		out.push({ type: "section", label, note, gold, first: !out.length });
 	const phiraPool = kind === "b30" && data.poolMode === "phira";
 	const hasPhi = !phiraPool && Array.isArray(data.phi);
 	const phi = hasPhi ? (data.phi as (Row | undefined)[]) : [];
@@ -620,6 +693,7 @@ export function buildRows(
 				r.poolKind !== "best" &&
 				r.poolKind !== "recent",
 		);
+		if (bestRows.length) section(vt.sectionBest20, vt.sectionBest20Note, false);
 		bestRows.forEach((row, i) => {
 			out.push(
 				chartRow(row, {
@@ -631,6 +705,8 @@ export function buildRows(
 				}),
 			);
 		});
+		if (recentRows.length)
+			section(vt.sectionRecent10, vt.sectionRecent10Note, true);
 		recentRows.forEach((row, i) => {
 			out.push(
 				chartRow(row, {
@@ -643,7 +719,7 @@ export function buildRows(
 			);
 		});
 		if (overRows.length) {
-			out.push({ type: "overflow", note: vt.overflowNoteB30 });
+			out.push({ type: "overflow", note: vt.overflowNoteB30, first: false });
 			overRows.forEach((row, i) => {
 				out.push(
 					chartRow(row, {
@@ -656,9 +732,10 @@ export function buildRows(
 				);
 			});
 		}
-		return out;
+		return fillBars(out);
 	}
 	if (hasPhi) {
+		section(vt.sectionPhi, vt.sectionPhiNote, true);
 		for (let i = 0; i < Math.max(3, phi.length); i++) {
 			const row = phi[i];
 			const label = `P${i + 1}`;
@@ -666,8 +743,9 @@ export function buildRows(
 				out.push(
 					chartRow(row, { label, gold: true, over: false, showPush, vt }),
 				);
-			else out.push({ type: "empty", label });
+			else out.push({ type: "empty", label, ...rankMark(label) });
 		}
+		if (best.length) section(vt.sectionBest, vt.sectionBestNote, false);
 	}
 	const limit = crossList ? Number.POSITIVE_INFINITY : hasPhi ? 27 : 30;
 	best.forEach((row, i) => {
@@ -676,6 +754,7 @@ export function buildRows(
 			out.push({
 				type: "overflow",
 				note: kind === "b30" ? vt.overflowNoteB30 : vt.overflowNote,
+				first: !out.length,
 			});
 		out.push(
 			chartRow(row, {
@@ -687,7 +766,7 @@ export function buildRows(
 			}),
 		);
 	});
-	return out;
+	return fillBars(out);
 }
 
 type HistogramIn = {
@@ -901,11 +980,15 @@ export function buildAnalysis(
 		tagMeta: str(a.tagMeta),
 		tagMetaWraps:
 			Boolean(str(a.tagMeta)) &&
-			(textEm(tagTitle) * 24) / BOLD_SLACK + 16 + textEm(str(a.tagMeta)) * 20 >
+			textEm(tagTitle.toUpperCase()) * 14 +
+				[...tagTitle].length * 3 +
+				24 +
+				textEm(str(a.tagMeta)) * 15 >
 				GEOMETRY.panelW,
 		tagNote: poolNote || (kind === "b30" ? "" : vt.tagsOtherList),
 		tagMessage: str(a.tagMessage),
 		tagPx: tagList.px,
+		tagLh: lineH(tagList.px, 1.2),
 		strong,
 		weak,
 		tagPairs: tagList.pairs,
@@ -927,126 +1010,132 @@ export function buildStats(raw: unknown, vt: PortraitCopy) {
 	return { cols, rows };
 }
 
-export function kindChipW(title: string): number {
-	const { kindPx, kindTrackPx, kindPadW } = GEOMETRY;
-	return (
-		(textEm(title) * kindPx) / BOLD_SLACK +
-		kindTrackPx * [...title].length +
-		kindPadW
-	);
-}
-
 export type Chip = { lines: string[]; px: number };
 
+const chipLh = (px: number) => Math.round(px * 1.25);
 const chipW = (chip: Chip) =>
 	Math.max(0, ...chip.lines.map(textEm)) * chip.px + GEOMETRY.chipPadW;
+const chipH = (chip: Chip) =>
+	chip.lines.length * chipLh(chip.px) + HEIGHTS.chipPad;
 
-export function buildChips(raw: unknown, title: string): Chip[] {
+export function buildChips(raw: unknown): (Chip & { lh: number })[] {
 	if (!Array.isArray(raw)) return [];
-	const { kickerW, kickerGap, chipPadW } = GEOMETRY;
-	let room = kickerW - kindChipW(title) - kickerGap;
-	const fit = (em: number, w: number) =>
-		fitEm(em, (w - chipPadW) * SLACK, CHIP_MAX_PX);
+	const { kickerW, chipPadW } = GEOMETRY;
+	const room = (kickerW - chipPadW) * SLACK;
+	const fit = (em: number) => fitEm(em, room, KICKER_PX);
 	return raw
 		.map((s) => String(s ?? "").trim())
 		.filter(Boolean)
-		.slice(0, 2)
+		.slice(0, 4)
 		.map((text) => {
-			if (fit(textEm(text), room) < SMALL_MIN_PX) room = kickerW;
-			const px = fit(textEm(text), room);
-			let chip: Chip = { lines: [text], px };
-			if (px < SMALL_MIN_PX) {
-				const lineEm = ((kickerW - chipPadW) * SLACK) / SMALL_MIN_PX;
-				const split = titleSplits(text, lineEm).find((s) => s.widest <= lineEm);
-				chip = split
-					? { lines: [split.head, split.tail], px: fit(split.widest, kickerW) }
-					: { lines: fillTwoLines(text, lineEm), px: SMALL_MIN_PX };
-			}
-			room -= chipW(chip) + kickerGap;
-			return chip;
-		});
+			const px = fit(textEm(text));
+			if (px >= KICKER_MIN_PX) return { lines: [text], px };
+			const lineEm = room / KICKER_MIN_PX;
+			const split = titleSplits(text, lineEm).find((s) => s.widest <= lineEm);
+			return split
+				? {
+						lines: [split.head, split.tail],
+						px: Math.max(KICKER_MIN_PX, fit(split.widest)),
+					}
+				: { lines: fillTwoLines(text, lineEm), px: KICKER_MIN_PX };
+		})
+		.map((chip) => ({ ...chip, lh: chipLh(chip.px) }));
 }
 
-type ViewParts = {
-	title: string;
-	chips: Chip[];
-	namePx: number;
-	nameHtml: string;
-	date: string;
-	dataSize: string;
-	stats: ReturnType<typeof buildStats>;
-	rows: RowView[];
-	analysis: ReturnType<typeof buildAnalysis>;
-};
-
-export function kickerHeight(title: string, chips: Chip[]): number {
+export function chipsHeight(chips: Chip[]): number {
+	if (!chips.length) return 0;
 	const { kickerW, kickerGap } = GEOMETRY;
-	const lines = [HEIGHTS.kickerLine];
-	let room = kickerW - kindChipW(title) - kickerGap;
+	const lines = [0];
+	let room = kickerW;
 	for (const chip of chips) {
 		const w = chipW(chip);
-		if (w > room + 0.5) {
-			lines.push(HEIGHTS.kickerLine);
+		if (w > room + 0.5 && lines[lines.length - 1]! > 0) {
+			lines.push(0);
 			room = kickerW;
 		}
-		const h = chip.lines.length * chip.px * 1.2 + 7;
-		lines[lines.length - 1] = Math.max(lines[lines.length - 1]!, h);
+		lines[lines.length - 1] = Math.max(lines[lines.length - 1]!, chipH(chip));
 		room -= w + kickerGap;
 	}
 	return (
+		HEIGHTS.chipsTop +
 		lines.reduce((sum, h) => sum + h, 0) +
-		(lines.length - 1) * HEIGHTS.kickerGap
+		(lines.length - 1) * HEIGHTS.chipLineGap
 	);
+}
+
+type ViewParts = {
+	chips: Chip[];
+	namePx: number;
+	nameHtml: string;
+	meta: boolean;
+	stats: ReturnType<typeof buildStats>;
+	rows: RowView[];
+	analysis: ReturnType<typeof buildAnalysis>;
+	tip: FittedTip;
+};
+
+const lineH = (px: number, lh: number) => Math.round(px * lh);
+
+export function chartRowHeight(r: ChartRowView, compact = false): number {
+	const row = compact ? HEIGHTS.rows.compact : HEIGHTS.rows.normal;
+	const sub = r.peerRanks.length + (r.peer ? 1 : 0);
+	const text =
+		r.titleLines.length * r.titleLh +
+		row.l2 +
+		row.l3 +
+		sub * row.peer +
+		row.bar;
+	return row.pad + Math.max(row.jacket, text);
 }
 
 export function estimateHeight(v: ViewParts, compact = false): number {
 	const H = HEIGHTS;
 	const row = compact ? H.rows.compact : H.rows.normal;
-	const lines = nameLines(v.nameHtml).length;
-	const name = lines * v.namePx * (lines > 1 ? 1.375 : 1.15);
+	const lines = Math.max(1, nameLines(v.nameHtml).length);
+	const name = lines * lineH(v.namePx, NAME_LH);
 	let h =
 		H.headTop +
-		kickerHeight(v.title, v.chips) +
-		H.idTop +
-		Math.max(H.avatar, name + 2 + H.rksLine);
-	if (v.date || v.dataSize) h += H.meta;
+		H.mast +
+		chipsHeight(v.chips) +
+		H.rksTop +
+		H.rks +
+		H.byTop +
+		Math.max(H.avatar, name + (v.meta ? H.meta : 0));
 	if (v.stats) h += H.stats;
 	h += H.listTop;
 	const charts = v.rows.filter((r) => r.type === "chart").length;
 	if (charts) h += H.legend;
-	else h += H.none;
 	for (const r of v.rows) {
-		h += row.gap;
-		if (r.type === "chart")
-			h += Math.max(
-				row.min,
-				row.base +
-					r.peerRanks.length * row.rank +
-					r.titleLines.length * Math.ceil(r.titlePx * row.lh),
-			);
-		else h += r.type === "empty" ? H.empty : H.overflow;
+		if (r.type === "chart") h += chartRowHeight(r, compact);
+		else if (r.type === "empty") h += row.pad + row.jacket;
+		else h += r.first ? H.sectionFirst : H.section;
 	}
+	if (!charts) h += H.none;
 	const a = v.analysis;
 	if (a) {
-		h += H.analysisHead + H.summary + (a.hist ? H.histogram : 0);
+		h +=
+			H.analysisTop + H.analysisHead + H.summary + (a.hist ? H.histogram : 0);
 		if (a.showTags) {
 			h += H.tagsTop + (a.tagMetaWraps ? H.tagsMeta : 0);
 			if (a.tagsOk) {
 				h += H.tagsCols;
 				for (const pair of a.tagPairs)
-					h += Math.max(H.tagRow, pair.lines * a.tagPx * 1.2 + 4);
+					h += Math.max(H.tagRow, pair.lines * lineH(a.tagPx, 1.2) + 17);
 				if (a.tagNote)
 					h +=
-						12 +
-						Math.ceil((textEm(a.tagNote) * 20) / GEOMETRY.panelW) * H.noteLine;
+						H.noteTop +
+						Math.ceil((textEm(a.tagNote) * 15) / GEOMETRY.panelW) * H.noteLine;
 			} else {
 				const msg =
-					Math.ceil((textEm(a.tagMessage) * 22) / GEOMETRY.panelW) || 1;
-				h += 12 + msg * 30;
+					Math.ceil((textEm(a.tagMessage) * 18) / GEOMETRY.panelW) || 1;
+				h += H.msgTop + msg * H.msgLine;
 			}
 		}
 	}
-	return Math.round(h + H.foot);
+	const tip = v.tip.lines.length
+		? H.tipHead + v.tip.lines.length * lineH(v.tip.px, 1.4)
+		: 0;
+	return Math.round(h + H.foot + Math.max(H.brand, tip) + H.slack);
 }
 
 export function wantsCompact(v: ViewParts): boolean {
@@ -1055,7 +1144,17 @@ export function wantsCompact(v: ViewParts): boolean {
 	);
 }
 
-export function buildView(data: CardData, ctx: VariantContext) {
+export function eyebrow(vt: PortraitCopy, kind: CardKind): string {
+	const titles = vt.kindTitle as Record<string, string>;
+	const title = titles[kind] ?? vt.kindTitle.b30;
+	return `${kind === "x30" ? title : title.toUpperCase()} · ${vt.rksEyebrow.toUpperCase()}`;
+}
+
+export function buildView(
+	data: CardData,
+	ctx: VariantContext,
+	now = new Date(),
+) {
 	const vt = portraitCopy(ctx.locale);
 	const kind: CardKind = ctx.kind;
 	const user = (data.gameuser ?? {}) as {
@@ -1078,13 +1177,16 @@ export function buildView(data: CardData, ctx: VariantContext) {
 	const charts = rows.filter((row) => row.type === "chart");
 	const hasRank = charts.some((row) => row.peerRanks.length);
 	const dataSize = str(user.data);
+	const challenge =
+		level != null && level > 0 && mode != null && mode >= 0 && mode <= 5
+			? { mode: String(Math.floor(mode)), level: String(level) }
+			: null;
+	const shownData = dataSize === "0KiB" ? "" : dataSize;
 	const parts: ViewParts = {
-		title,
-		chips: buildChips(data.chips, title),
+		chips: buildChips(data.chips),
 		namePx: name.px,
 		nameHtml: name.html,
-		date: str(data.Date),
-		dataSize: dataSize === "0KiB" ? "" : dataSize,
+		meta: Boolean(challenge || shownData),
 		stats: data.hideRecordStats === true ? null : buildStats(data.stats, vt),
 		rows,
 		analysis: buildAnalysis(
@@ -1093,22 +1195,25 @@ export function buildView(data: CardData, ctx: VariantContext) {
 			vt,
 			cardCopy(ctx.locale).tagAbility,
 		),
+		tip: portraitTip(data.tips, ctx.catalog?.tips),
 	};
 	return {
 		vt,
 		pv: {
 			...parts,
 			kind,
+			title,
+			eyebrow: eyebrow(vt, kind),
 			compact: wantsCompact(parts),
+			date: str(data.Date),
+			dataSize: shownData,
 			avatar: str(user.avatar),
 			avatarSrc: str(user.avatarSrc),
 			nameMulti: name.multi,
+			nameLh: lineH(name.px, NAME_LH),
 			rks: fixed(user.rks, 4),
 			sd: kind === "b30" && sd != null && sd > 0 ? `±${sd.toFixed(2)}` : "",
-			challenge:
-				level != null && level > 0 && mode != null && mode >= 0 && mode <= 5
-					? { mode: String(Math.floor(mode)), level: String(level) }
-					: null,
+			challenge,
 			legendScore: hasRank
 				? vt.legendScoreRank
 				: charts.some((row) => row.peer)
@@ -1123,7 +1228,8 @@ export function buildView(data: CardData, ctx: VariantContext) {
 			noCharts: !charts.length,
 			noChartsText:
 				kind === "ct30" ? cardCopy(ctx.locale).ctEmpty : vt.noCharts,
-			tip: portraitTip(data.tips, ctx.catalog?.tips),
+			tipLh: lineH(parts.tip.px, 1.4),
+			generated: fCompute.formatDate(now, "YYYY/MM/DD hh:mm"),
 		},
 	};
 }

@@ -39,6 +39,36 @@
 	}
 }
 
+::view-transition-group(morph) {
+	animation-duration: var(--dur-morph);
+	animation-timing-function: var(--ease-morph);
+}
+
+::view-transition-image-pair(morph) {
+	animation: morph-soften var(--dur-morph) var(--ease-morph);
+}
+
+::view-transition-old(morph),
+::view-transition-new(morph) {
+	animation-duration: var(--dur-morph);
+	animation-timing-function: var(--ease-morph);
+}
+
+html[data-morph]::view-transition-old(root),
+html[data-morph]::view-transition-new(root) {
+	animation-duration: 280ms;
+}
+
+html[data-morph] .topbar-inner {
+	view-transition-name: none;
+}
+
+@keyframes morph-soften {
+	35% {
+		filter: blur(2px);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),
 	::view-transition-old(*),

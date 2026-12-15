@@ -124,8 +124,8 @@
 	position: relative;
 	overflow: hidden;
 	border-radius: var(--radius-md);
-	background: oklch(0.12 0.015 256);
-	color: oklch(0.97 0.005 240);
+	background: #101015;
+	color: #efeff5;
 	user-select: none;
 	-webkit-user-select: none;
 }
@@ -134,11 +134,7 @@
 	position: relative;
 	aspect-ratio: 16 / 9;
 	overflow: hidden;
-	background: radial-gradient(
-		ellipse at 50% 40%,
-		oklch(0.22 0.04 270),
-		oklch(0.1 0.015 256) 70%
-	);
+	background: radial-gradient(ellipse at 50% 40%, #1f1e2a, #0d0d12 70%);
 }
 
 .cut-video,
@@ -213,7 +209,7 @@
 }
 
 .cut-box .coll-hl {
-	color: oklch(0.87 0.085 204);
+	color: #efeff5;
 }
 
 .cut-rest {
@@ -258,21 +254,21 @@
 	justify-content: center;
 	gap: var(--space-3);
 	padding: var(--space-4);
-	background: oklch(0.1 0.015 256 / 0.72);
+	background: rgb(13 13 18 / 0.72);
 	text-align: center;
 }
 
 .cut-stage[data-phase="start"] .cut-cover {
 	background: radial-gradient(
 		ellipse at 50% 40%,
-		oklch(0.24 0.05 275 / 0.9),
-		oklch(0.1 0.015 256 / 0.96) 70%
+		rgb(36 34 52 / 0.9),
+		rgb(13 13 18 / 0.96) 70%
 	);
 }
 
 .cut-cover p {
 	margin: 0;
-	color: oklch(0.86 0.015 245);
+	color: #c4c2d6;
 	font-size: var(--text-sm);
 }
 

@@ -76,3 +76,31 @@ test("the countdown reads as minutes and seconds, with hours when there are any"
 	assert.equal(cooldownClock(1), "0:01");
 	assert.equal(cooldownClock(0), "0:01", "never 0 while still cooling");
 });
+
+test("next dev never holds a cooldown, so refresh and bypass can run back to back", async () => {
+	const env = process.env as Record<string, string | undefined>;
+	const before = env.NODE_ENV;
+	env.NODE_ENV = "development";
+	try {
+		const store = memStore();
+		for (let i = 0; i < 3; i++) {
+			assert.deepEqual(
+				await claimCooldown(store, "webRefresh:u", REFRESH_COOLDOWN_MS),
+				{ ok: true, remainMs: 0 },
+			);
+		}
+		assert.equal(await cooldownRemaining(store, "webRefresh:u"), 0);
+	} finally {
+		if (before === undefined) delete env.NODE_ENV;
+		else env.NODE_ENV = before;
+	}
+	const store = memStore();
+	assert.equal(
+		(await claimCooldown(store, "webRefresh:u", REFRESH_COOLDOWN_MS)).ok,
+		true,
+	);
+	assert.equal(
+		(await claimCooldown(store, "webRefresh:u", REFRESH_COOLDOWN_MS)).ok,
+		false,
+	);
+});

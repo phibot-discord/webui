@@ -2,13 +2,13 @@
 	--tl-card: 20rem;
 	--tl-row: 12px;
 	--tl-axis: 2.25rem;
-	--tl-game: light-dark(oklch(0.54 0.12 225), oklch(0.66 0.12 215));
+	--tl-game: var(--ink);
 	--tl-official: light-dark(oklch(0.6 0.13 70), oklch(0.64 0.13 75));
 	--tl-band: color-mix(in oklab, var(--ink) 4%, transparent);
 	--tl-real: color-mix(in oklab, var(--accent) 9%, transparent);
 	--tl-world: color-mix(in oklab, var(--primary) 9%, transparent);
-	--tl-on-art: oklch(0.98 0.005 240);
-	--tl-art-shade: oklch(0.13 0.03 262);
+	--tl-on-art: #efeff5;
+	--tl-art-shade: #121218;
 }
 
 .tl-bar {
@@ -113,7 +113,7 @@
 }
 
 .tl-pager a[aria-current="page"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 	color: var(--ink);
 }
@@ -188,9 +188,9 @@
 }
 
 .tl-chip[aria-current="page"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
-	box-shadow: inset 0 0 0 1px var(--primary);
+	box-shadow: inset 0 0 0 1px var(--ring);
 	color: var(--ink);
 }
 
@@ -656,7 +656,7 @@
 
 @media (hover: hover) {
 	.tl-steps button:hover {
-		border-color: var(--primary);
+		border-color: var(--ring);
 		background: var(--primary-soft);
 	}
 }
@@ -905,11 +905,11 @@
 	background:
 		linear-gradient(
 			90deg,
-			oklch(0.13 0.03 262 / 0.9) 0%,
-			oklch(0.13 0.03 262 / 0.66) 36%,
-			oklch(0.13 0.03 262 / 0) 70%
+			rgb(18 18 24 / 0.9) 0%,
+			rgb(18 18 24 / 0.66) 36%,
+			rgb(18 18 24 / 0) 70%
 		),
-		linear-gradient(0deg, oklch(0.13 0.03 262 / 0.55), transparent 60%);
+		linear-gradient(0deg, rgb(18 18 24 / 0.55), transparent 60%);
 }
 
 .tl-banner-text {
@@ -1152,7 +1152,7 @@
 
 .tl-card:target,
 .tl-card[data-selected] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	box-shadow:
 		0 0 0 1px var(--primary),
 		var(--shadow);
@@ -1567,8 +1567,8 @@
 }
 
 .tl-term:target {
-	border-color: var(--primary);
-	box-shadow: 0 0 0 1px var(--primary);
+	border-color: var(--ring);
+	box-shadow: 0 0 0 1px var(--ring);
 }
 
 .tl-term h3 {
@@ -1698,11 +1698,11 @@
 		background:
 			linear-gradient(
 				90deg,
-				oklch(0.13 0.03 262 / 0.9) 0%,
-				oklch(0.13 0.03 262 / 0.72) 60%,
-				oklch(0.13 0.03 262 / 0.5) 100%
+				rgb(18 18 24 / 0.9) 0%,
+				rgb(18 18 24 / 0.72) 60%,
+				rgb(18 18 24 / 0.5) 100%
 			),
-			linear-gradient(0deg, oklch(0.13 0.03 262 / 0.5), transparent 60%);
+			linear-gradient(0deg, rgb(18 18 24 / 0.5), transparent 60%);
 	}
 
 	.tl-era .tl-banner {

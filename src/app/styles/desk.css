@@ -106,16 +106,25 @@
 	}
 
 	.desk-tools {
-		flex-wrap: nowrap;
+		flex-wrap: wrap;
 	}
 
 	.desk-tools > :first-child {
-		flex: 1 1 auto;
+		flex: 1 1 100%;
 		min-width: 0;
 	}
 
-	.desk-tools > .tool:first-child > .btn {
+	.desk-tools > :not(:first-child):not(:has(> .more-btn)) {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.desk-tools > .tool > .btn {
 		width: 100%;
+	}
+
+	.desk-tools > .tool > .more-btn {
+		width: var(--control-h);
 	}
 
 	.desk-tools > :first-child .btn-steady-sizer {
@@ -147,7 +156,7 @@
 
 .btn.is-on {
 	background: var(--primary-soft);
-	border-color: var(--primary);
+	border-color: var(--ring);
 }
 
 .share-btn .btn-steady-live {
@@ -159,7 +168,7 @@
 @media (hover: hover) {
 	.btn.is-on:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--primary) 22%, transparent);
-		border-color: var(--primary);
+		border-color: var(--ring);
 	}
 }
 
@@ -597,9 +606,9 @@
 	flex-wrap: wrap;
 	gap: 3px;
 	padding: 3px;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius-sm);
-	background: var(--control-bg);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--primary-soft);
 }
 
 .seg-opt {
@@ -611,7 +620,7 @@
 	justify-content: center;
 	min-height: calc(var(--control-h) - 8px);
 	padding: var(--space-1) var(--space-3);
-	border-radius: var(--radius-xs);
+	border-radius: calc(var(--radius-md) - 4px);
 	color: var(--muted);
 	font-size: var(--text-sm);
 	font-weight: 500;
@@ -649,8 +658,10 @@
 }
 
 .seg-opt:has(.seg-input:checked) {
-	background: var(--primary-soft);
-	box-shadow: inset 0 0 0 1px var(--primary);
+	background: var(--surface);
+	box-shadow:
+		var(--shadow-sm),
+		inset 0 0 0 1px var(--line);
 	color: var(--ink);
 }
 
@@ -667,7 +678,6 @@
 
 @media (hover: hover) {
 	.seg-opt:hover:not(:has(.seg-input:checked, .seg-input:disabled)) {
-		background: var(--surface-2);
 		color: var(--ink);
 	}
 }
@@ -700,7 +710,7 @@
 }
 
 .seg-cards .seg-opt:has(.seg-input:checked) {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 }
 
@@ -887,7 +897,7 @@
 
 .stats-chip[data-source="r2"] .stats-source,
 .stats-chip[data-source="browser"] .stats-source {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 }
 
@@ -1349,7 +1359,7 @@
 }
 
 .phira-song-chip.is-active {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 }
 

@@ -382,7 +382,7 @@
 	}
 
 	.manual-row[data-edited="true"] {
-		border-color: var(--primary);
+		border-color: var(--ring);
 	}
 
 	.manual-row[data-invalid="true"] {

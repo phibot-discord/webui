@@ -8,7 +8,7 @@
 	min-height: 1.5rem;
 	padding: 3px 7px;
 	border: 1px solid transparent;
-	border-radius: var(--radius);
+	border-radius: var(--radius-xs);
 	font: inherit;
 	font-size: 0.75rem;
 	font-weight: 600;

@@ -6,8 +6,8 @@ export const THEME_KEY = "phi-theme";
 export const THEME_COOKIE = THEME_KEY;
 
 export const THEME_COLORS: Record<Theme, string> = {
-	light: "#f5f8fa",
-	dark: "#080e16",
+	light: "#f5f5f8",
+	dark: "#16161d",
 };
 
 export function isTheme(v: string | undefined | null): v is Theme {

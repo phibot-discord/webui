@@ -2,7 +2,6 @@
 
 import {
 	type MouseEvent,
-	useEffect,
 	useId,
 	useLayoutEffect,
 	useRef,
@@ -10,6 +9,7 @@ import {
 } from "react";
 import { ArrowSquareOut, X } from "@/components/icons";
 import { useI18n } from "@/i18n/provider";
+import { morph } from "@/lib/morph";
 
 type Zoom = "screen" | "width" | "actual";
 type Anchor = { fx: number; fy: number; x: number; y: number };
@@ -22,6 +22,7 @@ export function CardLightbox({
 	width,
 	height,
 	areaLabel,
+	morphBack,
 	onClose,
 }: {
 	url: string;
@@ -31,6 +32,7 @@ export function CardLightbox({
 	width?: number;
 	height?: number;
 	areaLabel?: string;
+	morphBack?: () => Element | null | undefined;
 	onClose: () => void;
 }) {
 	const { m } = useI18n();
@@ -50,8 +52,20 @@ export function CardLightbox({
 	);
 	const onCloseRef = useRef(onClose);
 	onCloseRef.current = onClose;
+	const backRef = useRef(morphBack);
+	backRef.current = morphBack;
 
-	useEffect(() => {
+	const dismiss = () => {
+		const node = dialog.current;
+		if (!node?.open) return;
+		morph(
+			image.current,
+			() => node.close(),
+			() => backRef.current?.(),
+		);
+	};
+
+	useLayoutEffect(() => {
 		const node = dialog.current;
 		if (!node) return;
 		if (!node.open) node.showModal();
@@ -59,9 +73,20 @@ export function CardLightbox({
 		const closed = () => {
 			if (!node.open) onCloseRef.current();
 		};
+		const cancel = (e: Event) => {
+			e.preventDefault();
+			const back = backRef.current;
+			morph(
+				image.current,
+				() => node.close(),
+				() => back?.(),
+			);
+		};
 		node.addEventListener("close", closed);
+		node.addEventListener("cancel", cancel);
 		return () => {
 			node.removeEventListener("close", closed);
+			node.removeEventListener("cancel", cancel);
 			if (node.open) node.close();
 		};
 	}, []);
@@ -160,7 +185,7 @@ export function CardLightbox({
 						type="button"
 						className="btn btn-ghost btn-icon btn-sm lightbox-close"
 						aria-label={m.card.close}
-						onClick={() => dialog.current?.close()}
+						onClick={dismiss}
 					>
 						<X aria-hidden="true" size={18} />
 					</button>

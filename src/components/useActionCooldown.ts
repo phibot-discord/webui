@@ -3,6 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { subscribeSaveRefresh } from "@/lib/save-refresh";
 
+const NO_COOLDOWN = process.env.NODE_ENV === "development";
+
 export function useActionCooldown(
 	cooldownMs: number,
 	getStoredUntil: () => number,
@@ -11,11 +13,12 @@ export function useActionCooldown(
 	const [prevCooldown, setPrevCooldown] = useState<number | null>(null);
 	const [serverUntil, setServerUntil] = useState(0);
 	const [message, setMessage] = useState<string>();
-	const storedUntil = useSyncExternalStore(
+	const stored = useSyncExternalStore(
 		subscribeSaveRefresh,
 		getStoredUntil,
 		() => 0,
 	);
+	const storedUntil = NO_COOLDOWN ? 0 : stored;
 
 	if (prevCooldown !== cooldownMs) {
 		setPrevCooldown(cooldownMs);

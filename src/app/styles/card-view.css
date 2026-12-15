@@ -48,6 +48,7 @@
 	display: block;
 	width: 100%;
 	height: auto;
+	border-radius: calc(var(--radius-md) - 1px);
 	transition:
 		opacity var(--dur) var(--ease),
 		filter var(--dur) var(--ease);
@@ -67,8 +68,8 @@
 	gap: 6px;
 	padding: 6px 10px;
 	border-radius: var(--radius-sm);
-	background: oklch(0.16 0.02 256 / 0.78);
-	color: oklch(0.97 0.005 240);
+	background: rgb(22 22 29 / 0.78);
+	color: #efeff5;
 	font-size: var(--text-xs);
 	font-weight: 500;
 	pointer-events: none;

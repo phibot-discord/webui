@@ -2,6 +2,47 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-15",
+		sections: [
+			{
+				heading: {
+					en: "A new look",
+					zh: "全新外观",
+					ja: "新しいデザイン",
+				},
+				items: [
+					{
+						en: "The site has a new dark theme on a soft charcoal background, with a black and white accent. Color is now kept for game data: difficulties, ranks and gains. Light mode follows the same design.",
+						zh: "网站换上了新的深色主题，以柔和的炭灰为底色，强调色改为黑白。颜色只留给游戏数据：难度、评级和涨幅。浅色模式也采用同样的设计。",
+						ja: "サイトに新しいダークテーマを導入しました。落ち着いたチャコールを背景に、アクセントは白黒になりました。色は難易度・ランク・上昇幅などのゲームデータだけに使います。ライトモードも同じデザインです。",
+					},
+					{
+						en: "The top bar now floats over the page and blurs what scrolls under it, fading out with no hard edge.",
+						zh: "顶部导航栏现在悬浮在页面上方，滚动经过的内容会在其下方变得模糊，并逐渐淡出，没有生硬的分界线。",
+						ja: "上部のバーがページの上に浮かび、下をスクロールする内容をぼかすようになりました。ぼかしは境目なく徐々に消えます。",
+					},
+					{
+						en: "Full screen on Cards and on collection art now grows out of the image you opened, and shrinks back into it when you close it.",
+						zh: "卡片页和收藏插画的全屏查看现在会从你点开的图片放大展开，关闭时再缩回原处。",
+						ja: "カードとコレクションのイラストの全画面表示が、開いた画像から広がり、閉じると元の位置に縮んで戻るようになりました。",
+						href: "/me/b30",
+					},
+					{
+						en: "The Table and Phone cards for Best 30 and your profile have a new layout: your RKS leads in large type, and each chart sits on its own ruled line with a bar showing where it ranks on the card. Timeline, Summary and song cards are redrawn in the same style. This applies on the site and in the Discord bot. Classic cards are unchanged.",
+						zh: "Best 30 和个人资料的表格、手机竖版卡片换了新布局：RKS 以大字号置顶，每张谱面单独占一行，并用横条显示它在卡片中的排位。时间线、摘要和单曲卡片也按同样的风格重新绘制。网站和 Discord 机器人同步更新。经典样式保持不变。",
+						ja: "Best 30 とプロフィールのテーブル・スマホカードを新しいレイアウトにしました。RKS を大きく先頭に置き、譜面を 1 行ずつ罫線で区切って、カード内での順位をバーで示します。タイムライン、サマリー、楽曲カードも同じスタイルで描き直しました。サイトと Discord ボットの両方に反映されます。クラシックは変わりません。",
+					},
+					{
+						en: "Bypass cache under More now asks you to hold Redraw to confirm, the same way unbinding does, so it can't go off by accident.",
+						zh: "「更多」中的「绕过缓存」现在需要按住「重绘」来确认，和解绑一样，避免误触。",
+						ja: "「その他」の「キャッシュを無視」は、連携の解除と同じく「描き直す」を長押しして確定するようになりました。誤って押しても実行されません。",
+						href: "/me/b30",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-14",
 		sections: [
 			{

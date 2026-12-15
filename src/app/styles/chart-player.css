@@ -10,8 +10,8 @@
 	container-type: size;
 	overflow: hidden;
 	border-radius: var(--radius-md);
-	background: oklch(0.12 0.015 256);
-	color: oklch(0.97 0.005 240);
+	background: #101015;
+	color: #efeff5;
 	user-select: none;
 	-webkit-user-select: none;
 }
@@ -144,13 +144,13 @@
 }
 
 .cp-status {
-	background: oklch(0.1 0.015 256 / 0.55);
+	background: rgb(13 13 18 / 0.55);
 	font-size: var(--text-sm);
 	pointer-events: none;
 }
 
 .cp-status[data-error] {
-	background: oklch(0.1 0.015 256 / 0.85);
+	background: rgb(13 13 18 / 0.85);
 	pointer-events: auto;
 }
 
@@ -281,7 +281,7 @@
 	justify-content: safe center;
 	padding: var(--space-3);
 	background: #000;
-	color: oklch(0.97 0.005 240);
+	color: #efeff5;
 }
 
 .cp:fullscreen .cp-stage {

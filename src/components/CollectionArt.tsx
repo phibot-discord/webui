@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ArrowsOut } from "@/components/icons";
 import type { ViewArt } from "@/lib/collection-art";
+import { morph } from "@/lib/morph";
 import { CardLightbox } from "./CardLightbox";
 
 export function CollectionArt({
@@ -24,7 +25,14 @@ export function CollectionArt({
 				className="coll-art-open"
 				aria-label={art.open}
 				aria-haspopup="dialog"
-				onClick={() => setOpen(true)}
+				onClick={() =>
+					morph(
+						opener.current?.querySelector("img"),
+						() => setOpen(true),
+						() =>
+							document.querySelector(".lightbox[open] .lightbox-scroll img"),
+					)
+				}
 			>
 				{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 				<img
@@ -51,6 +59,7 @@ export function CollectionArt({
 					width={art.width}
 					height={art.height}
 					areaLabel={art.area}
+					morphBack={() => opener.current?.querySelector("img")}
 					onClose={() => {
 						setOpen(false);
 						opener.current?.focus({ preventScroll: true });

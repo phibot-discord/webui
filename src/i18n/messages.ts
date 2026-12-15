@@ -1168,9 +1168,13 @@ export type ClientMessages = ToolsMessages & {
 		wait: string;
 		failed: string;
 		bypass: string;
-		bypassPending: string;
 		bypassFailed: string;
 		bypassHint: string;
+		bypassQuestion: string;
+		bypassHold: string;
+		bypassYes: string;
+		bypassNo: string;
+		bypassDone: string;
 		dismiss: string;
 		same: string;
 		sumRks: string;
@@ -2879,10 +2883,14 @@ export const en: ClientMessages = {
 		wait: "Wait {time}",
 		failed: "Refresh failed.",
 		bypass: "Bypass cache",
-		bypassPending: "Bypassing…",
 		bypassFailed: "Could not bypass cache.",
 		bypassHint:
 			"Redraws every card from scratch. Use it if a card looks out of date.",
+		bypassQuestion: "Redraw every card?",
+		bypassHold: "Hold to redraw",
+		bypassYes: "Redraw",
+		bypassNo: "Cancel",
+		bypassDone: "Redrawing",
 		dismiss: "Dismiss",
 		same: "Nothing new: the cloud still holds the save PhiBot already has. Sync in the game, then refresh again.",
 		sumRks: "RKS {from} → {to}",

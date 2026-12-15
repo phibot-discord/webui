@@ -332,7 +332,9 @@ export async function infoCard(
 	try {
 		backgroundurl = await rt.fCompute.getBackground(save.gameuser.background);
 	} catch {}
-	if (!backgroundurl || /^(https?:|data:)/i.test(backgroundurl)) {
+	const bannerOwn =
+		Boolean(backgroundurl) && !/^(https?:|data:)/i.test(backgroundurl);
+	if (!bannerOwn) {
 		backgroundurl =
 			chosenIll(catalog, notes.cardBackground, "low") ||
 			catalog.fallbackIll ||
@@ -347,6 +349,7 @@ export async function infoCard(
 		data: moneyText(save.gameProgress?.money),
 		selfIntro: rt.fCompute.convertRichText(save.gameuser.selfIntro),
 		backgroundurl,
+		bannerOwn,
 		PlayerId: rt.fCompute.convertRichText(save.saveInfo.PlayerId),
 	};
 	let acc: ReturnType<typeof accRksLines> = {

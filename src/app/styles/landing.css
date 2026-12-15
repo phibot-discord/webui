@@ -74,9 +74,8 @@
 	content: "";
 	flex: none;
 	width: 1.5rem;
-	height: 2px;
-	background: var(--primary);
-	transform: skewX(-24deg);
+	height: 1px;
+	background: currentColor;
 }
 
 .hero {
@@ -578,7 +577,7 @@ html:not([lang="zh-CN"]) .lookup-blurb {
 	}
 
 	.lookup:hover .lookup-icon {
-		border-color: var(--primary);
+		border-color: var(--ring);
 		color: var(--primary);
 	}
 }

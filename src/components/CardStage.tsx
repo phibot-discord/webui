@@ -243,7 +243,11 @@ function StageBody({
 	const [view, setView] = useState<CardView>();
 	const [zoomRequest, setZoomRequest] = useState(0);
 	const [canShare, setCanShare] = useState(false);
-	const [shareFile, setShareFile] = useState<{ url: string; file: File }>();
+	const [shareFile, setShareFile] = useState<{
+		url: string;
+		name: string;
+		file: File;
+	}>();
 	const [actionError, setActionError] = useState<string>();
 	const sharing = useRef(false);
 	const onFile = useCallback((url?: string, src?: string) => {
@@ -404,7 +408,6 @@ function StageBody({
 	}, []);
 
 	useEffect(() => {
-		setShareFile(undefined);
 		if (!canShare || !loaded) return;
 		let dead = false;
 		let idle: number | undefined;
@@ -412,7 +415,7 @@ function StageBody({
 		const prepare = () => {
 			prepareShareImage(loaded.url, filename).then(
 				(file) => {
-					if (!dead) setShareFile({ url: loaded.url, file });
+					if (!dead) setShareFile({ url: loaded.url, name: filename, file });
 				},
 				() => undefined,
 			);
@@ -430,7 +433,9 @@ function StageBody({
 	}, [canShare, loaded, filename]);
 
 	const readyFile =
-		loaded && shareFile?.url === loaded.url ? shareFile.file : undefined;
+		loaded && shareFile?.url === loaded.url && shareFile.name === filename
+			? shareFile.file
+			: undefined;
 
 	async function share() {
 		if (!readyFile || sharing.current) return;

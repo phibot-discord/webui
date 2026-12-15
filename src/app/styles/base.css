@@ -49,14 +49,17 @@ html[lang="zh-CN"] h3 {
 }
 
 a {
-	color: var(--primary);
-	text-underline-offset: 0.18em;
-	text-decoration-thickness: 0.08em;
+	color: var(--ink);
+	text-underline-offset: 0.2em;
+	text-decoration-thickness: 0.07em;
+	text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+	transition: text-decoration-color var(--dur) var(--ease);
 }
 
 @media (hover: hover) {
 	a:hover {
 		color: var(--ink);
+		text-decoration-color: currentColor;
 	}
 }
 
@@ -80,7 +83,7 @@ a {
 }
 
 ::selection {
-	background: color-mix(in srgb, var(--primary) 32%, transparent);
+	background: light-dark(rgb(22 22 29 / 0.16), rgb(239 239 245 / 0.24));
 	color: var(--ink);
 }
 

@@ -213,8 +213,8 @@
 }
 
 .pg-btn[aria-pressed="true"] {
-	border-color: var(--primary);
-	box-shadow: 0 0 0 1px var(--primary);
+	border-color: var(--ring);
+	box-shadow: 0 0 0 1px var(--ring);
 }
 
 @media (hover: hover) {
@@ -289,8 +289,8 @@ td > .pg-badge:first-child {
 }
 
 :is(.pg-status-sum li, .pg-badge)[data-status="fc"] {
-	border-color: var(--primary);
-	color: var(--primary);
+	border-color: var(--fc);
+	color: var(--fc);
 }
 
 :is(.pg-status-sum li, .pg-badge)[data-status="clear"] {
@@ -1039,7 +1039,7 @@ td > .pg-badge:first-child {
 }
 
 .guess-steps li[data-state="hit"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 	color: var(--primary);
 	font-weight: 600;
@@ -1241,13 +1241,13 @@ td > .pg-badge:first-child {
 }
 
 .song-file-link[data-own] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 }
 
 @media (hover: hover) {
 	.song-file-link:hover {
-		border-color: var(--primary);
+		border-color: var(--ring);
 		color: var(--primary);
 	}
 }
@@ -1699,7 +1699,7 @@ td > .pg-badge:first-child {
 }
 
 .ach[data-complete="true"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 }
 
 .ach-name {
@@ -1771,7 +1771,7 @@ td > .pg-badge:first-child {
 }
 
 .timing-pad[data-beat="0"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 }
 
 .timing-pad[data-beat="1"] {
@@ -1864,7 +1864,7 @@ td > .pg-badge:first-child {
 }
 
 .tier-tile[aria-pressed="true"] {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary-soft);
 }
 

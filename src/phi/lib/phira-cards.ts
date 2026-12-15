@@ -657,10 +657,11 @@ export async function buildPhiraInfoCard(
 	const avatarSrc = snapshot.user.avatar
 		? (imgMap.get(phiraImageKey(snapshot.user.avatar, false)) ?? "")
 		: "";
+	const ownBanner = topChart?.illustration
+		? imgMap.get(phiraImageKey(topChart.illustration, false))
+		: undefined;
 	const banner =
-		(topChart?.illustration
-			? imgMap.get(phiraImageKey(topChart.illustration, false))
-			: undefined) ||
+		ownBanner ||
 		chosenIll(catalog, notes.cardBackground, "low") ||
 		catalog.fallbackIll ||
 		"";
@@ -700,6 +701,7 @@ export async function buildPhiraInfoCard(
 		data: "",
 		selfIntro: rt.fCompute.convertRichText(introLines) ?? "",
 		backgroundurl: banner,
+		bannerOwn: Boolean(ownBanner),
 		PlayerId: rt.fCompute.convertRichText(
 			snapshot.user.name || `#${snapshot.user.id}`,
 		),

@@ -1072,7 +1072,7 @@
 }
 
 .tn-callout.is-safe {
-	border-color: var(--primary);
+	border-color: var(--ring);
 }
 
 .tn-callout p {
@@ -1324,7 +1324,7 @@
 }
 
 .tn-save.is-current .tn-save-dot {
-	border-color: var(--primary);
+	border-color: var(--ring);
 	background: var(--primary);
 	box-shadow: 0 0 0 4px var(--primary-soft);
 }

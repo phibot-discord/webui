@@ -12,10 +12,15 @@ export type CooldownStore = {
 
 export type CooldownClaim = { ok: boolean; remainMs: number };
 
+export function cooldownsOff(): boolean {
+	return process.env.NODE_ENV === "development";
+}
+
 export async function cooldownRemaining(
 	store: Pick<CooldownStore, "ttlMs">,
 	key: string,
 ): Promise<number> {
+	if (cooldownsOff()) return 0;
 	const n = await store.ttlMs(key);
 	// biome-ignore lint/complexity/useMathMinMax: NaN must read as 0, which Math.max would not do
 	return n > 0 ? n : 0;
@@ -26,6 +31,7 @@ export async function claimCooldown(
 	key: string,
 	ttlMs: number,
 ): Promise<CooldownClaim> {
+	if (cooldownsOff()) return { ok: true, remainMs: 0 };
 	const locked = await store.set(key, "1", { nx: true, ttlMs });
 	if (locked !== "OK") {
 		const remain = await cooldownRemaining(store, key);

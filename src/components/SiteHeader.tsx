@@ -238,6 +238,14 @@ export function SiteHeader() {
 
 	return (
 		<header className="topbar" ref={root} data-open={open || undefined}>
+			<div className="topbar-blur" aria-hidden="true">
+				<i />
+				<i />
+				<i />
+				<i />
+				<i />
+				<i />
+			</div>
 			{open ? (
 				<div
 					className="topbar-scrim"

@@ -41,7 +41,7 @@
 
 .site-foot {
 	margin-top: auto;
-	border-top: 1px solid var(--line-strong);
+	border-top: 1px solid var(--line);
 }
 
 .site-foot-inner {
@@ -118,7 +118,7 @@
 
 @media (hover: hover) {
 	.site-foot a:hover {
-		color: var(--primary);
+		text-decoration-color: currentColor;
 	}
 }
 
@@ -159,7 +159,7 @@
 @media (hover: hover) {
 	.site-foot .foot-links a:hover,
 	.site-foot .foot-links button:hover {
-		color: var(--primary);
+		color: var(--ink);
 		text-decoration-color: currentColor;
 	}
 }
@@ -240,10 +240,9 @@
 
 .status-code::before {
 	content: "";
-	width: 28px;
-	height: 2px;
-	background: var(--primary);
-	transform: skewX(-24deg);
+	width: 20px;
+	height: 1px;
+	background: currentColor;
 }
 
 .status-page h1 {

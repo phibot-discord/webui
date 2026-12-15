@@ -141,6 +141,28 @@ export function pickTip(tips: unknown, catalogTips: string[] | undefined) {
 	return list.length ? list[Math.floor(Math.random() * list.length)]! : "";
 }
 
+export function pushTier(push: string): "easy" | "mid" | "hard" | "" {
+	const value = Number.parseFloat(push);
+	if (!Number.isFinite(value)) return "";
+	return value < 99.5 ? "easy" : value < 99.85 ? "mid" : "hard";
+}
+
+const BAR_FLOOR = 10;
+
+export function barRange(values: number[]): { lo: number; hi: number } {
+	const real = values.filter((v) => v > 0);
+	return real.length
+		? { lo: Math.min(...real), hi: Math.max(...real) }
+		: { lo: 0, hi: 0 };
+}
+
+export function barFill(value: number, lo: number, hi: number): number {
+	if (!(value > 0) || !(hi > 0)) return 0;
+	if (hi <= lo) return 100;
+	const t = Math.min(1, Math.max(0, (value - lo) / (hi - lo)));
+	return Math.round((BAR_FLOOR + (100 - BAR_FLOOR) * t) * 10) / 10;
+}
+
 export type RankParts = {
 	pos: string;
 	of: string;

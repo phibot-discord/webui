@@ -298,17 +298,17 @@ function styles(assets: ErrorPageAssets): string {
 
 :root {
 	color-scheme: light dark;
-	--bg: oklch(0.978 0.004 240);
-	--surface: oklch(0.952 0.007 240);
-	--surface-2: oklch(0.915 0.011 242);
-	--ink: oklch(0.2 0.03 256);
-	--muted: oklch(0.45 0.03 250);
-	--line: oklch(0.87 0.013 245);
-	--line-strong: oklch(0.6 0.02 248);
-	--primary: oklch(0.46 0.1 215);
-	--primary-hover: oklch(0.4 0.1 215);
-	--on-primary: oklch(0.99 0 0);
-	--primary-soft: oklch(0.46 0.1 215 / 0.12);
+	--bg: #f5f5f8;
+	--surface: #ffffff;
+	--surface-2: #eeeef3;
+	--ink: #16161d;
+	--muted: #5d5a70;
+	--line: #e2e2ea;
+	--line-strong: #b9b8c6;
+	--primary: #16161d;
+	--primary-hover: #2d2d39;
+	--on-primary: #f5f5f8;
+	--primary-soft: rgb(22 22 29 / 0.07);
 	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--gutter: 1rem;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -317,17 +317,17 @@ function styles(assets: ErrorPageAssets): string {
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: oklch(0.16 0.02 256);
-		--surface: oklch(0.195 0.022 254);
-		--surface-2: oklch(0.24 0.024 252);
-		--ink: oklch(0.965 0.006 240);
-		--muted: oklch(0.74 0.02 245);
-		--line: oklch(0.3 0.02 252);
-		--line-strong: oklch(0.54 0.025 250);
-		--primary: oklch(0.87 0.085 204);
-		--primary-hover: oklch(0.93 0.07 204);
-		--on-primary: oklch(0.17 0.03 240);
-		--primary-soft: oklch(0.87 0.085 204 / 0.14);
+		--bg: #16161d;
+		--surface: #1c1c24;
+		--surface-2: #24242e;
+		--ink: #efeff5;
+		--muted: #9a97b2;
+		--line: #26262f;
+		--line-strong: #3d3d48;
+		--primary: #efeff5;
+		--primary-hover: #ffffff;
+		--on-primary: #16161d;
+		--primary-soft: rgb(239 239 245 / 0.1);
 	}
 }
 
@@ -339,17 +339,17 @@ function styles(assets: ErrorPageAssets): string {
 
 @media (prefers-contrast: more) {
 	:root {
-		--muted: oklch(0.32 0.03 250);
-		--line: oklch(0.6 0.02 248);
-		--line-strong: oklch(0.4 0.03 250);
+		--muted: #3f3d50;
+		--line: #8c89a0;
+		--line-strong: #5d5a70;
 	}
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
 	:root {
-		--muted: oklch(0.86 0.015 245);
-		--line: oklch(0.54 0.025 250);
-		--line-strong: oklch(0.75 0.02 248);
+		--muted: #c4c2d6;
+		--line: #6b6884;
+		--line-strong: #9a97b2;
 	}
 }
 

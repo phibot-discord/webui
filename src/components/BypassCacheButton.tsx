@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { SteadyButton } from "@/components/Tool";
+import { InlineConfirm } from "@/components/InlineConfirm";
+import { ArrowClockwise } from "@/components/icons";
 import { useActionCooldown } from "@/components/useActionCooldown";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -18,7 +19,7 @@ import {
 	persistPhiraBustEpoch,
 	persistPhiraBypassCooldown,
 } from "@/lib/save-refresh";
-import { BYPASS_CACHE_COOLDOWN_MS, cooldownClock } from "@/server/cooldown";
+import { cooldownClock } from "@/server/cooldown";
 
 export function BypassCacheButton({
 	scope = "phigros",
@@ -42,20 +43,13 @@ export function BypassCacheButton({
 		);
 
 	const wait = m.refresh.wait.replaceAll("{time}", cooldownClock(remaining));
-	const waitWide = m.refresh.wait.replaceAll(
-		"{time}",
-		cooldownClock(BYPASS_CACHE_COOLDOWN_MS),
-	);
-	const live = pending
-		? m.refresh.bypassPending
-		: cooling
-			? wait
-			: m.refresh.bypass;
+	const label = cooling ? wait : m.refresh.bypass;
 
 	async function onBypass() {
 		if (pending || cooling) return;
 		clearError();
 		setPending(true);
+		let failure = m.refresh.bypassFailed;
 		try {
 			const res = await fetch(
 				community
@@ -80,8 +74,8 @@ export function BypassCacheButton({
 					else if (phira) persistPhiraBypassCooldown(ms);
 					else persistBypassCooldown(ms);
 				}
-				showError(data.error || m.refresh.bypassFailed);
-				return;
+				failure = data.error || m.refresh.bypassFailed;
+				throw new Error(failure);
 			}
 			if (data.epoch) {
 				if (community) persistCommunityBustEpoch(data.epoch);
@@ -95,7 +89,8 @@ export function BypassCacheButton({
 			else persistBypassCooldown(ms);
 			window.setTimeout(() => router.refresh(), 0);
 		} catch {
-			showError(m.refresh.bypassFailed);
+			showError(failure);
+			throw new Error(failure);
 		} finally {
 			setPending(false);
 		}
@@ -103,17 +98,26 @@ export function BypassCacheButton({
 
 	return (
 		<div className="menu-item">
-			<SteadyButton
-				className="btn-ghost menu-btn"
-				type="button"
-				aria-disabled={pending || cooling || undefined}
-				aria-busy={pending || undefined}
+			<InlineConfirm
+				label={label}
+				icon={<ArrowClockwise size={16} />}
+				question={m.refresh.bypassQuestion}
+				confirmLabel={m.refresh.bypassYes}
+				cancelLabel={m.refresh.bypassNo}
+				holdHint={m.refresh.bypassHold}
+				doneLabel={m.refresh.bypassDone}
+				undoWindow={0}
+				tone="default"
+				fullWidth
+				isDisabled={pending || cooling}
 				aria-describedby={hintId}
-				labels={[m.refresh.bypass, m.refresh.bypassPending, waitWide]}
-				onClick={() => void onBypass()}
-			>
-				{live}
-			</SteadyButton>
+				onConfirm={onBypass}
+				onStageChange={(next, prev) => {
+					if (next === "rest" || (prev === "rest" && next === "asking")) {
+						clearError();
+					}
+				}}
+			/>
 			<p className="menu-hint" id={hintId}>
 				{m.refresh.bypassHint}
 			</p>

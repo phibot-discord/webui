@@ -19,6 +19,7 @@ import { Announce, useHydrated } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { loadCardBlob, peekCardBlob } from "@/lib/card-fetch";
 import type { CardStats } from "@/lib/card-stats";
+import { morph } from "@/lib/morph";
 import {
 	cardFetchUrl,
 	getBustEpoch,
@@ -134,11 +135,16 @@ export function CardViewer({
 	const [zoomed, setZoomed] = useState(false);
 	const frame = useRef<HTMLDivElement>(null);
 	const opener = useRef<HTMLElement | null>(null);
+	const hero = () => frame.current?.querySelector(".frame-zoom img");
 	const openZoom = () => {
 		const at = document.activeElement;
 		opener.current =
 			at instanceof HTMLElement && at !== document.body ? at : null;
-		setZoomed(true);
+		morph(
+			hero(),
+			() => setZoomed(true),
+			() => document.querySelector(".lightbox[open] .lightbox-scroll img"),
+		);
 	};
 	const live = useRef({ onStats, onFile, onView, m, name, shown });
 	live.current = { onStats, onFile, onView, m, name, shown };
@@ -439,6 +445,7 @@ export function CardViewer({
 					title={name}
 					width={shown.width}
 					height={shown.height}
+					morphBack={hero}
 					onClose={() => {
 						setZoomed(false);
 						const back = opener.current?.isConnected
