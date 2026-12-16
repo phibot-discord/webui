@@ -941,6 +941,21 @@ export function pushKey(items: TableItem[], copy: TableCopy) {
 		: [];
 }
 
+export function edgeRows(items: TableItem[]): TableItem[] {
+	return items.map((it, i) => {
+		if (it.type !== "row") return it;
+		const next = items[i + 1]?.type;
+		const first = items[i - 1]?.type !== "row";
+		const last = next !== "row" && next !== "note";
+		if (!first && !last) return it;
+		return {
+			...it,
+			cls: `${it.cls}${first ? " is-first" : ""}${last ? " is-last" : ""}`,
+			rowH: it.rowH + (Number(first) + Number(last)) * SPACE.bond,
+		};
+	});
+}
+
 export function tableHeight(view: {
 	desc: string;
 	items: TableItem[];
@@ -1024,7 +1039,10 @@ export function prepareTable(
 		? null
 		: tableItems(data, kind, copy, t.noPush, noRows, "dense");
 	const density: Density = dense && fits(dense) ? "dense" : "roomy";
-	const { items, rows, hasPush } = density === "dense" && dense ? dense : roomy;
+	const picked = density === "dense" && dense ? dense : roomy;
+	const { rows, hasPush } = picked;
+	const edged = density === "dense" ? edgeRows(picked.items) : picked.items;
+	const items = fits({ items: edged }) ? edged : picked.items;
 	return {
 		kind,
 		copy: kind === "ct30" ? { ...copy, colRks: copy.colGap } : copy,

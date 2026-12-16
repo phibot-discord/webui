@@ -4,13 +4,14 @@ import { join } from "node:path";
 import test from "node:test";
 import { cardCopy } from "../card-i18n";
 import { textEm } from "../text-fit";
-import { lineEm } from "./b19-common";
+import { lineEm, SPACE } from "./b19-common";
 import {
 	analysisView,
 	avgLabel,
 	COLS,
 	chipTexts,
 	DENSITY,
+	edgeRows,
 	eyebrow,
 	fitName,
 	fitRank,
@@ -808,6 +809,25 @@ test("rowHeight and rankNumPx follow the row density", () => {
 	assert.equal(rankNumPx("128", "dense"), DENSITY.dense.rank.long);
 });
 
+test("edgeRows pads only the first and last song of a section", () => {
+	const { items } = tableItems(
+		{ phi: [chart(1), chart(2), chart(3)], b19_list: [chart(4)] },
+		"b30",
+		en,
+		"",
+		en.noRows,
+		"dense",
+	);
+	const row = DENSITY.dense.row;
+	assert.deepEqual(
+		rowsOf(edgeRows(items)).map((r) => r.rowH),
+		[row + SPACE.bond, row, row + SPACE.bond, row + SPACE.bond],
+	);
+	const [, , , , , best, note] = edgeRows(items);
+	assert.match((best as TableRow).cls, /is-first$/);
+	assert.equal(note?.type, "note");
+});
+
 test("prepareTable switches to dense rows only when roomy rows would lose 2x paint", () => {
 	assert.ok(1200 * 2 * TABLE_H.sharpMax * 2 <= 16 << 20);
 	const save = (count: number) => ({
@@ -828,6 +848,10 @@ test("prepareTable switches to dense rows only when roomy rows would lose 2x pai
 	assert.equal(rows[0]!.rankPx, DENSITY.dense.rank.wide);
 	assert.equal(rows[0]!.titlePx, DENSITY.dense.titleMax);
 	assert.equal(Math.max(...rows.map((r) => r.bar)), 100);
+	const edges = rows.filter((r) => /is-(first|last)/.test(r.cls));
+	assert.equal(edges.length, 6);
+	assert.ok(edges.every((r) => r.rowH === DENSITY.dense.row + SPACE.bond));
+	assert.ok(rowsOf(small.items).every((r) => !/is-(first|last)/.test(r.cls)));
 	const huge = prepareTable(save(99), { kind: "b30", locale: "en" });
 	assert.equal(huge.density, "roomy");
 });

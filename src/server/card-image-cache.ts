@@ -9,7 +9,7 @@ import type { CardSlot } from "./cache";
 import type { PaintQuality } from "./render/paint-budget";
 import type { RenderEncoding } from "./sdk";
 
-export const RENDER_VERSION = "v61";
+export const RENDER_VERSION = "v62";
 
 export const CARD_DISPLAY = {
 	format: "webp",
