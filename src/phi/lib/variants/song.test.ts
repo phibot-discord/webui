@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
+import { MEASURE_SLACK_PX } from "@/server/render/engine";
 import type { Board, Placement } from "../leaderboard";
 import type { SongCardData } from "../song-card";
 import {
@@ -336,4 +339,12 @@ test("Chinese copy and the variant hook", async () => {
 		),
 		{ x: 1 },
 	);
+});
+
+test("the song card sizes the bottom margin with the engine's measure slack", () => {
+	for (const [name, prop] of [["song.css", "--sc-measure-slack-h"]] as const) {
+		const css = readFileSync(join(process.cwd(), "src/phi/css", name), "utf8");
+		const m = new RegExp(`${prop}: (\\d+)px;`).exec(css);
+		assert.equal(Number(m?.[1]), MEASURE_SLACK_PX, name);
+	}
 });

@@ -19,7 +19,6 @@ import { Announce, useHydrated } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { loadCardBlob, peekCardBlob } from "@/lib/card-fetch";
 import type { CardStats } from "@/lib/card-stats";
-import { morph } from "@/lib/morph";
 import {
 	cardFetchUrl,
 	getBustEpoch,
@@ -28,6 +27,7 @@ import {
 	getReloadToken,
 	subscribeSaveRefresh,
 } from "@/lib/save-refresh";
+import { morph } from "@/lib/shared-element";
 import type { CardMissing, CardPhase } from "@/phi/lib/external";
 
 function reloadSnapshot(): string {

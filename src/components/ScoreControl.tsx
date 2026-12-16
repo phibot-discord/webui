@@ -251,7 +251,7 @@ function ScoreControlInner({ initial }: { initial: ScoreControlInitial }) {
 						<p className="field-hint score-warn">{t.chartsFailedHint}</p>
 					) : null}
 					{picked && chart ? (
-						<div className="score-picked">
+						<div className="score-picked" data-shared-card="">
 							<span className={`chart-level chart-level-${chart.rank}`}>
 								<span>{chart.rank}</span>
 								<span>{picked.difficulty.toFixed(1)}</span>

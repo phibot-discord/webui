@@ -1,21 +1,25 @@
 .pp-section {
-	margin: var(--space-6) 0 var(--space-8);
+	margin: var(--gap-part) 0 0;
 }
 
 .pp-section h3 {
-	margin: 0 0 var(--space-3);
+	margin: 0 0 var(--gap-row);
 	font-size: var(--text-lg);
 }
 
 .pp-section h4 {
-	margin: var(--space-6) 0 var(--space-2);
+	margin: var(--gap-group) 0 var(--gap-row);
 	font-size: var(--text-base);
+}
+
+.pp-section h4:has(+ .field-hint) {
+	margin-bottom: var(--gap-peer);
 }
 
 .pp-stats {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-3) var(--space-8);
+	gap: var(--gap-row) var(--gap-group);
 	margin: 0;
 }
 
@@ -32,7 +36,7 @@
 }
 
 .pp-meta {
-	margin: 0 0 var(--space-2);
+	margin: 0 0 var(--gap-peer);
 	color: var(--muted);
 	font-size: var(--text-sm);
 	font-variant-numeric: tabular-nums;
@@ -40,8 +44,8 @@
 
 .pp-baseline {
 	max-width: 72ch;
-	margin: 0 0 var(--space-2);
-	padding: var(--space-3) var(--space-4);
+	margin: 0 0 var(--gap-peer);
+	padding: var(--inset-cell);
 	border-inline-start: 3px solid var(--primary);
 	background: var(--surface);
 	line-height: 1.6;
@@ -49,7 +53,7 @@
 
 .pp-note {
 	max-width: 72ch;
-	margin: var(--space-3) 0;
+	margin: var(--gap-peer) 0;
 	color: var(--danger);
 }
 
@@ -75,7 +79,7 @@
 		minmax(5rem, 0.8fr);
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
 	background: var(--surface);
@@ -89,8 +93,8 @@
 	display: grid;
 	grid-template-columns: var(--pp-cols);
 	align-items: center;
-	gap: var(--space-2);
-	padding: var(--space-2) var(--space-3);
+	gap: var(--gap-peer);
+	padding: var(--gap-peer) var(--inset-cell);
 }
 
 .pp-tag-head {
@@ -128,7 +132,7 @@
 .pp-tag-name {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	font-weight: 500;
 }
 
@@ -163,16 +167,16 @@
 }
 
 .pp-tag > .field-hint {
-	margin: var(--space-2) var(--space-3) 0;
+	margin: var(--gap-peer) var(--inset-cell) 0;
 }
 
 .pp-tag > .data-scroll {
-	margin: var(--space-2) var(--space-3) var(--space-3);
+	margin: var(--gap-peer) var(--inset-cell) var(--inset-cell);
 }
 
 .pp-side {
 	justify-self: start;
-	padding-inline-start: var(--space-3);
+	padding-inline-start: var(--inset-cell);
 	font-weight: 600;
 }
 
@@ -250,15 +254,15 @@
 
 .dt-rows {
 	display: grid;
-	gap: var(--space-3);
-	margin: var(--space-3) 0 0;
+	gap: var(--gap-row);
+	margin: var(--gap-row) 0 0;
 }
 
 .dt-row {
 	display: grid;
 	grid-template-columns: 9rem 1fr;
-	gap: var(--space-3);
-	padding: var(--space-3);
+	gap: var(--gap-row);
+	padding: var(--inset-cell);
 	border: 1px solid var(--line);
 	border-left-width: 4px;
 	border-radius: var(--radius-md);
@@ -292,7 +296,7 @@
 .dt-tiles {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-	gap: var(--space-3);
+	gap: var(--gap-row);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -300,7 +304,7 @@
 
 .dt-tile {
 	display: grid;
-	gap: var(--space-1);
+	gap: var(--gap-bond);
 	color: inherit;
 	text-decoration: none;
 }
@@ -333,7 +337,7 @@
 }
 
 .pp-hist {
-	margin-top: var(--space-4);
+	margin-top: var(--gap-block);
 	max-width: 38rem;
 }
 
@@ -376,12 +380,12 @@
 }
 
 .pp-hist-readout {
-	margin: var(--space-1) 0 0;
+	margin: var(--gap-bond) 0 0;
 	font-variant-numeric: tabular-nums;
 }
 
 .pp-radar {
-	margin: var(--space-3) 0 var(--space-4);
+	margin: var(--gap-row) 0 var(--gap-block);
 	max-width: 22rem;
 }
 
@@ -421,5 +425,5 @@
 }
 
 .pp-drill {
-	margin: 0 0 var(--space-2);
+	margin: 0 0 var(--gap-peer);
 }

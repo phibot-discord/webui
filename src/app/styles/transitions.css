@@ -39,40 +39,106 @@
 	}
 }
 
-::view-transition-group(morph) {
-	animation-duration: var(--dur-morph);
-	animation-timing-function: var(--ease-morph);
-}
-
-::view-transition-image-pair(morph) {
-	animation: morph-soften var(--dur-morph) var(--ease-morph);
-}
-
-::view-transition-old(morph),
-::view-transition-new(morph) {
-	animation-duration: var(--dur-morph);
-	animation-timing-function: var(--ease-morph);
-}
-
-html[data-morph]::view-transition-old(root),
-html[data-morph]::view-transition-new(root) {
-	animation-duration: 280ms;
-}
-
-html[data-morph] .topbar-inner {
-	view-transition-name: none;
-}
-
-@keyframes morph-soften {
-	35% {
-		filter: blur(2px);
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {
 		animation: none !important;
 	}
+}
+
+.se-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483000;
+	width: auto;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	overflow: clip;
+	pointer-events: none;
+	contain: layout paint style;
+}
+
+.se-overlay * {
+	pointer-events: none !important;
+}
+
+.se-overlay > *,
+.se-layer {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.se-ghost,
+.se-scrim {
+	inset: 0;
+}
+
+.se-ghost .se-layer {
+	contain: layout paint;
+}
+
+.se-shell {
+	overflow: clip;
+	contain: layout paint;
+}
+
+.se-part {
+	transform-origin: 0 0;
+	will-change: transform;
+}
+
+.se-art {
+	overflow: clip;
+}
+
+.se-image {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+}
+
+[data-shared-hidden] {
+	visibility: hidden !important;
+}
+
+[data-shared-hidden="focus"] {
+	visibility: visible !important;
+	opacity: 0 !important;
+}
+
+[data-shared-hidden]::backdrop {
+	visibility: visible;
+}
+
+.song-back .sk-back {
+	display: inline-block;
+	width: 7rem;
+	height: 1em;
+	vertical-align: middle;
+}
+
+.song-jacket.sk-jacket {
+	aspect-ratio: 2048 / 1080;
+	box-shadow: none;
+}
+
+.song-meta .sk-term {
+	width: 4rem;
+	height: calc(var(--text-xs) * var(--leading));
+}
+
+.song-meta .sk-value {
+	width: 7rem;
+	max-width: 100%;
+	height: calc(var(--text-base) * var(--leading));
 }

@@ -264,13 +264,17 @@ export async function renderSongPage(
 				initial={initialPersonal}
 			>
 				<p className="song-back">
-					<Link href="/songs" prefetch={false}>
+					<Link href="/songs" prefetch={false} data-shared-back="">
 						← {t.back}
 					</Link>
 				</p>
-				<header className="song-head">
+				<header className="song-head" data-shared-hero="">
 					{view.jacket ? (
-						<a className="song-jacket" href={view.jacketFull ?? view.jacket}>
+						<a
+							className="song-jacket"
+							href={view.jacketFull ?? view.jacket}
+							data-shared-part="art"
+						>
 							{/* biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain */}
 							<img
 								src={view.jacket}
@@ -283,7 +287,7 @@ export async function renderSongPage(
 						</a>
 					) : null}
 					<div className="song-id">
-						<h1>{view.title}</h1>
+						<h1 data-shared-part="title">{view.title}</h1>
 						{view.side ? (
 							<p className="song-gone">
 								{view.side === "removed"

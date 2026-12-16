@@ -1,10 +1,11 @@
 "use client";
 
 import NextLink from "next/link";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useRef } from "react";
 import { useRouteNavigation } from "@/components/RouteNavigation";
 import { useI18n } from "@/i18n/provider";
 import { localePath } from "@/lib/locale-path";
+import { returnInstead } from "@/lib/shared-element";
 
 function stringHref(
 	to: ComponentProps<typeof NextLink>["href"],
@@ -38,12 +39,14 @@ export default function Link({
 	href,
 	prefetch = false,
 	onNavigate,
+	onClick,
 	replace,
 	scroll,
 	...props
 }: ComponentProps<typeof NextLink>) {
 	const { locale } = useI18n();
 	const nav = useRouteNavigation();
+	const clicked = useRef<HTMLAnchorElement | null>(null);
 	const to =
 		typeof href === "string"
 			? localePath(href, locale)
@@ -59,9 +62,15 @@ export default function Link({
 			replace={replace}
 			scroll={scroll}
 			href={to}
+			onClick={(e) => {
+				clicked.current = e.currentTarget;
+				onClick?.(e);
+			}}
 			onNavigate={
 				onNavigate || target
 					? (e) => {
+							const from = clicked.current;
+							clicked.current = null;
 							let prevented = false;
 							if (onNavigate) {
 								onNavigate({
@@ -72,7 +81,14 @@ export default function Link({
 								});
 							}
 							if (prevented || !target) return;
-							if (nav?.go(target, { scroll, replace })) {
+							if (
+								from?.hasAttribute("data-shared-back") &&
+								returnInstead(target)
+							) {
+								e.preventDefault();
+								return;
+							}
+							if (nav?.go(target, { scroll, replace, from })) {
 								e.preventDefault();
 							}
 						}

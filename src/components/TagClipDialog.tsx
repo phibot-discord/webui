@@ -26,6 +26,7 @@ import {
 } from "@/lib/chart-player/host";
 import type { AudioState, ChartPlayer } from "@/lib/chart-player/player";
 import { readLocal } from "@/lib/local-store";
+import { morph } from "@/lib/shared-element";
 import { fill } from "@/phi/lib/card-i18n";
 import type { TagClipView } from "@/server/tag-clips";
 
@@ -44,9 +45,11 @@ const SPEEDS = [0.5, 0.75, 1];
 export function TagClipDialog({
 	active,
 	onClose,
+	morphBack,
 }: {
 	active: ActiveClip | null;
 	onClose: () => void;
+	morphBack?: () => Element | null | undefined;
 }) {
 	const { locale, m } = useI18n();
 	const t = m.tags;
@@ -168,6 +171,16 @@ export function TagClipDialog({
 		onClose();
 	};
 
+	const dismiss = () => {
+		const el = dialog.current;
+		if (!el?.open) return;
+		morph(
+			el,
+			() => el.close(),
+			() => morphBack?.(),
+		);
+	};
+
 	const replay = () => {
 		const p = player.current;
 		if (!p) return;
@@ -192,8 +205,12 @@ export function TagClipDialog({
 			className="tag-clip-dialog"
 			aria-labelledby={`${ids}-h`}
 			onClose={close}
+			onCancel={(event) => {
+				event.preventDefault();
+				dismiss();
+			}}
 			onClick={(event) => {
-				if (event.target === dialog.current) dialog.current.close();
+				if (event.target === dialog.current) dismiss();
 			}}
 		>
 			<div className="cp-dialog-head">
@@ -203,7 +220,7 @@ export function TagClipDialog({
 					className="btn btn-quiet btn-icon btn-sm"
 					aria-label={cp.close}
 					title={cp.close}
-					onClick={() => dialog.current?.close()}
+					onClick={dismiss}
 				>
 					<X size={16} aria-hidden />
 				</button>

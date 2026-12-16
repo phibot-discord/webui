@@ -35,15 +35,20 @@
 @media (min-width: 80rem) {
 	.files-shell:has(> .files-toc) {
 		grid-template-columns: minmax(0, 1fr) 13.5rem;
-		column-gap: var(--space-12);
+		column-gap: var(--gap-group);
 		align-items: start;
 	}
 
 	.files-toc {
 		position: sticky;
-		top: calc(var(--nav-h) + var(--page-pad));
+		top: calc(var(--nav-h) + var(--inset-page));
 		display: block;
-		max-height: calc(100dvh - var(--nav-h) - var(--page-pad) - var(--space-4));
+		max-height: calc(
+			100dvh -
+			var(--nav-h) -
+			var(--inset-page) -
+			var(--space-4)
+		);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;

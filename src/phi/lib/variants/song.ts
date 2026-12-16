@@ -182,8 +182,8 @@ const COPY = {
 type Copy = (typeof COPY)["en"];
 
 const CARD_WIDTH = 800;
-const CONTENT_W = CARD_WIDTH - 2 * 32;
-const HERO_TEXT_W = CONTENT_W - 336 - 28;
+const CONTENT_W = CARD_WIDTH - 2 * 24;
+const HERO_TEXT_W = CONTENT_W - 336 - 16;
 const TITLE_MARGIN = 16;
 export const BIN_W = 15;
 export const PLOT_H = 150;
@@ -193,7 +193,7 @@ const MARK_LABEL_W = 132;
 const TICK_W = 60;
 const STRIP_TICK_W = 90;
 export const STRIP_W = 600 + AP_GAP + AP_W;
-const TILE_TEXT_W = 356 - 48;
+const TILE_TEXT_W = 374 - 48;
 const METER_W = 190;
 
 type FitText = { px: number; lines: string[] };
@@ -288,7 +288,7 @@ function standingTile(
 	}
 	const pos = `#${fmtCount(place.rank)}`;
 	const of = `/ ${fmtCount(place.of)}`;
-	const room = TILE_TEXT_W - textEm(of) * 18 - 10;
+	const room = TILE_TEXT_W - textEm(of) * 18 - 4;
 	return {
 		label,
 		ok: true,
@@ -686,7 +686,7 @@ function phiraTiles(card: SongCardData, vt: Copy, locale: PhiLocale): Tile[] {
 		const total = judges.perfect + judges.good + judges.bad + judges.miss;
 		const pos = fmtCount(judges.perfect);
 		const of = total > 0 ? `/ ${fmtCount(total)}` : "";
-		const room = TILE_TEXT_W - textEm(of) * 18 - 10;
+		const room = TILE_TEXT_W - textEm(of) * 18 - 4;
 		right = {
 			label: pt.judgments,
 			ok: true,

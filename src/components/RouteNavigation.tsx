@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
 	createContext,
 	type ReactNode,
@@ -8,10 +8,12 @@ import {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useOptimistic,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { DeskSkeletonView } from "@/components/DeskSkeleton";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { focusMain } from "@/components/SkipLink";
@@ -23,13 +25,20 @@ import {
 	type RouteSkeletonCopy,
 	type RouteSkeletonSpec,
 } from "@/lib/route-skeleton";
+import { noteCommit, openRoute, watchHistory } from "@/lib/shared-element";
 
 const SKELETON_AFTER_MS = 80;
+const SHARED = ["shared"];
+
+type Pending = PendingRoute & { instant?: boolean; title?: string };
 
 export type RouteNav = {
-	go: (href: string, opts?: { scroll?: boolean; replace?: boolean }) => boolean;
-	pending: PendingRoute | undefined;
-	shown: PendingRoute | undefined;
+	go: (
+		href: string,
+		opts?: { scroll?: boolean; replace?: boolean; from?: Element | null },
+	) => boolean;
+	pending: Pending | undefined;
+	shown: Pending | undefined;
 };
 
 const RouteNavigationContext = createContext<RouteNav | undefined>(undefined);
@@ -39,11 +48,7 @@ export function useRouteNavigation(): RouteNav | undefined {
 }
 
 function jumpTop() {
-	const html = document.documentElement;
-	const prev = html.style.scrollBehavior;
-	html.style.scrollBehavior = "auto";
-	window.scrollTo(0, 0);
-	html.style.scrollBehavior = prev;
+	window.scrollTo({ left: 0, top: 0, behavior: "instant" });
 }
 
 function skeletonLabel(copy: RouteSkeletonCopy, m: ClientMessages): string {
@@ -63,7 +68,13 @@ function skeletonLabel(copy: RouteSkeletonCopy, m: ClientMessages): string {
 	}
 }
 
-function RouteSkeleton({ spec }: { spec: RouteSkeletonSpec }) {
+function RouteSkeleton({
+	spec,
+	title,
+}: {
+	spec: RouteSkeletonSpec;
+	title?: string;
+}) {
 	const { m } = useI18n();
 	if (spec.type === "desk") {
 		return (
@@ -83,19 +94,29 @@ function RouteSkeleton({ spec }: { spec: RouteSkeletonSpec }) {
 			label={skeletonLabel(spec.copy, m)}
 			lines={spec.lines}
 			crumb={spec.crumb}
+			hero={spec.className === "song-page" ? "song" : undefined}
+			title={title}
 		/>
 	);
 }
 
 export function RouteNavigationProvider({ children }: { children: ReactNode }) {
 	const router = useRouter();
-	const [pending, setPending] = useOptimistic<PendingRoute | undefined>(
-		undefined,
-	);
+	const pathname = usePathname();
+	const [pending, setPending] = useOptimistic<Pending | undefined>(undefined);
 	const [late, setLate] = useState(false);
 
+	useEffect(() => watchHistory(), []);
+
+	useLayoutEffect(() => {
+		if (pathname) noteCommit();
+	}, [pathname]);
+
 	const go = useCallback(
-		(href: string, opts?: { scroll?: boolean; replace?: boolean }) => {
+		(
+			href: string,
+			opts?: { scroll?: boolean; replace?: boolean; from?: Element | null },
+		) => {
 			if (typeof window === "undefined") return false;
 			const target = navigationTarget(
 				href,
@@ -103,12 +124,30 @@ export function RouteNavigationProvider({ children }: { children: ReactNode }) {
 				opts?.scroll ?? true,
 			);
 			if (!target) return false;
-			startTransition(() => {
-				setPending(target);
-				const nav = { scroll: target.scroll };
-				if (opts?.replace) router.replace(target.path, nav);
-				else router.push(target.path, nav);
-			});
+			const flight =
+				opts?.from && !opts.replace
+					? openRoute(opts.from, target.path)
+					: undefined;
+			const run = () =>
+				startTransition(() => {
+					setPending(
+						flight ? { ...target, instant: true, title: flight.title } : target,
+					);
+					const nav = flight
+						? { scroll: target.scroll, transitionTypes: SHARED }
+						: { scroll: target.scroll };
+					if (opts?.replace) router.replace(target.path, nav);
+					else router.push(target.path, nav);
+				});
+			if (!flight) {
+				run();
+				return true;
+			}
+			try {
+				flushSync(run);
+			} finally {
+				flight.launch();
+			}
 			return true;
 		},
 		[router, setPending],
@@ -124,9 +163,9 @@ export function RouteNavigationProvider({ children }: { children: ReactNode }) {
 		return () => window.clearTimeout(timer);
 	}, [hasPending]);
 
-	const shown = late ? pending : undefined;
+	const shown = late || pending?.instant ? pending : undefined;
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!shown) return;
 		if (shown.scroll) jumpTop();
 		if (document.activeElement === document.body) focusMain();
@@ -146,5 +185,9 @@ export function RouteNavigationProvider({ children }: { children: ReactNode }) {
 
 export function RouteViewport({ children }: { children: ReactNode }) {
 	const nav = useContext(RouteNavigationContext);
-	return nav?.shown ? <RouteSkeleton spec={nav.shown.spec} /> : children;
+	return nav?.shown ? (
+		<RouteSkeleton spec={nav.shown.spec} title={nav.shown.title} />
+	) : (
+		children
+	);
 }

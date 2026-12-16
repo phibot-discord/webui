@@ -48,7 +48,7 @@ export function AccountView({
 				</p>
 			) : null}
 			<ul className="account-methods">
-				<li className="account-method">
+				<li className="account-method" data-shared-card="">
 					<div className="account-method-head">
 						<h2 id="taptap">{t.taptap}</h2>
 						<span
@@ -59,7 +59,7 @@ export function AccountView({
 					</div>
 					<p>{viaTap ? t.tapHere : tapLinked ? t.tapLinked : t.tapHint}</p>
 				</li>
-				<li className="account-method">
+				<li className="account-method" data-shared-card="">
 					<div className="account-method-head">
 						<h2 id="discord">{t.discord}</h2>
 						<span className={`account-state${viaTap ? "" : " is-on"}`}>
@@ -74,7 +74,7 @@ export function AccountView({
 						</form>
 					) : null}
 				</li>
-				<li className="account-method">
+				<li className="account-method" data-shared-card="">
 					<div className="account-method-head">
 						<h2 id="save">{t.save}</h2>
 						{saveSource === "phibot" ? (
@@ -106,7 +106,7 @@ export function AccountView({
 					) : null}
 				</li>
 				<SessionTokenRow hasToken={hasToken} />
-				<li className="account-method">
+				<li className="account-method" data-shared-card="">
 					<div className="account-method-head">
 						<h2 id="phira">{m.phiraAccount.accountTitle}</h2>
 						<span className={`account-state${phira ? " is-on" : ""}`}>
@@ -145,7 +145,7 @@ export function AccountView({
 						)}
 					</div>
 				</li>
-				<li className="account-method">
+				<li className="account-method" data-shared-card="">
 					<div className="account-method-head">
 						<h2>{t.migrateTitle}</h2>
 					</div>

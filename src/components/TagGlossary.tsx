@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Play } from "@/components/icons";
 import Link from "@/components/LocaleLink";
 import { type ActiveClip, TagClipDialog } from "@/components/TagClipDialog";
 import { TagExample } from "@/components/TagExample";
 import { useI18n } from "@/i18n/provider";
+import { morph } from "@/lib/shared-element";
 import type { TagExample as Example } from "@/lib/tag-example";
 import type { ChartTagTreeNode } from "@/phi/lib/b30-analysis";
 import {
@@ -29,6 +30,7 @@ export function TagGlossary({
 	const { locale, m } = useI18n();
 	const t = m.tags;
 	const [active, setActive] = useState<ActiveClip | null>(null);
+	const opener = useRef<HTMLElement | null>(null);
 	const cats = tree.map((cat, i) => ({
 		id: `cat-${i + 1}`,
 		name: localizeChartTagName(cat.name, locale),
@@ -200,15 +202,25 @@ export function TagGlossary({
 																	title: clip.title,
 																	level: clip.level,
 																})}
-																onClick={() =>
-																	setActive({
-																		name: tag.name,
-																		...(tag.description
-																			? { description: tag.description }
-																			: {}),
-																		clip,
-																	})
-																}
+																onClick={(event) => {
+																	const button = event.currentTarget;
+																	opener.current = button;
+																	morph(
+																		button,
+																		() =>
+																			setActive({
+																				name: tag.name,
+																				...(tag.description
+																					? { description: tag.description }
+																					: {}),
+																				clip,
+																			}),
+																		() =>
+																			document.querySelector(
+																				"dialog.tag-clip-dialog[open]",
+																			),
+																	);
+																}}
 															>
 																<span
 																	className="tag-clip-thumb"
@@ -251,7 +263,11 @@ export function TagGlossary({
 					)}
 				</div>
 			</div>
-			<TagClipDialog active={active} onClose={() => setActive(null)} />
+			<TagClipDialog
+				active={active}
+				onClose={() => setActive(null)}
+				morphBack={() => opener.current}
+			/>
 		</>
 	);
 }

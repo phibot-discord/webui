@@ -3,10 +3,10 @@
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	gap: 4px;
+	gap: var(--gap-bond);
 	min-width: 1.5rem;
 	min-height: 1.5rem;
-	padding: 3px 7px;
+	padding: var(--gap-bond) var(--inset-chip);
 	border: 1px solid transparent;
 	border-radius: var(--radius-xs);
 	font: inherit;
@@ -59,7 +59,7 @@
 @media (pointer: coarse) {
 	:is(button, [role="option"]).chart-level {
 		min-height: var(--tap);
-		padding-inline: 10px;
+		padding-inline: var(--inset-cell);
 	}
 }
 

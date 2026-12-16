@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
+import { MEASURE_SLACK_PX } from "@/server/render/engine";
 import { textEm } from "../text-fit";
 import {
 	buildTimeline,
@@ -670,5 +673,15 @@ test("the empty-state message is two short lines, each within the panel", async 
 		const lines = (out.vt as { emptyBody: string[] }).emptyBody;
 		assert.equal(lines.length, 2, locale);
 		for (const line of lines) assert.ok(textEm(line) * 16 < 632, line);
+	}
+});
+
+test("the timeline card sizes the bottom margin with the engine's measure slack", () => {
+	for (const [name, prop] of [
+		["update-timeline.css", "--tl-measure-slack-h"],
+	] as const) {
+		const css = readFileSync(join(process.cwd(), "src/phi/css", name), "utf8");
+		const m = new RegExp(`${prop}: (\\d+)px;`).exec(css);
+		assert.equal(Number(m?.[1]), MEASURE_SLACK_PX, name);
 	}
 });

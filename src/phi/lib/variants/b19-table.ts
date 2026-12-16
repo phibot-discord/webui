@@ -7,10 +7,13 @@ import {
 	barRange,
 	type FittedTip,
 	fitTip,
+	HAIRLINE,
+	MEASURE_SLACK,
 	pickTip,
 	pushTier,
 	type RankParts,
 	rankLines,
+	SPACE,
 } from "./b19-common";
 import { splitTitle } from "./b19-portrait";
 import {
@@ -29,52 +32,77 @@ import type { CardData, CardVariant, VariantContext } from "./types";
 export { paddedScore, pushTier, richTextLines, truncateEm };
 
 const WIDTH = 1200;
+const CONTENT_W = WIDTH - 2 * SPACE.insetPage;
 
-export const TITLE_W = { push: 376, wide: 500 };
+export const COLS = {
+	rank: 64,
+	ill: 136,
+	score: 96,
+	acc: 104,
+	rks: 112,
+	push: 104,
+};
+const NUMS_W = SPACE.row + COLS.score + 2 * SPACE.group + COLS.acc + COLS.rks;
+const SONG_X = COLS.rank + SPACE.row + COLS.ill + SPACE.block;
+export const TITLE_W = {
+	push: CONTENT_W - SONG_X - NUMS_W - SPACE.group - COLS.push,
+	wide: CONTENT_W - SONG_X - NUMS_W,
+};
 export type Density = "roomy" | "dense";
+const ROW_PAD = {
+	roomy: 2 * SPACE.row + HAIRLINE,
+	dense: 2 * SPACE.bond + HAIRLINE,
+};
 export const DENSITY = {
 	roomy: {
 		titleMax: 21,
 		oneLineMin: 17,
 		titleMin: 14,
 		rank: { wide: 44, long: 32 },
-		pad: 25,
-		meta: 34,
-		row: 101,
+		pad: ROW_PAD.roomy,
+		meta: SPACE.bond + 26,
+		row: 76 + ROW_PAD.roomy,
 	},
 	dense: {
 		titleMax: 19,
 		oneLineMin: 15,
 		titleMin: 13,
 		rank: { wide: 34, long: 26 },
-		pad: 8,
-		meta: 26,
-		row: 64,
+		pad: ROW_PAD.dense,
+		meta: SPACE.bond + 22,
+		row: 56 + ROW_PAD.dense,
 	},
 } as const;
 const TITLE_LH = 1.2;
+const SEC_LINE = 16 + SPACE.row + HAIRLINE;
+const HIST_COL_H = 14 + SPACE.bond + 44 + SPACE.block + 180 + SPACE.bond + 12;
+const TAGS_COL_H =
+	20 + SPACE.row + 16 + SPACE.peer + HAIRLINE + 5 * 34 + SPACE.block + 2 * 17;
+const ANA_H = SPACE.row + Math.max(HIST_COL_H, TAGS_COL_H);
+const FOOT_H = HAIRLINE + SPACE.row + 43 + SPACE.insetPage - MEASURE_SLACK;
 export const TABLE_H = {
 	sharpMax: 3480,
-	top: 44,
+	top: SPACE.insetPage,
 	mast: 26,
-	hero: 138,
-	by: 84,
-	desc: 36,
-	ledgerTop: 36,
+	hero: SPACE.row + 124,
+	by: SPACE.block + 60,
+	desc: SPACE.block + 20,
+	ledgerTop: SPACE.section,
 	cols: 40,
-	sec: 58,
-	secFirst: 42,
+	sec: SPACE.part + SEC_LINE,
 	note: 58,
-	analysis: 408,
-	foot: 136,
-	slack: 24,
+	ana: ANA_H,
+	analysis: SPACE.section + SEC_LINE + ANA_H,
+	footBox: FOOT_H,
+	foot: SPACE.section + FOOT_H,
+	slack: MEASURE_SLACK,
 };
 export const HERO = {
-	contentW: 1104,
-	avatar: 76,
-	rule: 41,
+	contentW: CONTENT_W,
+	avatar: 60 + SPACE.block,
+	rule: 2 * SPACE.block + HAIRLINE,
 	badge: 76,
-	dataIcon: 30,
+	dataIcon: 20 + SPACE.peer,
 	dataPx: 16,
 	nameMinW: 200,
 };
@@ -86,8 +114,8 @@ const TIP_PX = [15, 14, 13];
 const RANK_W = 204;
 const RANK_PX = [12, 11, 10];
 const RANK_SIDE_W = 196;
-const RANK_GAP = { tag: 5, of: 4, pct: 8 };
-export const HIST = { plotH: 180, gutter: 56, fullW: 1104, tagsW: 640 };
+const RANK_GAP = { tag: SPACE.bond, of: SPACE.bond, pct: SPACE.peer };
+export const HIST = { plotH: 180, gutter: 56, fullW: CONTENT_W, tagsW: 640 };
 const TAG_LIST_MAX = 5;
 const TAG_NAME_W = 124;
 const AVG_W = 104;
@@ -927,11 +955,11 @@ export function tableHeight(view: {
 		(view.desc ? H.desc : 0) +
 		H.ledgerTop +
 		H.cols;
-	view.items.forEach((it, i) => {
+	for (const it of view.items) {
 		if (it.type === "row") h += it.rowH;
 		else if (it.type === "note") h += H.note;
-		else h += i === 0 ? H.secFirst : H.sec;
-	});
+		else h += H.sec;
+	}
 	if (view.analysis) h += H.analysis;
 	return h + H.foot + H.slack;
 }

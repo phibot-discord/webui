@@ -2,6 +2,43 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-16",
+		sections: [
+			{
+				heading: {
+					en: "Transitions and spacing",
+					zh: "转场与间距",
+					ja: "画面の切り替えと余白",
+				},
+				items: [
+					{
+						en: "Opening a song or a card now grows the row or tile you pressed into the page, with its position, size and corners moving together. Going back shrinks it into the same place, with the browser's Back button too.",
+						zh: "打开歌曲或卡片时，你点击的那一行或方块会直接展开成页面，位置、大小和圆角同步变化。返回时会沿原路缩回原处，用浏览器的后退按钮也一样。",
+						ja: "曲やカードを開くと、押した行やタイルがそのままページへ広がり、位置・大きさ・角の丸みが一緒に変わるようになりました。戻るときは同じ道筋で元の場所に縮みます。ブラウザの「戻る」でも同じです。",
+						href: "/songs",
+					},
+					{
+						en: "Spacing now follows one scale on every page: things that belong together sit closer, and separate sections stand further apart.",
+						zh: "所有页面的间距改用同一套尺度：相关的内容靠得更近，不同的部分隔得更开。",
+						ja: "すべてのページの余白を 1 つの基準にそろえました。関連するものは近くに、別のまとまりは離して配置しています。",
+					},
+					{
+						en: "Every card uses the same scale, Classic included, on the site and in the Discord bot.",
+						zh: "所有卡片也采用同一套间距，包括经典样式，网站和 Discord 机器人同步更新。",
+						ja: "クラシックを含むすべてのカードも同じ基準の余白になりました。サイトと Discord ボットの両方に反映されます。",
+						href: "/me/b30",
+					},
+					{
+						en: "In the chart browser, your accuracy no longer runs into the FC badge or the chart tags.",
+						zh: "谱面一览中，你的准确度不再与 FC 标记或谱面标签挤在一起。",
+						ja: "譜面ブラウザーで、自分の精度が FC バッジや譜面タグと重ならなくなりました。",
+						href: "/charts",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-15",
 		sections: [
 			{

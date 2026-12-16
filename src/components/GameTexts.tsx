@@ -218,7 +218,7 @@ export function GameTexts({
 												decoding="async"
 											/>
 											<figcaption>
-												{item.title}
+												<span data-shared-part="title">{item.title}</span>
 												<GalleryMark
 													kind={body.galleryKind}
 													name={item.key}

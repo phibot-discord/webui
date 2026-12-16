@@ -95,6 +95,7 @@ export function DifficultyTable({
 												href={`${songPath(c.id)}?lv=${c.rank}`}
 												prefetch={false}
 												className="dt-tile"
+												data-shared-card=""
 												title={fill(t.tile, {
 													song: c.song,
 													level: c.rank,

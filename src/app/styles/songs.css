@@ -4,14 +4,14 @@
 
 .songs-layout {
 	display: grid;
-	gap: var(--space-10);
+	gap: var(--gap-section);
 	align-items: start;
 }
 
 @media (min-width: 64em) {
 	.songs-layout {
 		grid-template-columns: minmax(0, 1fr) 17rem;
-		gap: var(--space-12);
+		gap: var(--gap-group);
 	}
 
 	.songs-about {
@@ -26,8 +26,8 @@
 
 .songs-form {
 	display: grid;
-	gap: var(--space-2);
-	margin-bottom: var(--space-8);
+	gap: var(--gap-peer);
+	margin-bottom: var(--gap-part);
 }
 
 .songs-label {
@@ -37,10 +37,11 @@
 
 .songs-row {
 	display: flex;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 }
 
 .songs-field {
+	--songs-clear-w: 3rem;
 	position: relative;
 	flex: 1 1 auto;
 	min-width: 0;
@@ -49,7 +50,7 @@
 .songs-input {
 	width: 100%;
 	min-height: 3rem;
-	padding-inline-end: 3rem;
+	padding-inline-end: var(--songs-clear-w);
 	font-size: var(--text-md);
 }
 
@@ -62,7 +63,7 @@
 	position: absolute;
 	top: 0;
 	right: 0;
-	width: 3rem;
+	width: var(--songs-clear-w);
 	height: 100%;
 	padding: 0;
 	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
@@ -80,8 +81,12 @@
 .songs-empty h2,
 .songs-results h2 {
 	font-size: var(--text-md);
-	margin-bottom: var(--space-3);
+	margin-bottom: var(--gap-row);
 	overflow-wrap: anywhere;
+}
+
+.songs-empty h2 {
+	margin-bottom: var(--gap-peer);
 }
 
 .songs-results h2 {
@@ -96,12 +101,12 @@
 
 .songs-empty p {
 	color: var(--muted);
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 }
 
 .songs-examples {
 	display: grid;
-	gap: var(--space-2);
+	gap: var(--gap-row);
 	max-width: 40rem;
 	margin: 0;
 	padding: 0;
@@ -113,9 +118,9 @@
 	grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
 	align-items: baseline;
 	align-content: center;
-	gap: var(--space-4);
+	gap: var(--gap-row);
 	min-height: 3rem;
-	padding: var(--space-2) var(--space-4);
+	padding: var(--inset-cell);
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius-md);
 	color: var(--ink);
@@ -132,7 +137,7 @@
 .songs-example-to {
 	display: flex;
 	align-items: baseline;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	min-width: 0;
 	color: var(--muted);
 	font-size: var(--text-sm);
@@ -165,7 +170,7 @@
 
 .songs-pending.is-error {
 	color: var(--ink);
-	padding: var(--space-4) var(--space-5);
+	padding: var(--inset-cell);
 	border: 1px solid var(--line-strong);
 	border-left: 3px solid var(--danger);
 	border-radius: var(--radius-md);
@@ -175,10 +180,10 @@
 
 .songs-note {
 	display: flex;
-	gap: var(--space-3);
+	gap: var(--gap-peer);
 	align-items: flex-start;
-	margin: 0 0 var(--space-4);
-	padding: var(--space-3) var(--space-4);
+	margin: 0 0 var(--gap-block);
+	padding: var(--inset-cell);
 	border-radius: var(--radius-md);
 	background: var(--primary-soft);
 	max-width: none;
@@ -201,18 +206,18 @@
 }
 
 .songs-hint {
-	margin: 0 0 var(--space-2);
+	margin: 0 0 var(--gap-peer);
 }
 
 .songs-more {
-	margin: var(--space-4) 0 0;
+	margin: var(--gap-block) 0 0;
 	font-size: var(--text-sm);
 }
 
 .songs-out {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-1);
+	gap: var(--gap-peer);
 	font-weight: 500;
 }
 
@@ -228,7 +233,7 @@
 
 .songs-list {
 	display: grid;
-	gap: var(--space-3);
+	gap: var(--gap-row);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -240,8 +245,8 @@
 	grid-template-areas:
 		"head levels"
 		"nicks nicks";
-	gap: var(--space-4) var(--space-6);
-	padding: var(--space-5) var(--space-6);
+	gap: var(--gap-block);
+	padding: var(--inset-card);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
 	background: var(--surface);
@@ -263,8 +268,8 @@
 .song-hit-meta {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0 var(--space-3);
-	margin: var(--space-1) 0 0;
+	gap: 0 var(--gap-row);
+	margin: var(--gap-bond) 0 0;
 	color: var(--muted);
 	font-size: var(--text-sm);
 	overflow-wrap: anywhere;
@@ -286,7 +291,7 @@
 	flex-wrap: wrap;
 	justify-content: flex-end;
 	align-content: flex-start;
-	gap: var(--space-1);
+	gap: var(--gap-peer);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -294,7 +299,7 @@
 
 .song-hit-levels .chart-level {
 	min-height: 1.75rem;
-	padding: 3px 8px;
+	padding: var(--gap-bond) var(--inset-chip);
 	font-size: var(--text-xs);
 	cursor: default;
 }
@@ -302,7 +307,7 @@
 .song-hit-nicks {
 	grid-area: nicks;
 	display: grid;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	min-width: 0;
 }
 
@@ -315,7 +320,7 @@
 .song-nicks {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -325,7 +330,7 @@
 	display: inline-flex;
 	align-items: center;
 	max-width: 100%;
-	padding: 3px 9px;
+	padding: var(--gap-bond) var(--inset-chip);
 	border: 1px solid transparent;
 	border-radius: var(--radius-xs);
 	background: var(--surface-2);
@@ -356,7 +361,7 @@
 	grid-column: 1 / -1;
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 }
 
 @media (max-width: 39.99em) {
@@ -366,8 +371,6 @@
 			"head"
 			"levels"
 			"nicks";
-		gap: var(--space-3);
-		padding: var(--space-4);
 	}
 
 	.song-hit-levels {
@@ -385,7 +388,7 @@
 }
 
 .songs-about {
-	padding-top: var(--space-6);
+	padding-top: var(--gap-block);
 	border-top: 1px solid var(--line);
 	font-size: var(--text-sm);
 }
@@ -396,13 +399,13 @@
 }
 
 .songs-about p {
-	margin: 0 0 var(--space-3);
+	margin: 0 0 var(--gap-row);
 	color: var(--muted);
 }
 
 @media (min-width: 64em) {
 	.songs-about {
-		padding: 0 0 0 var(--space-6);
+		padding: 0 0 0 var(--inset-card);
 		border-top: 0;
 		border-left: 1px solid var(--line);
 	}
@@ -421,17 +424,17 @@
 }
 
 .songs-all {
-	margin-top: var(--space-10);
+	margin-top: var(--gap-section);
 }
 
 .songs-all h2 {
 	font-size: var(--text-md);
-	margin-bottom: var(--space-3);
+	margin-bottom: var(--gap-peer);
 }
 
 .songs-all > p {
 	color: var(--muted);
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 }
 
 .songs-all-table .songs-all-title {
@@ -459,7 +462,7 @@
 @media (max-width: 40em) {
 	.songs-all-table th,
 	.songs-all-table td {
-		padding-inline: var(--space-2);
+		padding-inline: var(--inset-chip);
 	}
 
 	.songs-all-table .songs-all-composer {
@@ -474,10 +477,10 @@
 .songs-all-extra {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 }
 
 .song-dare {
-	margin: var(--space-4) 0;
+	margin: 0 0 var(--gap-section);
 	font-weight: 600;
 }

@@ -144,7 +144,7 @@ export function LandingLookups({ live }: { live: boolean }) {
 			{LOOKUPS.map(({ kind, href }) => (
 				<li key={kind}>
 					{signedIn ? (
-						<Link className="lookup" href={href}>
+						<Link className="lookup" href={href} data-shared-card="">
 							<RowText
 								{...t.lookups[kind]}
 								isNew={NEW_KINDS.has(kind)}
@@ -214,7 +214,7 @@ export function LandingExplore({
 				<ul className="lookup-grid sheet">
 					{EXPLORE.map(({ kind, href }) => (
 						<li key={kind}>
-							<Link className="lookup" href={href}>
+							<Link className="lookup" href={href} data-shared-card="">
 								<RowText
 									{...t.items[kind]}
 									isNew={NEW_KINDS.has(kind)}

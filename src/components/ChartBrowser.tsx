@@ -556,7 +556,7 @@ export function ChartBrowser({
 				</div>
 			</div>
 			{picked ? (
-				<p className="callout cb-picked" role="status">
+				<p className="callout cb-picked" role="status" data-shared-card="">
 					<span className="muted">{t.picked}</span>
 					<span className={`chart-level chart-level-${picked.chart[1]}`}>
 						{picked.chart[1]}

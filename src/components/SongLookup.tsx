@@ -521,7 +521,12 @@ function SongHit({
 	return (
 		<article className="song-hit" aria-labelledby={`${id}-t`}>
 			<div className="song-hit-head">
-				<h3 id={`${id}-t`} className="song-hit-title" lang={langOf(song.song)}>
+				<h3
+					id={`${id}-t`}
+					className="song-hit-title"
+					lang={langOf(song.song)}
+					data-shared-part="title"
+				>
 					<Link href={songPath(song.id)} prefetch={false}>
 						{song.song}
 					</Link>

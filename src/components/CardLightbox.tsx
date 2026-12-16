@@ -9,7 +9,7 @@ import {
 } from "react";
 import { ArrowSquareOut, X } from "@/components/icons";
 import { useI18n } from "@/i18n/provider";
-import { morph } from "@/lib/morph";
+import { morph } from "@/lib/shared-element";
 
 type Zoom = "screen" | "width" | "actual";
 type Anchor = { fx: number; fy: number; x: number; y: number };

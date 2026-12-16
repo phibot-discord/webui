@@ -8,6 +8,7 @@ import type { UserNotes } from "./notes";
 import type { PhiRuntime } from "./runtime";
 import type { Save } from "./save";
 import { buildPolyline, openHistory, SaveHistory } from "./save-history";
+import { SPACE } from "./variants/b19-common";
 import { b30Movement } from "./variants/update-summary";
 
 const LEVELS = ["EZ", "HD", "IN", "AT"] as const;
@@ -298,7 +299,7 @@ export type UpdateBox = {
 };
 
 function comWidth(num: number) {
-	return num * 135 + 20 * num - 20;
+	return num * 135 + SPACE.block * (num - 1);
 }
 
 function chartDifficulty(rt: PhiRuntime, songId: string, level: string) {

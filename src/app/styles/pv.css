@@ -1,11 +1,11 @@
 .pv-layout {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	row-gap: var(--space-10);
+	row-gap: var(--gap-section);
 }
 
 .pv-stage {
-	scroll-margin-top: calc(var(--nav-h) + var(--space-3));
+	scroll-margin-top: calc(var(--nav-h) + var(--gap-row));
 }
 
 .pv-video,
@@ -25,8 +25,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-2);
-	padding: var(--space-4);
+	gap: var(--gap-peer);
+	padding: var(--inset-card);
 	background: var(--danger-soft);
 	color: var(--danger);
 }
@@ -40,8 +40,8 @@
 	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: space-between;
-	gap: var(--space-3);
-	margin-top: var(--space-3);
+	gap: var(--gap-row);
+	margin-top: var(--gap-row);
 }
 
 .pv-now-copy {
@@ -55,7 +55,7 @@
 }
 
 .pv-now p {
-	margin: 2px 0 0;
+	margin: var(--gap-bond) 0 0;
 	color: var(--muted);
 	font-size: var(--text-sm);
 	font-variant-numeric: tabular-nums;
@@ -69,28 +69,28 @@
 	display: flex;
 	flex: none;
 	flex-wrap: wrap;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 }
 
 .pv-list > h2 {
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-row);
 }
 
 .pv-groups {
 	columns: 16rem;
-	column-gap: var(--space-6);
+	column-gap: var(--gap-group);
 }
 
 .pv-groups > section {
 	break-inside: avoid;
-	padding-bottom: var(--space-5);
+	padding-bottom: var(--gap-block);
 }
 
 .pv-groups h3 {
 	display: flex;
 	flex-direction: column;
-	margin: 0 0 var(--space-1);
-	padding: 0 var(--space-2);
+	margin: 0 0 var(--gap-bond);
+	padding: 0 var(--gap-peer);
 	font-size: var(--text-sm);
 	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
@@ -114,10 +114,10 @@
 	display: grid;
 	grid-template-columns: 1.25rem minmax(0, 1fr) auto;
 	align-items: center;
-	column-gap: var(--space-1);
+	column-gap: var(--gap-peer);
 	width: 100%;
 	min-height: var(--tap);
-	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
+	padding: var(--gap-peer) var(--gap-peer) var(--gap-peer) var(--gap-bond);
 	border: 1px solid transparent;
 	border-radius: var(--radius);
 	background: transparent;
@@ -187,7 +187,7 @@
 }
 
 .pv-overlay {
-	margin-top: var(--space-4);
+	margin-top: var(--gap-block);
 }
 
 .pv-overlay .seg-radio {
@@ -208,7 +208,7 @@
 
 	.pv-overlay .seg-opt {
 		min-width: 0;
-		padding-inline: var(--space-1);
+		padding-inline: var(--gap-bond);
 	}
 }
 
@@ -223,7 +223,7 @@
 @media (min-width: 64rem) {
 	.pv-layout {
 		grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
-		column-gap: var(--space-8);
+		column-gap: var(--gap-group);
 		align-items: start;
 	}
 
@@ -241,14 +241,13 @@
 		max-height: calc(100dvh - var(--nav-h) - var(--space-8));
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: var(--space-3);
+		padding: var(--inset-card);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: var(--surface);
 	}
 
 	.pv-list > h2 {
-		margin-bottom: var(--space-3);
 		font-size: var(--text-base);
 	}
 
@@ -256,8 +255,8 @@
 		columns: auto;
 	}
 
-	.pv-groups > section {
-		padding-bottom: var(--space-3);
+	.pv-groups > section:last-child {
+		padding-bottom: 0;
 	}
 
 	.pv-clip[aria-current="true"] {

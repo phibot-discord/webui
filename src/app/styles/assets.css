@@ -12,8 +12,8 @@
 .asset-tabs {
 	display: flex;
 	flex-wrap: nowrap;
-	gap: var(--space-1);
-	margin: 0 0 var(--space-4);
+	gap: var(--gap-peer);
+	margin: 0 0 var(--gap-block);
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 	scrollbar-width: none;
@@ -29,9 +29,9 @@
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	gap: 6px;
+	gap: var(--gap-peer);
 	min-height: var(--tap);
-	padding: var(--space-2) var(--space-3);
+	padding: var(--gap-peer) var(--inset-cell);
 	border: 0;
 	border-bottom: 2px solid transparent;
 	background: transparent;
@@ -70,8 +70,8 @@
 .asset-kinds {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
-	margin: var(--space-4) 0 0;
+	gap: var(--gap-peer);
+	margin: var(--gap-block) 0 0;
 	padding: 0;
 	border: 0;
 	min-inline-size: 0;
@@ -80,7 +80,7 @@
 .asset-kinds legend {
 	width: 100%;
 	padding: 0;
-	margin: 0 0 6px;
+	margin: 0 0 var(--gap-peer);
 	color: var(--ink);
 	font-size: var(--text-sm);
 	font-weight: 500;
@@ -90,11 +90,11 @@
 	appearance: none;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: var(--gap-peer);
 	justify-content: center;
 	min-height: var(--tap);
 	min-width: var(--tap);
-	padding: var(--space-2) var(--space-3);
+	padding: var(--gap-peer) var(--inset-cell);
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);
 	background: transparent;
@@ -146,7 +146,7 @@
 .asset-note,
 .asset-count {
 	color: var(--muted);
-	margin: var(--space-4) 0 0;
+	margin: var(--gap-block) 0 0;
 }
 
 .asset-count {
@@ -157,9 +157,9 @@
 .asset-error {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	color: var(--danger);
-	margin: var(--space-3) 0 0;
+	margin: var(--gap-row) 0 0;
 }
 
 .asset-failed {
@@ -167,9 +167,9 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-3);
-	margin-top: var(--space-4);
-	padding: var(--space-3) var(--space-4);
+	gap: var(--gap-row);
+	margin-top: var(--gap-block);
+	padding: var(--inset-cell);
 	border: 1px solid var(--danger);
 	border-radius: var(--radius-md);
 	background: var(--danger-soft);
@@ -178,7 +178,7 @@
 .asset-failed p {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	margin: 0;
 	color: var(--ink);
 }
@@ -192,16 +192,12 @@
 	min-height: 19rem;
 }
 
-.asset-loading {
-	margin-top: var(--space-2);
-}
-
 .asset-skeleton {
 	display: grid;
 	grid-template-columns: 72px minmax(0, 1fr);
-	gap: var(--space-3);
+	gap: var(--gap-row);
 	align-items: center;
-	padding: var(--space-3) 0;
+	padding: var(--gap-peer) 0;
 	border-top: 1px solid var(--line);
 }
 
@@ -224,16 +220,16 @@
 
 .asset-list {
 	list-style: none;
-	margin: var(--space-2) 0 0;
+	margin: var(--gap-peer) 0 0;
 	padding: 0;
 }
 
 .asset-row {
 	display: grid;
 	grid-template-columns: 72px minmax(0, 1fr) auto;
-	gap: var(--space-3);
+	gap: var(--gap-row);
 	align-items: center;
-	padding: var(--space-3) 0;
+	padding: var(--gap-peer) 0;
 	border-top: 1px solid var(--line);
 }
 
@@ -280,7 +276,7 @@
 }
 
 .asset-credit {
-	margin-top: 2px;
+	margin-top: var(--gap-bond);
 	color: var(--muted);
 	font-size: var(--text-xs);
 	overflow-wrap: anywhere;
@@ -288,7 +284,7 @@
 
 .asset-actions {
 	display: flex;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 }
 
 .asset-view[aria-expanded="true"] {
@@ -344,7 +340,7 @@
 
 .asset-more {
 	width: 100%;
-	margin-top: var(--space-3);
+	margin-top: var(--gap-block);
 }
 
 @media (max-width: 767px) {
@@ -387,7 +383,7 @@
 }
 
 .asset-level {
-	margin-inline-start: var(--space-2);
+	margin-inline-start: var(--gap-peer);
 	vertical-align: 1px;
 }
 

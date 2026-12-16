@@ -289,7 +289,7 @@ export function GuessSteps({
 export function GuessAnswerCard({ answer }: { answer: GuessAnswer }) {
 	const { m } = useI18n();
 	return (
-		<div className="guess-answer-card">
+		<div className="guess-answer-card" data-shared-card="">
 			{answer.jacket ? (
 				// biome-ignore lint/performance/noImgElement: R2 object, loaded straight from the public domain
 				<img
@@ -301,7 +301,9 @@ export function GuessAnswerCard({ answer }: { answer: GuessAnswer }) {
 				/>
 			) : null}
 			<div>
-				<p className="guess-answer-title">{answer.title}</p>
+				<p className="guess-answer-title" data-shared-part="title">
+					{answer.title}
+				</p>
 				<p className="field-hint">{answer.composer}</p>
 				<Link href={answer.path} prefetch={false}>
 					{m.guess.openSong}

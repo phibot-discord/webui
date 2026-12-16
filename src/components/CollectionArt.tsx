@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ArrowsOut } from "@/components/icons";
 import type { ViewArt } from "@/lib/collection-art";
-import { morph } from "@/lib/morph";
+import { morph } from "@/lib/shared-element";
 import { CardLightbox } from "./CardLightbox";
 
 export function CollectionArt({

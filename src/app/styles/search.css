@@ -46,7 +46,7 @@ html:has(.sp-dialog[open]) {
 .sp-reveal-in {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	min-width: 0;
 	overflow: hidden;
 	padding-right: 0;
@@ -76,7 +76,7 @@ html:has(.sp-dialog[open]) {
 	}
 
 	.sp-trigger:focus-visible .sp-reveal-in {
-		padding-right: var(--space-3);
+		padding-right: var(--inset-cell);
 		opacity: 1;
 	}
 }
@@ -92,7 +92,7 @@ html:has(.sp-dialog[open]) {
 	}
 
 	.sp-trigger:hover .sp-reveal-in {
-		padding-right: var(--space-3);
+		padding-right: var(--inset-cell);
 		opacity: 1;
 	}
 }
@@ -104,7 +104,7 @@ html:has(.sp-dialog[open]) {
 }
 
 .sp-kbd {
-	padding: 1px 6px;
+	padding: 0 var(--inset-chip);
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius-xs);
 	color: var(--muted);
@@ -114,10 +114,12 @@ html:has(.sp-dialog[open]) {
 }
 
 .sp-dialog {
+	--sp-edge: calc(var(--inset-chip) + var(--inset-cell));
 	width: min(40rem, calc(100% - 2 * var(--gutter)));
 	height: min(32rem, calc(100dvh - 2 * var(--gutter)));
 	max-height: min(36rem, calc(100dvh - 2 * var(--gutter)));
-	margin: 12vh auto auto;
+	top: 12vh;
+	margin: 0 auto auto;
 	padding: 0;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
@@ -163,8 +165,8 @@ html:has(.sp-dialog[open]) {
 .sp-field {
 	display: flex;
 	align-items: center;
-	gap: var(--space-3);
-	padding: var(--space-3) var(--space-4);
+	gap: var(--gap-peer);
+	padding: var(--inset-cell) var(--sp-edge);
 	border-bottom: 1px solid var(--line);
 	color: var(--muted);
 }
@@ -189,19 +191,15 @@ html:has(.sp-dialog[open]) {
 	min-height: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: var(--space-2);
+	padding: var(--inset-chip);
 }
 
 .sp-list:empty {
 	display: none;
 }
 
-.sp-group + .sp-group {
-	margin-top: var(--space-2);
-}
-
 .sp-group-label {
-	margin: var(--space-2) var(--space-3) var(--space-1);
+	margin: var(--gap-row) var(--inset-cell) var(--gap-bond);
 	color: var(--muted);
 	font-size: var(--text-xs);
 	font-weight: 600;
@@ -211,9 +209,9 @@ html:has(.sp-dialog[open]) {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: var(--space-3);
+	gap: var(--gap-peer);
 	min-height: var(--tap);
-	padding: var(--space-2) var(--space-3);
+	padding: var(--gap-peer) var(--inset-cell);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
 	transition:
@@ -245,13 +243,13 @@ html:has(.sp-dialog[open]) {
 .sp-empty {
 	flex: 1;
 	margin: 0;
-	padding: var(--space-4);
+	padding: var(--inset-cell) var(--sp-edge);
 	color: var(--muted);
 }
 
 .sp-foot {
 	margin: 0;
-	padding: var(--space-2) var(--space-4);
+	padding: var(--inset-chip) var(--sp-edge);
 	border-top: 1px solid var(--line);
 	color: var(--muted);
 	font-size: var(--text-xs);
@@ -282,7 +280,7 @@ html:has(.sp-dialog[open]) {
 .sp-text {
 	display: grid;
 	flex: 1;
-	gap: 2px;
+	gap: var(--gap-bond);
 	min-width: 0;
 }
 
@@ -290,7 +288,7 @@ html:has(.sp-dialog[open]) {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: var(--space-3);
+	gap: var(--gap-peer);
 	min-width: 0;
 }
 

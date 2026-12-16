@@ -2,8 +2,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-2) var(--space-4);
-	margin: 0 0 var(--space-4);
+	gap: var(--gap-peer) var(--gap-block);
+	margin: 0 0 var(--gap-block);
 }
 
 .sim-based {
@@ -22,18 +22,18 @@
 }
 
 .sim-stale {
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 	border-color: var(--accent);
 	color: var(--ink);
 }
 
 .sim-confirm {
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 }
 
 .sim-add {
 	max-width: 36rem;
-	margin-bottom: var(--space-5);
+	margin-bottom: var(--gap-block);
 }
 
 .sim-add .field-label {
@@ -59,12 +59,16 @@
 
 .sim-p3 {
 	max-width: 44rem;
-	margin: 0 0 var(--space-6);
+	margin: 0 0 var(--gap-part);
+}
+
+.sim-summary + .sim-p3 {
+	margin-top: var(--gap-group);
 }
 
 .sim-p3 h3,
 .sim-list-title {
-	margin: 0 0 var(--space-2);
+	margin: 0 0 var(--gap-row);
 	font-size: var(--text-md);
 }
 
@@ -78,8 +82,8 @@
 	display: grid;
 	grid-template-columns: 2.5rem minmax(0, 1fr) auto 5.5rem 8rem;
 	align-items: center;
-	gap: var(--space-3);
-	padding: var(--space-2) 0 var(--space-2) var(--space-3);
+	gap: var(--gap-row);
+	padding: var(--gap-peer) 0 var(--gap-peer) var(--inset-cell);
 	border-bottom: 1px solid var(--line);
 	box-shadow: inset 3px 0 0 transparent;
 }
@@ -106,16 +110,24 @@
 }
 
 .sim-list-title {
-	margin-top: var(--space-8);
+	margin-top: var(--gap-part);
+}
+
+.sim-list-title:has(+ .field-hint),
+.sim-list-title:has(+ .sim-list-lede) {
+	margin-bottom: var(--gap-peer);
 }
 
 .sim-more {
-	margin-top: var(--space-4);
+	max-width: 100%;
+	margin-top: var(--gap-block);
+	padding-block: var(--gap-bond);
+	white-space: normal;
 }
 
 .sim-list-lede {
 	max-width: 60ch;
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--gap-block);
 }
 
 .sim-cols,
@@ -124,11 +136,11 @@
 	grid-template-columns:
 		3.5rem minmax(0, 1fr) 7.25rem 7.25rem 3.75rem 9.5rem 5.5rem
 		var(--control-h);
-	gap: var(--space-3);
+	gap: var(--gap-row);
 }
 
 .sim-cols {
-	padding: 0 0 var(--space-2) var(--space-3);
+	padding: 0 0 var(--gap-peer) var(--inset-cell);
 	border-bottom: 1px solid var(--line-strong);
 	color: var(--muted);
 	font-size: var(--text-xs);
@@ -142,7 +154,7 @@
 
 .sim-row {
 	align-items: start;
-	padding: var(--space-2) 0 var(--space-2) var(--space-3);
+	padding: var(--gap-peer) 0 var(--gap-peer) var(--inset-cell);
 	border-bottom: 1px solid var(--line);
 	box-shadow: inset 3px 0 0 transparent;
 }
@@ -171,11 +183,11 @@
 
 .sim-chart .manual-song {
 	min-height: 0;
-	padding-top: 0.5rem;
+	padding-top: var(--gap-peer);
 }
 
 .sim-now {
-	margin: 0.15rem 0 0;
+	margin: var(--gap-bond) 0 0;
 	color: var(--muted);
 	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
@@ -184,7 +196,7 @@
 .sim-row input[type="text"] {
 	width: 100%;
 	min-width: 0;
-	padding: 0 var(--space-2);
+	padding: 0 var(--inset-chip);
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
@@ -205,7 +217,7 @@
 .sim-after {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--gap-peer);
 	min-height: var(--control-h);
 	margin: 0;
 	font-variant-numeric: tabular-nums;
@@ -244,7 +256,7 @@
 		grid-template-columns:
 			2.75rem minmax(0, 1fr) 6.75rem 6.5rem 3.25rem 8.5rem 4.5rem
 			var(--control-h);
-		gap: var(--space-2);
+		gap: var(--gap-peer);
 	}
 }
 
@@ -261,9 +273,9 @@
 			"end acc score"
 			". ap after"
 			". rks rks";
-		gap: var(--space-3);
-		margin-bottom: var(--space-3);
-		padding: var(--space-3) var(--space-4) var(--space-2);
+		gap: var(--gap-row);
+		margin-bottom: var(--gap-row);
+		padding: var(--inset-card);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
 		background: var(--surface);
@@ -277,7 +289,7 @@
 	.sim-row > .sim-slot {
 		grid-area: slot;
 		min-height: 0;
-		padding-top: 0.5rem;
+		padding-top: var(--gap-peer);
 	}
 
 	.sim-row > .sim-chart {
@@ -334,11 +346,11 @@
 	.sim-row,
 	.sim-row[data-better] {
 		grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, 1fr);
-		gap: var(--space-2);
-		padding-inline: var(--space-3);
+		gap: var(--gap-peer);
+		padding-inline: var(--inset-cell);
 	}
 
 	.sim-row input[type="text"] {
-		padding-inline: var(--space-1);
+		padding-inline: var(--gap-bond);
 	}
 }
