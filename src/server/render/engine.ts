@@ -36,6 +36,7 @@ import {
 	PIXEL_RATIO,
 } from "./paint-budget";
 import { fitPaintImages } from "./paint-images";
+import { PaintMemo, paintKey } from "./paint-memo";
 import {
 	dropRemoteImages,
 	markRemoteImagesFailed,
@@ -219,6 +220,7 @@ export class RenderEngine {
 	private fonts: FontEntry[] = [];
 	private fontQueue: FontEntry[] = [];
 	private fontsReady: Promise<Renderer> | undefined;
+	private painted = new PaintMemo();
 
 	async init() {
 		this.renderer = new Renderer({ cacheMaxBytes: RENDERER_CACHE_BYTES });
@@ -226,6 +228,7 @@ export class RenderEngine {
 	}
 
 	registerFont(entry: FontEntry) {
+		this.painted.clear();
 		this.fonts.push(entry);
 		this.fontQueue.push(entry);
 	}
@@ -368,6 +371,38 @@ export class RenderEngine {
 				heightCached = "hit";
 				logger.info(`height cache hit ${heightKey} → ${cached}`);
 			}
+		}
+
+		const memoKey = missingImages.length
+			? undefined
+			: paintKey({
+					html: wrappedHtml,
+					images: [...local, ...remote.images],
+					settings: [
+						sharedSheets,
+						width,
+						format,
+						quality,
+						opts.effort,
+						opts.alternates,
+						paintQuality,
+						maxRatio,
+					],
+				});
+		const same = memoKey && this.painted.get(memoKey, height);
+		if (same) {
+			const paintMs = performance.now() - started;
+			logger.info(`card ${id} unchanged, reused in ${fmtMs(paintMs)}`);
+			return {
+				...same,
+				timings: {
+					assetsMs,
+					rasterMs: 0,
+					encodeMs: 0,
+					paintMs,
+					heightCache: heightCached,
+				},
+			};
 		}
 
 		const renderer = await fontsReady;
@@ -527,7 +562,7 @@ export class RenderEngine {
 		logger.ok(
 			`card ${id} ${width}x${height} @${ratioLabel}x ${paintQuality} ${sizes} in ${Math.round(ms)}ms (raster ${fmtMs(rasterMs)} ${exts} ${fmtMs(encoded.encodeMs)})`,
 		);
-		return {
+		const img: RenderedImage = {
 			bytes: main.bytes,
 			mime: main.mime,
 			ext: main.ext,
@@ -544,6 +579,8 @@ export class RenderEngine {
 			},
 			...(missingImages.length ? { missingImages } : {}),
 		};
+		if (memoKey) this.painted.set(memoKey, img, measureMs !== undefined);
+		return img;
 	}
 
 	async renderTemplate(

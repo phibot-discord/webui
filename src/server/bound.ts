@@ -8,6 +8,7 @@ import { kvKey } from "@/phi/lib/const";
 import type { Save } from "@/phi/lib/save";
 import { applySaveEdits } from "@/phi/lib/save-edits";
 import { saveIdentity } from "@/phi/lib/saves";
+import { warmB30Averages } from "@/phi/lib/score-avg";
 import { isTapApiFailure, isTapRateLimited } from "@/phi/lib/tapapi";
 import { noteTokenUser } from "./account-link";
 import { runInBackground } from "./background";
@@ -264,6 +265,13 @@ async function refreshSaveFor(userId: string): Promise<
 			summary = refreshSummary(before, refreshSide(save), await practiceJob);
 		} catch {
 			summary = null;
+		}
+		if (summary?.kind !== "same") {
+			runInBackground(warmB30Averages(host.db, userId, save), (err) =>
+				logger.warn(
+					`averages not warmed: ${err instanceof Error ? err.message : err}`,
+				),
+			);
 		}
 		await noteTokenUser(userId, token);
 		const epoch = await epochJob;

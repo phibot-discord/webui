@@ -574,7 +574,7 @@ function writeKv(
 	);
 }
 
-async function readKv<T>(
+export async function readKv<T>(
 	db: KvLike | undefined,
 	key: string,
 ): Promise<T | undefined> {
@@ -587,7 +587,7 @@ async function readKv<T>(
 	}
 }
 
-function bandKey(band?: RksBand) {
+export function bandKey(band?: RksBand) {
 	return band ? `${band.minRks.toFixed(2)}-${band.maxRks.toFixed(2)}` : "all";
 }
 

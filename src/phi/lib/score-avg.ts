@@ -1,6 +1,13 @@
 import { logger } from "@/server/logger";
 import type { Kv } from "@/server/sdk";
 import {
+	type AccAvgMap,
+	type AvgQuery,
+	bandAverages,
+	resetBandAvgForTest,
+} from "./band-avg";
+import {
+	CHART_TAG_BACKGROUND_MS,
 	type ChartTagJsonFetch,
 	chartTagJsonFetchOnce,
 	withChartTagBudget,
@@ -24,15 +31,15 @@ import {
 	rankRows,
 } from "./leaderboard";
 import { TtlLru } from "./lru";
-import type { RankBandShow, RankScope } from "./notes";
+import {
+	getNotes,
+	type RankBandShow,
+	type RankScope,
+	shownB30AvgKind,
+} from "./notes";
+import type { Save } from "./save";
 
 export { apiSongId };
-
-type AccAvgCell = { accAvg: number | null; count?: number };
-type AccAvgMap = Record<
-	string,
-	Record<string, AccAvgCell | undefined> | undefined
->;
 
 type AccRankRow = {
 	songId?: string;
@@ -335,6 +342,7 @@ export function memo<P extends object, R>(
 
 export function resetScoreAvgMemForTest() {
 	avgMem.clear();
+	resetBandAvgForTest();
 }
 
 const cachedAllAccAvg = memo("allAccAvg", fetchAllSongAccAvg);
@@ -430,7 +438,9 @@ async function lookupAvg(
 	songIds: string[],
 ): Promise<AvgLookup> {
 	if (avgType === "all") {
-		const allAccAvg = fetchers.allAccAvg ?? cachedAllAccAvg;
+		const allAccAvg =
+			fetchers.allAccAvg ??
+			((params: AvgQuery) => bandAverages(params, cachedAllAccAvg, option.db));
 		const band = rksAvgBand(payload.com_rks);
 		const res = await allAccAvg({ songIds, ...band });
 		if (!res) throw new Error("avg-getAllSongAccAvg failed");
@@ -543,4 +553,20 @@ export async function attachB19AccAvg(
 		}
 		return outcome(true, false);
 	}
+}
+
+const WARM_ROWS = 33;
+
+export async function warmB30Averages(
+	db: Kv,
+	userId: string,
+	save: Pick<Save, "getB19">,
+): Promise<void> {
+	const notes = await getNotes(db, userId);
+	if (shownB30AvgKind(notes) !== "all") return;
+	await attachB19AccAvg(save.getB19(WARM_ROWS), {
+		avgType: "all",
+		db,
+		budgetMs: CHART_TAG_BACKGROUND_MS,
+	});
 }
