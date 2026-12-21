@@ -52,6 +52,11 @@ p {
 	font-size: var(--text-md);
 }
 
+.page > .lede,
+.page-main > .lede {
+	margin-bottom: var(--gap-part);
+}
+
 h1:has(+ .lede) {
 	margin-bottom: var(--gap-peer);
 }
@@ -343,6 +348,10 @@ html[lang="zh-CN"] .caps-label {
 	margin: 0 0 var(--gap-row);
 	font-size: var(--text-xs);
 	color: var(--muted);
+}
+
+:is(h2, h3, h4) + .field-hint:has(+ .field-hint) {
+	margin-bottom: var(--gap-bond);
 }
 
 .field-error {
@@ -861,7 +870,7 @@ main:has(> .files-skeleton) {
 }
 
 .files-views {
-	margin-bottom: var(--gap-block);
+	margin-bottom: var(--gap-group);
 }
 
 .files-views ul {

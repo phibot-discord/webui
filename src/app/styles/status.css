@@ -8,6 +8,14 @@
 	--st-unknown: var(--muted);
 }
 
+.status-head {
+	margin-bottom: var(--gap-part);
+}
+
+.status-head .lede {
+	margin-bottom: 0;
+}
+
 .status-head h1 {
 	font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
 	letter-spacing: -0.035em;
@@ -63,7 +71,7 @@
 
 .status-filters {
 	max-width: 22rem;
-	margin-bottom: var(--gap-block);
+	margin-bottom: var(--gap-part);
 }
 
 .status-list {
@@ -352,7 +360,7 @@
 }
 
 .status-details {
-	margin-top: var(--gap-block);
+	margin-top: var(--gap-group);
 	font-size: var(--text-sm);
 }
 

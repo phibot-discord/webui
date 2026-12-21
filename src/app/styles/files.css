@@ -28,6 +28,10 @@
 	min-width: 0;
 }
 
+.files-main > .lede {
+	margin-bottom: var(--gap-part);
+}
+
 .files-toc {
 	display: none;
 }

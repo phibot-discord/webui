@@ -120,14 +120,14 @@
 
 .sim-more {
 	max-width: 100%;
-	margin-top: var(--gap-block);
+	margin-top: var(--gap-group);
 	padding-block: var(--gap-bond);
 	white-space: normal;
 }
 
 .sim-list-lede {
 	max-width: 60ch;
-	margin: 0 0 var(--gap-block);
+	margin: 0 0 var(--gap-group);
 }
 
 .sim-cols,
@@ -274,7 +274,6 @@
 			". ap after"
 			". rks rks";
 		gap: var(--gap-row);
-		margin-bottom: var(--gap-row);
 		padding: var(--inset-card);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-md);
@@ -289,7 +288,10 @@
 	.sim-row > .sim-slot {
 		grid-area: slot;
 		min-height: 0;
-		padding-top: var(--gap-peer);
+	}
+
+	.sim-row .manual-song {
+		padding-top: 0;
 	}
 
 	.sim-row > .sim-chart {
@@ -306,6 +308,7 @@
 
 	.sim-row > .manual-fc {
 		grid-area: ap;
+		margin-block: calc(-1 * var(--gap-peer));
 	}
 
 	.sim-row > .sim-chart-rks {
@@ -316,6 +319,7 @@
 
 	.sim-row > .sim-after {
 		grid-area: after;
+		min-height: 0;
 	}
 
 	.sim-row > .manual-remove {

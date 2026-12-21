@@ -11,6 +11,10 @@
 	margin-bottom: var(--gap-block);
 }
 
+.bind-panel > .lede {
+	margin-bottom: var(--gap-part);
+}
+
 .bind-panel .field-label {
 	color: var(--ink);
 	font-size: var(--text-sm);
@@ -276,6 +280,10 @@
 	color: var(--muted);
 }
 
+.account-method > p + p {
+	margin-top: calc(var(--gap-peer) - var(--gap-row));
+}
+
 .account-method form {
 	margin: var(--gap-bond) 0 0;
 }
@@ -447,10 +455,6 @@
 	margin: 0;
 }
 
-.migrate-step .bind-server + .bind-server {
-	margin-top: calc(var(--gap-group) - var(--gap-row));
-}
-
 .migrate-step .bind-methods {
 	align-self: stretch;
 	margin-top: var(--gap-row);
@@ -593,7 +597,7 @@
 
 .migrate-or {
 	align-self: stretch;
-	margin: var(--gap-peer) 0 0;
+	margin: var(--gap-peer) 0 var(--gap-bond);
 	padding-top: var(--gap-block);
 	border-top: 1px solid var(--line);
 	color: var(--muted);
@@ -1767,7 +1771,7 @@
 }
 
 .guide-hero h1 {
-	margin: 0;
+	margin: 0 0 calc(var(--gap-peer) - var(--gap-block));
 	font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
 }
 
@@ -1777,7 +1781,7 @@
 }
 
 .guide-hero .save-eyebrow {
-	margin: 0;
+	margin: 0 0 calc(var(--gap-bond) - var(--gap-block));
 }
 
 .guide-facts {
@@ -1872,7 +1876,7 @@
 .guide-body > section {
 	display: flex;
 	flex-direction: column;
-	gap: var(--gap-row);
+	gap: var(--gap-block);
 }
 
 .guide-body h2 {
@@ -1966,15 +1970,11 @@
 }
 
 .guide-tabpanel {
-	margin-top: var(--gap-row);
+	margin-top: var(--gap-block);
 }
 
 .guide-tabpanel > * + * {
-	margin-top: var(--gap-row);
-}
-
-.guide-tabpanel > .guide-note {
-	margin-top: var(--gap-row);
+	margin-top: var(--gap-block);
 }
 
 .guide-video {
@@ -2000,7 +2000,7 @@
 .guide-stepper {
 	display: flex;
 	flex-direction: column;
-	margin: 0;
+	margin: calc(var(--gap-part) - var(--gap-block)) 0 0;
 	padding: 0;
 	list-style: none;
 }
@@ -2010,7 +2010,7 @@
 	display: grid;
 	grid-template-columns: 2.5rem minmax(0, 1fr);
 	gap: var(--gap-block);
-	padding-bottom: var(--gap-part);
+	padding-bottom: var(--gap-group);
 }
 
 .guide-step::before {
@@ -2046,7 +2046,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--gap-row);
+	gap: var(--gap-block);
 	min-width: 0;
 	padding-top: 0.4em;
 }

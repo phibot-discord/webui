@@ -8,11 +8,11 @@
 
 .tag-layout {
 	display: grid;
-	gap: var(--gap-part);
+	gap: var(--gap-section);
 }
 
 .tag-index-label {
-	margin: 0 0 var(--gap-peer);
+	margin: 0 0 var(--gap-row);
 	color: var(--muted);
 	font-size: var(--text-xs);
 	font-weight: 600;
@@ -55,7 +55,7 @@
 .tag-formula div {
 	display: grid;
 	grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
-	gap: var(--gap-bond) var(--gap-row);
+	gap: var(--gap-peer) var(--gap-row);
 	padding-bottom: var(--gap-peer);
 	border-bottom: 1px solid var(--line);
 }
@@ -228,6 +228,7 @@
 	}
 
 	.tag-index-label {
+		margin-bottom: var(--gap-peer);
 		padding: 0 var(--inset-control);
 	}
 
@@ -266,12 +267,7 @@
 	font-size: var(--text-xs);
 }
 
-.tag-example-steps dd code + code {
-	margin-top: var(--gap-bond);
-}
-
 .tag-list .tag-clip-row {
-	margin-top: auto;
 	padding-top: var(--gap-peer);
 }
 

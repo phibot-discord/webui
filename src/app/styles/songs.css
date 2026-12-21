@@ -399,7 +399,7 @@
 }
 
 .songs-about p {
-	margin: 0 0 var(--gap-row);
+	margin: 0 0 var(--gap-peer);
 	color: var(--muted);
 }
 

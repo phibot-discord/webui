@@ -93,12 +93,18 @@
 .score-inputs {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: var(--gap-block) var(--gap-group);
+	gap: var(--gap-row) var(--gap-group);
 	align-items: start;
 }
 
 .score-field-note {
 	min-height: calc(var(--text-xs) * var(--leading));
+}
+
+@media (max-width: 33.99rem) {
+	.score-field-note[aria-hidden="true"] {
+		display: none;
+	}
 }
 
 @media (min-width: 34rem) {

@@ -88,7 +88,7 @@
 	--inset-control: var(--space-4);
 	--inset-card: var(--space-4);
 	--inset-panel: var(--space-5);
-	--inset-page: var(--space-8);
+	--inset-page: var(--space-10);
 
 	--radius-xs: 6px;
 	--radius-sm: 10px;

@@ -229,6 +229,11 @@
 		display: none;
 	}
 
+	.pp-tag > summary {
+		align-content: center;
+		row-gap: var(--gap-bond);
+	}
+
 	.pp-tag > summary > .pp-side {
 		grid-column: 1 / -1;
 		grid-row: 2;
@@ -255,7 +260,7 @@
 .dt-rows {
 	display: grid;
 	gap: var(--gap-row);
-	margin: var(--gap-row) 0 0;
+	margin: var(--gap-block) 0 0;
 }
 
 .dt-row {
@@ -296,7 +301,7 @@
 .dt-tiles {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-	gap: var(--gap-row);
+	gap: var(--gap-peer);
 	margin: 0;
 	padding: 0;
 	list-style: none;

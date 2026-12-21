@@ -342,6 +342,10 @@
 	min-height: 1.5rem;
 }
 
+.phira-offline-pills:empty {
+	display: none;
+}
+
 .phira-offline-loading-note {
 	display: inline-flex;
 	align-items: center;
@@ -575,7 +579,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--gap-peer);
-	margin: var(--gap-row) 0 var(--gap-block);
+	margin: var(--gap-row) 0 0;
 	color: var(--muted);
 	font-size: var(--text-sm);
 }

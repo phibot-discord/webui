@@ -2,6 +2,36 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-21",
+		sections: [
+			{
+				heading: {
+					en: "Spacing",
+					zh: "间距",
+					ja: "余白",
+				},
+				items: [
+					{
+						en: "Page titles and their introductions now stand clear of the content below them, by the same distance on every page, so each page reads as title, then controls, then content.",
+						zh: "页面标题和简介与下方内容之间留出了更明确的距离，每个页面都保持一致，读起来依次是标题、操作区、内容。",
+						ja: "ページのタイトルと説明文を、下の内容からはっきり離しました。間隔はどのページでも同じで、タイトル、操作、内容の順に読めます。",
+					},
+					{
+						en: "Items in a list or a set of cards now always sit closer to each other than to the heading, note or filter above them. This covers the tool pages, the PhiBot Save guide, Status and this window.",
+						zh: "列表或卡片组里的各项，彼此之间总是比它们与上方标题、说明或筛选栏的距离更近。工具页面、PhiBot Save 设置指南、状态页和这个窗口都已调整。",
+						ja: "リストやカードのまとまりの中では、項目どうしの間隔が、上にある見出し・説明・絞り込みとの間隔より必ず狭くなるようにしました。ツールの各ページ、PhiBot Save のガイド、ステータス、このウィンドウに反映されています。",
+					},
+					{
+						en: "On phones, the cards on Edit scores and Song simulation have even space on all four sides, and Score control no longer leaves an empty line between Target score and Mode.",
+						zh: "在手机上，「编辑成绩」和「曲目模拟」的卡片四边留白一致；「控分」中「目标分数」和「模式」之间不再多出一行空白。",
+						ja: "スマートフォンでは、「スコアを編集」と「曲シミュレーション」のカードの余白が四辺でそろい、「スコア調整」の「目標スコア」と「モード」の間に空行が入らなくなりました。",
+						href: "/score",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-16",
 		sections: [
 			{

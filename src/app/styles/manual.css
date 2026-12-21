@@ -277,7 +277,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--gap-peer);
-	margin-top: var(--gap-block);
+	margin-top: var(--gap-group);
 }
 
 .manual-clear {
@@ -360,7 +360,7 @@
 
 	.manual-rows {
 		display: grid;
-		gap: var(--gap-row);
+		gap: var(--gap-block);
 	}
 
 	.manual-row,
@@ -407,10 +407,17 @@
 
 	.manual-fc {
 		grid-area: fc;
+		align-self: center;
+		margin-block: calc(-1 * var(--gap-peer));
+	}
+
+	.manual-remove {
+		min-height: 0;
 	}
 
 	.manual-end {
 		grid-area: end;
+		align-self: center;
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
@@ -515,7 +522,7 @@
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: var(--gap-row);
-	margin: 0 0 var(--gap-block);
+	margin: 0 0 var(--gap-group);
 }
 
 .manual-toolbar .manual-order,

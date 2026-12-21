@@ -7,7 +7,7 @@
 	--name-leading: 1.15;
 	display: flex;
 	flex-direction: column;
-	gap: var(--gap-block);
+	gap: var(--gap-row);
 	margin: 0 0 var(--gap-block);
 }
 
@@ -34,7 +34,7 @@
 .desk-meta > span {
 	display: inline-flex;
 	align-items: baseline;
-	gap: 0.4em;
+	gap: var(--gap-bond);
 	min-width: 0;
 }
 
@@ -435,7 +435,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--gap-peer);
-	margin: 0 0 var(--gap-block);
+	margin: 0 0 var(--gap-row);
 }
 
 .card-toolbar-main {
@@ -472,7 +472,7 @@
 .card-actions-sep {
 	width: 1px;
 	height: 1.5rem;
-	margin: 0 var(--gap-bond);
+	margin: 0 calc(var(--gap-bond) - 1px) 0 var(--gap-bond);
 	background: var(--line);
 }
 
@@ -522,7 +522,7 @@
 	}
 
 	.card-actions-sep {
-		margin: 0;
+		margin: 0 -1px 0 0;
 	}
 }
 
@@ -1175,7 +1175,7 @@
 }
 
 .game-switch {
-	margin: 0 0 var(--gap-row);
+	margin: 0 0 var(--gap-block);
 }
 
 .game-switch-bind {

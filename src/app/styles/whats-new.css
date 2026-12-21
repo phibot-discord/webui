@@ -48,11 +48,11 @@ html:has(.whats-new[open]) {
 .whats-new-body {
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: var(--gap-peer) var(--inset-panel) var(--gap-block);
+	padding: 0 var(--inset-panel) var(--gap-block);
 }
 
 .whats-new-section h3 {
-	margin: var(--gap-block) 0 var(--gap-peer);
+	margin: var(--gap-group) 0 var(--gap-row);
 	font-size: var(--text-sm);
 	font-weight: 600;
 	letter-spacing: 0;
@@ -137,8 +137,12 @@ html:has(.whats-new[open]) {
 	padding-bottom: var(--inset-cell);
 }
 
+.whats-new-older .whats-new-section h3 {
+	margin-top: var(--gap-block);
+}
+
 .whats-new-older > summary + .whats-new-section h3 {
-	margin-top: var(--gap-bond);
+	margin-top: var(--gap-peer);
 }
 
 .whats-new-foot {

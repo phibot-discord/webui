@@ -88,7 +88,7 @@
 
 .chal-charts {
 	display: grid;
-	gap: var(--gap-peer);
+	gap: var(--gap-bond);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -98,7 +98,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
-	gap: var(--gap-peer);
+	gap: 0 var(--gap-peer);
 }
 
 .chal-note {
@@ -667,7 +667,7 @@ h4.cv-h {
 .cv-pick {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--gap-block) var(--gap-group);
+	gap: var(--gap-row) var(--gap-group);
 	margin: 0 0 var(--gap-block);
 }
 
@@ -1005,8 +1005,8 @@ h4.cv-h {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: space-between;
-	gap: var(--gap-peer);
-	margin: 0 0 var(--gap-peer);
+	gap: var(--gap-bond) var(--gap-peer);
+	margin: 0 0 var(--gap-row);
 	font-size: var(--text-sm);
 }
 
@@ -1158,6 +1158,10 @@ h4.cv-h {
 	font-size: var(--text-sm);
 }
 
+.guess-how li + li {
+	margin-top: var(--gap-peer);
+}
+
 @media (max-width: 29.99em) {
 	.guess-steps {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1199,6 +1203,10 @@ h4.cv-h {
 
 .guess-rank .field-hint {
 	margin: 0;
+}
+
+.guess-board {
+	margin-top: var(--gap-section);
 }
 
 .guess-board tr[data-me] > * {
@@ -1346,7 +1354,7 @@ h4.cv-h {
 }
 
 .vd-pick:has(+ .field-hint) {
-	margin-bottom: var(--gap-row);
+	margin-bottom: var(--gap-block);
 }
 
 .versions-page > .field-hint {
@@ -1360,7 +1368,7 @@ h4.cv-h {
 .vd-counts {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--gap-row) var(--gap-group);
+	gap: var(--gap-peer) var(--gap-group);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -1375,7 +1383,7 @@ h4.cv-h {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--gap-row) var(--gap-group);
-	margin: 0 0 var(--gap-row);
+	margin: 0 0 var(--gap-block);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1426,7 +1434,7 @@ h4.cv-h {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--gap-peer);
-	margin: var(--gap-block) 0 0;
+	margin: var(--gap-part) 0 0;
 }
 
 .snap-links .btn {
@@ -1561,8 +1569,8 @@ h4.cv-h {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-end;
-	gap: var(--gap-block) var(--gap-group);
-	margin: 0 0 var(--gap-block);
+	gap: var(--gap-row) var(--gap-group);
+	margin: 0 0 var(--gap-group);
 }
 
 .cb-q {
@@ -1742,7 +1750,6 @@ h4.cv-h {
 .ach {
 	display: grid;
 	grid-template-rows: auto 1fr auto auto;
-	gap: var(--gap-peer);
 	padding: var(--inset-card);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
@@ -1765,17 +1772,23 @@ h4.cv-h {
 	font-size: var(--text-sm);
 }
 
+.ach-line {
+	margin-top: var(--gap-bond);
+}
+
 .ach-state {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: space-between;
-	gap: var(--gap-peer);
+	gap: 0 var(--gap-peer);
+	margin-top: var(--gap-row);
 	color: var(--ink);
 }
 
 .ach-bar {
 	width: 100%;
 	height: 6px;
+	margin-top: var(--gap-peer);
 	accent-color: var(--primary);
 }
 
@@ -2011,7 +2024,7 @@ h4.cv-h {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--gap-peer);
-	margin: calc(var(--gap-peer) - var(--gap-block)) 0 var(--gap-block);
+	margin: 0 0 var(--gap-block);
 }
 
 .guess-archive-date {
