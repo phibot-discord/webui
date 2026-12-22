@@ -36,8 +36,7 @@ export type ImportRecord = {
 export type ParsedRecords = { records: ImportRecord[]; invalid: number };
 
 export type ParseResult =
-	| ({ ok: true } & ParsedRecords)
-	| { ok: false; error: ImportError };
+	({ ok: true } & ParsedRecords) | { ok: false; error: ImportError };
 
 export type EditorRow = {
 	key: string;

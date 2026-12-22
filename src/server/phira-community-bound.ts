@@ -366,19 +366,19 @@ async function syncPhiraCommunityFor(
 		| undefined;
 
 	try {
-		const [cat, u, scores] = await Promise.all([
+		const scoresJob = fetchSuonasiPlayerScores(phiraId).catch((err) => {
+			logger.warn(
+				`suonasi score history failed for #${phiraId}: ${err instanceof Error ? err.message : err}`,
+			);
+			return undefined;
+		});
+		[catalog, user] = await Promise.all([
 			fetchSuonasiCatalog({ force: opts.forceCatalog }),
 			fetchPhiraUser(phiraId),
-			fetchSuonasiPlayerScores(phiraId).catch((err) => {
-				logger.warn(
-					`suonasi score history failed for #${phiraId}: ${err instanceof Error ? err.message : err}`,
-				);
-				return undefined;
-			}),
 		]);
-		catalog = cat;
-		user = u;
-		suonasiScores = scores;
+		suonasiScores = await (catalog.stale
+			? Promise.race([scoresJob, undefined])
+			: scoresJob);
 	} catch (err) {
 		return mapCommunityApiErr(err);
 	}

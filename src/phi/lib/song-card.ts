@@ -45,12 +45,7 @@ export type SongCardResult =
 const SONG_TEMPLATE = "phi/song/song";
 
 export type LookupState =
-	| "ok"
-	| "late"
-	| "failed"
-	| "unavailable"
-	| "off"
-	| "none";
+	"ok" | "late" | "failed" | "unavailable" | "off" | "none";
 
 const PARTIAL_STATES: ReadonlySet<LookupState> = new Set([
 	"late",

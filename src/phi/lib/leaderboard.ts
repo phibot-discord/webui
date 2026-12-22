@@ -85,12 +85,7 @@ export type LbDeps = {
 type KvLike = Pick<Kv, "get" | "set">;
 
 export type LeaderboardErrorCode =
-	| "breaker"
-	| "busy"
-	| "network"
-	| "upstream"
-	| "bad_request"
-	| "unsupported";
+	"breaker" | "busy" | "network" | "upstream" | "bad_request" | "unsupported";
 
 export class LeaderboardError extends Error {
 	constructor(

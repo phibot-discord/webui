@@ -405,7 +405,26 @@ test("an emoji served as an error page is dropped, not a failed render", async (
 	await engine.close();
 });
 
-test("an emoji Takumi cannot decode is dropped and not tried again", async () => {
+test("an emoji with broken SVG markup never fails the render", async () => {
+	const engine = new RenderEngine();
+	const html = `<html><body style="margin:0;background:#ffffff"><p style="margin:0;font-size:40px;line-height:40px">😀</p></body></html>`;
+	clearRemoteImageCache();
+	await remoteImageBytes(GRIN, async () =>
+		new TextEncoder().encode(
+			`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16"</svg>`,
+		),
+	);
+	const img = await engine.renderHtml(html, {
+		width: 100,
+		height: 50,
+		format: "png",
+	});
+	assert.deepEqual((await painted(img.bytes)).at(20, 40), [255, 255, 255]);
+	clearRemoteImageCache();
+	await engine.close();
+});
+
+test("an emoji that is not an SVG is dropped and not tried again", async () => {
 	const engine = new RenderEngine();
 	const html = `<html><body style="margin:0;background:#ffffff"><p style="margin:0;font-size:40px;line-height:40px">😀</p></body></html>`;
 	clearRemoteImageCache();

@@ -37,10 +37,7 @@ type DayMilestone = {
 };
 
 export type Milestone =
-	| ChartMilestone
-	| CountMilestone
-	| RksMilestone
-	| DayMilestone;
+	ChartMilestone | CountMilestone | RksMilestone | DayMilestone;
 
 type MilestoneStart = {
 	t: number;

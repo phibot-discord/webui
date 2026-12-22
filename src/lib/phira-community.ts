@@ -41,6 +41,7 @@ export type SuonasiCatalog = {
 	total: number;
 	charts: SuonasiChart[];
 	fetchedAt: string;
+	stale?: boolean;
 };
 
 export type CommunityManualScore = {

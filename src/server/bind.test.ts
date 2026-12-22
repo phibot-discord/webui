@@ -7,6 +7,7 @@ import {
 	failBind,
 	peekQrBind,
 	resetQrPollForTest,
+	sanitizeErrorDetail,
 	unbindAccount,
 } from "./bind";
 
@@ -229,4 +230,28 @@ test("unbinding with nothing bound is not_bound", async () => {
 		status: 409,
 	});
 	assert.equal(kv.has(kvKey("webPracticeList", "p5")), true);
+});
+
+test("an error detail is one line, without links or another site's HTML", () => {
+	assert.equal(
+		sanitizeErrorDetail(
+			"Suonasi API 504 on /api/bot/v1/charts?limit=200: <!DOCTYPE html><title>504</title>",
+		),
+		"Suonasi API 504 on /api/bot/v1/charts?limit=200",
+	);
+	assert.equal(
+		sanitizeErrorDetail(
+			'Suonasi auth HTTP 456: <script src="/_guard/html.js"></script>',
+		),
+		"Suonasi auth HTTP 456",
+	);
+	assert.equal(
+		sanitizeErrorDetail("<html><body>down</body></html>"),
+		undefined,
+	);
+	assert.equal(
+		sanitizeErrorDetail("GET https://example.com/a failed\n at line 2"),
+		"GET [redacted-url] failed",
+	);
+	assert.equal(sanitizeErrorDetail("accuracy < 100"), "accuracy < 100");
 });

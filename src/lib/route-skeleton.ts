@@ -8,12 +8,7 @@ import { recapYear } from "@/lib/review-window";
 import { type CardKind, isCardKind } from "@/server/card-kinds";
 
 export type RouteSkeletonCopy =
-	| "default"
-	| "songs"
-	| "tags"
-	| "versions"
-	| "manual"
-	| "wrapped";
+	"default" | "songs" | "tags" | "versions" | "manual" | "wrapped";
 
 export type RouteSkeletonGame = "phigros" | "phira" | "community";
 

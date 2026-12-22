@@ -4,6 +4,7 @@ import { BypassCacheButton } from "@/components/BypassCacheButton";
 import { GameSwitch } from "@/components/GameSwitch";
 import { MoreMenu } from "@/components/MoreMenu";
 import { RefreshButton } from "@/components/RefreshButton";
+import { TimedText } from "@/components/SyncTime";
 import { UnbindButton } from "@/components/UnbindButton";
 import { getMessages, localeHref } from "@/i18n/server";
 import { phiraProfileUrl } from "@/lib/phira-account";
@@ -38,7 +39,8 @@ export type CommunityDeskProps = {
 	lastSyncedIso?: string;
 	badge: ReactNode;
 	switcher: ReactNode;
-	tools: ReactNode;
+	note?: ReactNode;
+	tools?: ReactNode;
 };
 
 export type LoadedCommunityDesk =
@@ -100,11 +102,6 @@ export async function loadCommunityCardDesk(
 				switcher: <GameSwitch active="community" kind={kind} />,
 				title,
 				badge: profileBadge,
-				tools: (
-					<MoreMenu>
-						<UnbindButton scope="phira" inline />
-					</MoreMenu>
-				),
 			},
 		};
 	}
@@ -157,6 +154,9 @@ export async function loadCommunityCardDesk(
 					) : null}
 				</>
 			),
+			note: catalog.stale ? (
+				<TimedText text={m.phiraCommunity.savedTable} iso={catalog.fetchedAt} />
+			) : undefined,
 			tools: (
 				<>
 					<RefreshButton cooldownMs={cooldown} scope="community" />

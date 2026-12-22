@@ -5,6 +5,7 @@ import {
 	suonasiOfflineCoverPath,
 } from "@/lib/phira-community";
 import { kvKey } from "@/phi/lib/const";
+import { runInBackground } from "./background";
 import { cfFetch } from "./cf-fetch";
 import { getDataHost } from "./data-host";
 import type { KvStore } from "./kv";
@@ -18,7 +19,7 @@ import {
 	r2Config,
 	r2WriteReady,
 } from "./r2-base";
-import { Semaphore } from "./render-lock";
+import { Semaphore, withTimeout } from "./render-lock";
 import {
 	fetchSuonasiCatalog,
 	fetchSuonasiOfflineChartMeta,
@@ -28,7 +29,12 @@ import {
 } from "./suonasi-api";
 
 const LIST_MEM_TTL_MS = 5 * 60 * 1000;
-const LIST_KV_TTL_MS = 10 * 60 * 1000;
+const LIST_PARTIAL_MEM_MS = 2 * 60 * 1000;
+const LIST_FRESH_MS = 10 * 60 * 1000;
+const LIST_STALE_MS = 60 * 60 * 1000;
+const LIST_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const LIST_WAIT_MS = 5_000;
+const META_MAX_FAILURES = 6;
 const PACK_PTR_KV_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const HEAD_TIMEOUT_MS = 8_000;
 const PUT_TIMEOUT_MS = 60_000;
@@ -53,6 +59,7 @@ export type SuonasiOfflinePackList = {
 	revision: number;
 	charts: SuonasiOfflinePackItem[];
 	fetchedAt: string;
+	stale?: boolean;
 };
 
 type StoredPackPointer = {
@@ -207,12 +214,27 @@ function defaultR2Ops(): OfflinePackR2Ops {
 	};
 }
 
+function ageMs(iso: string): number {
+	return Date.now() - (Date.parse(iso) || 0);
+}
+
+async function readSavedList(
+	store: KvStore | undefined,
+): Promise<SuonasiOfflinePackList | null> {
+	const saved = await readKvJson<SuonasiOfflinePackList>(
+		store,
+		suonasiOfflineListKey(),
+	);
+	return saved && Array.isArray(saved.charts) ? saved : null;
+}
+
 export async function listSuonasiOfflinePacks(
 	opts: {
 		force?: boolean;
 		store?: KvStore;
 		fetchFn?: typeof fetch;
 		env?: Record<string, string | undefined>;
+		waitMs?: number;
 	} = {},
 ): Promise<SuonasiOfflinePackList> {
 	if (!suonasiConfigured(opts.env)) {
@@ -225,13 +247,17 @@ export async function listSuonasiOfflinePacks(
 	}
 
 	const custom = Boolean(opts.store || opts.fetchFn || opts.env);
-	const now = Date.now();
-	if (!custom && !opts.force && memList && memList.expiresAt > now) {
+	if (!custom && !opts.force && memList && memList.expiresAt > Date.now()) {
 		return memList.list;
 	}
+	const remember = (list: SuonasiOfflinePackList, ttlMs: number) => {
+		if (!custom) memList = { list, expiresAt: Date.now() + ttlMs };
+		return list;
+	};
+	const store = await resolveStore(opts.store);
+	const saved = await readSavedList(store);
 
 	const load = async (): Promise<SuonasiOfflinePackList> => {
-		const store = await resolveStore(opts.store);
 		const catalog = await fetchSuonasiCatalog({
 			force: opts.force,
 			fetchFn: opts.fetchFn,
@@ -239,63 +265,67 @@ export async function listSuonasiOfflinePacks(
 			env: opts.env,
 		});
 
-		if (!opts.force) {
-			const cached = await readKvJson<SuonasiOfflinePackList>(
-				store,
-				suonasiOfflineListKey(),
+		if (!opts.force && saved && saved.revision === catalog.revision) {
+			const left = LIST_FRESH_MS - ageMs(saved.fetchedAt);
+			if (left > 0) return remember(saved, Math.min(LIST_MEM_TTL_MS, left));
+		}
+		if (catalog.stale) {
+			throw new SuonasiApiError(
+				"unavailable",
+				502,
+				"Suonasi offline list needs a current catalog",
 			);
-			if (
-				cached &&
-				cached.revision === catalog.revision &&
-				Array.isArray(cached.charts)
-			) {
-				const age = now - (Date.parse(cached.fetchedAt) || 0);
-				if (age < LIST_KV_TTL_MS) {
-					if (!custom) {
-						memList = {
-							list: cached,
-							expiresAt: now + Math.min(LIST_MEM_TTL_MS, LIST_KV_TTL_MS - age),
-						};
-					}
-					return cached;
-				}
-			}
 		}
 
 		const candidates = catalog.charts.filter(
 			(c) => c.isOffline && suonasiOfflineCoverPath(c.coverUrl) !== null,
 		);
+		const savedById = new Map(saved?.charts.map((c) => [c.id, c]));
 		const items: SuonasiOfflinePackItem[] = [];
-		let metaErrors = 0;
+		let failures = 0;
+		let outdated = 0;
 		await poolAll(candidates, 6, async (chart) => {
-			try {
-				const meta = await fetchSuonasiOfflineChartMeta(chart.id, {
-					fetchFn: opts.fetchFn,
-					store: opts.store,
-					env: opts.env,
-				});
-				if (!meta) return;
-				items.push({
-					id: meta.id,
-					number: meta.number,
-					name: meta.name,
-					difficulty: meta.difficulty,
-					badge: meta.badge.replace(/[\r\n]+/g, " ").trim(),
-					rank: parseCommunityRank(meta.badge),
-					filename: meta.filename,
-					size: meta.size,
-					hasCover: meta.coverPath !== null,
-					downloadPath: meta.downloadPath,
-					coverPath: meta.coverPath,
-					updatedAt: meta.updatedAt || chart.updatedAt,
-				});
-			} catch (err) {
-				metaErrors += 1;
-				logger.warn(
-					`suonasi offline meta failed for ${chart.id}: ${err instanceof Error ? err.message : err}`,
-				);
+			if (failures < META_MAX_FAILURES) {
+				try {
+					const meta = await fetchSuonasiOfflineChartMeta(chart.id, {
+						fetchFn: opts.fetchFn,
+						store: opts.store,
+						env: opts.env,
+					});
+					if (!meta) return;
+					items.push({
+						id: meta.id,
+						number: meta.number,
+						name: meta.name,
+						difficulty: meta.difficulty,
+						badge: meta.badge.replace(/[\r\n]+/g, " ").trim(),
+						rank: parseCommunityRank(meta.badge),
+						filename: meta.filename,
+						size: meta.size,
+						hasCover: meta.coverPath !== null,
+						downloadPath: meta.downloadPath,
+						coverPath: meta.coverPath,
+						updatedAt: meta.updatedAt || chart.updatedAt,
+					});
+					return;
+				} catch (err) {
+					failures += 1;
+					logger.warn(
+						`suonasi offline meta failed for ${chart.id}: ${err instanceof Error ? err.message : err}`,
+					);
+				}
 			}
+			const kept = savedById.get(chart.id);
+			if (kept) items.push(kept);
+			if (kept?.updatedAt !== chart.updatedAt) outdated += 1;
 		});
+		if (outdated > 0 && items.length === 0) {
+			throw new SuonasiApiError(
+				"unavailable",
+				502,
+				"Suonasi offline chart details could not be loaded",
+			);
+		}
 
 		items.sort(
 			(a, b) =>
@@ -310,24 +340,36 @@ export async function listSuonasiOfflinePacks(
 			charts: items,
 			fetchedAt: new Date().toISOString(),
 		};
-		if (metaErrors === 0) {
-			if (!custom) {
-				memList = { list, expiresAt: Date.now() + LIST_MEM_TTL_MS };
-			}
-			await writeKvJson(store, suonasiOfflineListKey(), list, LIST_KV_TTL_MS);
-		} else if (!custom && items.length > 0) {
-			memList = { list, expiresAt: Date.now() + 2 * 60 * 1000 };
-		}
-		return list;
+		if (outdated > 0) return remember(list, LIST_PARTIAL_MEM_MS);
+		await writeKvJson(store, suonasiOfflineListKey(), list, LIST_KEEP_MS);
+		return remember(list, LIST_MEM_TTL_MS);
 	};
 
-	if (custom) return load();
-	if (!listInflight) {
-		listInflight = load().finally(() => {
+	let job: Promise<SuonasiOfflinePackList>;
+	if (custom) {
+		job = load();
+	} else {
+		listInflight ??= load().finally(() => {
 			listInflight = null;
 		});
+		job = listInflight;
 	}
-	return listInflight;
+	if (!saved) return job;
+	try {
+		return await withTimeout(
+			job,
+			opts.waitMs ?? LIST_WAIT_MS,
+			"Suonasi offline list",
+		);
+	} catch {
+		runInBackground(job);
+		return remember(
+			ageMs(saved.fetchedAt) < LIST_STALE_MS
+				? saved
+				: { ...saved, stale: true },
+			LIST_MEM_TTL_MS,
+		);
+	}
 }
 
 export type ResolvedOfflinePack =

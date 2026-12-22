@@ -96,7 +96,7 @@ export type ClientMessages = ToolsMessages & {
 		range30d: string;
 		range24h: string;
 		targets: Record<
-			"workers" | "kv" | "assets" | "phira",
+			"workers" | "kv" | "assets" | "phira" | "suonasi",
 			{ name: string; blurb: string }
 		>;
 		states: Record<"up" | "degraded" | "down" | "unknown", string>;
@@ -311,6 +311,7 @@ export type ClientMessages = ToolsMessages & {
 		offlinePreparing: string;
 		offlineLoading: string;
 		offlineFailed: string;
+		offlineSaved: string;
 		offlineEmpty: string;
 		offlineNoMatch: string;
 		offlineCount: string;
@@ -337,7 +338,7 @@ export type ClientMessages = ToolsMessages & {
 		profileLink: string;
 		openProfile: string;
 		unbind: string;
-		unbindConfirm: string;
+		unbindWarning: string;
 		unbindQuestion: string;
 		unbindHold: string;
 		unbindYes: string;
@@ -370,6 +371,7 @@ export type ClientMessages = ToolsMessages & {
 		refreshing: string;
 		refreshFailed: string;
 		unavailableTitle: string;
+		savedTable: string;
 		syncTitle: string;
 		syncPhaseCatalog: string;
 		syncPhaseScanning: string;
@@ -1479,6 +1481,11 @@ export const en: ClientMessages = {
 				name: "Multiplayer server",
 				blurb: "PhiBot's own Phira multiplayer server.",
 			},
+			suonasi: {
+				name: "Suonasi API",
+				blurb:
+					"The outside service that provides Phira community ratings and offline charts.",
+			},
 		},
 		states: {
 			up: "Operational",
@@ -1715,6 +1722,8 @@ export const en: ClientMessages = {
 		offlinePreparing: "Preparing…",
 		offlineLoading: "Loading community offline charts…",
 		offlineFailed: "Couldn't load the community offline chart list right now.",
+		offlineSaved:
+			"Suonasi isn't responding right now, so this list is from {time}. Some downloads may not work until it's back.",
 		offlineEmpty: "No downloadable offline charts are available right now.",
 		offlineNoMatch: "No offline charts match that filter.",
 		offlineCount: "{n} charts",
@@ -1742,8 +1751,8 @@ export const en: ClientMessages = {
 		profileLink: "Phira #{id}",
 		openProfile: "Open on Phira",
 		unbind: "Unbind Phira",
-		unbindConfirm:
-			"Unbind your Phira account? Your Phigros save stays untouched.",
+		unbindWarning:
+			"This also deletes your Phira score history and any community scores you entered by hand.",
 		unbindQuestion: "Unbind Phira?",
 		unbindHold: "Hold to unbind",
 		unbindYes: "Unbind",
@@ -1778,6 +1787,8 @@ export const en: ClientMessages = {
 		refreshing: "Refreshing…",
 		refreshFailed: "Could not refresh Phira community scores.",
 		unavailableTitle: "Community rating table unavailable",
+		savedTable:
+			"Suonasi isn't responding right now, so these cards use the rating table from {time}.",
 		syncTitle: "Syncing Phira community scores",
 		syncPhaseCatalog: "Loading Suonasi community rating table…",
 		syncPhaseScanning:

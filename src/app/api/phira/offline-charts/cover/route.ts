@@ -36,7 +36,7 @@ export async function GET(request: Request) {
 	}
 	const catalog = await fetchSuonasiCatalog().catch(() => null);
 	const chart = catalog?.charts.find((c) => c.id === id && c.isOffline);
-	if (!chart?.coverUrl || !suonasiOfflineCoverKey(chart.coverUrl)) {
+	if (!catalog || !chart?.coverUrl || !suonasiOfflineCoverKey(chart.coverUrl)) {
 		return new Response("Not Found", { status: 404 });
 	}
 	const legacyStem = suonasiLegacyCoverStem(chart.coverUrl);
@@ -68,7 +68,10 @@ export async function GET(request: Request) {
 			});
 		}
 	}
-	const img = await fetchSuonasiOfflineCover(chart.coverUrl, { awaitR2: true });
+	const img = await fetchSuonasiOfflineCover(chart.coverUrl, {
+		awaitR2: true,
+		cachedOnly: catalog.stale,
+	});
 	if (!img) {
 		return new Response("Not Found", { status: 404 });
 	}

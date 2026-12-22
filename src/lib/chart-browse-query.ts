@@ -9,14 +9,7 @@ export const NOTE_SORT_KEYS: readonly NoteSortKey[] = [
 ];
 
 export type SortKey =
-	| "c"
-	| "title"
-	| "notes"
-	| "nps"
-	| "bpm"
-	| "length"
-	| "acc"
-	| NoteSortKey;
+	"c" | "title" | "notes" | "nps" | "bpm" | "length" | "acc" | NoteSortKey;
 
 export function isNoteSortKey(key: SortKey): key is NoteSortKey {
 	return (NOTE_SORT_KEYS as readonly string[]).includes(key);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer, type ServerResponse } from "node:http";
 import test from "node:test";
 import type { KvStore } from "./kv";
 import type { PhiraR2Store } from "./phira-r2-cache";
@@ -56,8 +57,61 @@ const TEST_ENV = {
 	SUONASI_API_URL: "https://suonasi.test",
 };
 
+const CATALOG_KEY = "phi:suonasiCatalog:v1";
+const HOUR = 60 * 60 * 1000;
+
 function futureIso(ms: number) {
 	return new Date(Date.now() + ms).toISOString();
+}
+
+function savedCatalog(ageMs: number) {
+	return {
+		revision: 116,
+		version: "v1.10.1",
+		total: 1,
+		charts: [
+			{
+				id: "10437",
+				name: "End Time",
+				difficulty: 17.5,
+				badge: "AT Lv.16",
+				coverUrl: null,
+				onlineChartId: 10437,
+				isOffline: false,
+				updatedAt: "2026-10-18T18:05:15+08:00",
+			},
+		],
+		fetchedAt: futureIso(-ageMs),
+	};
+}
+
+function catalogPage(revision: number, count = 1) {
+	return {
+		items: [
+			{
+				id: "10437",
+				name: "End Time",
+				difficulty: 17.6,
+				badge: "AT Lv.16",
+				cover_url: null,
+				updated_at: "2026-12-22T00:00:00+08:00",
+			},
+		].slice(0, count),
+		next_cursor: null,
+		revision,
+		total: count,
+		version: "v1.11.0",
+	};
+}
+
+function storedToken() {
+	return JSON.stringify({
+		botId: TEST_ENV.SUONASI_BOT_ID,
+		accessToken: "skbot_tok",
+		expiresAtMs: Date.now() + HOUR,
+		renewalToken: "skbr_tok",
+		renewalExpiresAtMs: Date.now() + 24 * HOUR,
+	});
 }
 
 test("Suonasi auth caches token in KV, renews when expiring, and falls back to master secret", async () => {
@@ -326,6 +380,17 @@ test("fetchSuonasiOfflineCover validates magic bytes and caches in R2", async ()
 	);
 	assert.ok(second);
 	assert.equal(coverCalls, 1);
+
+	const uncached = "/api/bot/v1/offline-charts/-66/cover";
+	const skip = { fetchFn, store, r2, env: TEST_ENV, cachedOnly: true };
+	assert.equal(await fetchSuonasiOfflineCover(uncached, skip), undefined);
+	assert.ok(
+		await fetchSuonasiOfflineCover(
+			"/api/bot/v1/offline-charts/-50/cover",
+			skip,
+		),
+	);
+	assert.equal(coverCalls, 1);
 });
 
 test("fetchSuonasiOfflineCover serves legacy IPA covers straight from R2", async () => {
@@ -351,4 +416,181 @@ test("fetchSuonasiOfflineCover serves legacy IPA covers straight from R2", async
 	assert.equal(got.mime, "image/webp");
 	assert.equal(got.r2Key, key);
 	assert.equal(networkCalls, 0);
+});
+
+test("a saved catalog is used as is for an hour, then kept when Suonasi fails", async () => {
+	resetSuonasiCacheForTest();
+	const store = memStore();
+	await store.set("phi:suonasiBotToken:v1", storedToken());
+	let calls = 0;
+	const fetchFn: typeof fetch = async () => {
+		calls += 1;
+		return new Response("<!DOCTYPE html>", { status: 504 });
+	};
+	const opts = { fetchFn, store, env: TEST_ENV };
+
+	await store.set(CATALOG_KEY, JSON.stringify(savedCatalog(0.9 * HOUR)));
+	assert.equal((await fetchSuonasiCatalog(opts)).stale, undefined);
+	assert.equal(calls, 0);
+
+	const old = savedCatalog(30 * HOUR);
+	await store.set(CATALOG_KEY, JSON.stringify(old));
+	const kept = await fetchSuonasiCatalog(opts);
+	assert.ok(calls > 0);
+	assert.deepEqual(kept, { ...old, stale: true });
+	assert.deepEqual(JSON.parse((await store.get(CATALOG_KEY)) ?? ""), old);
+
+	assert.equal(
+		(await fetchSuonasiCatalog({ ...opts, force: true })).stale,
+		true,
+	);
+});
+
+test("a slow Suonasi does not hold up the page, and its late answer is saved for 30 days", async () => {
+	resetSuonasiCacheForTest();
+	const base = memStore();
+	const ttls: (number | undefined)[] = [];
+	let written = () => {};
+	const store: KvStore = {
+		...base,
+		async set(key, value, opts) {
+			const done = await base.set(key, value, opts);
+			if (key === CATALOG_KEY) {
+				ttls.push(opts?.ttlMs);
+				written();
+			}
+			return done;
+		},
+	};
+	await base.set("phi:suonasiBotToken:v1", storedToken());
+	await base.set(CATALOG_KEY, JSON.stringify(savedCatalog(2 * HOUR)));
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	const saved = new Promise<void>((resolve) => {
+		written = resolve;
+	});
+	const fetchFn: typeof fetch = async () => {
+		await held;
+		return Response.json(catalogPage(117));
+	};
+	const opts = { fetchFn, store, env: TEST_ENV };
+
+	const kept = await fetchSuonasiCatalog({ ...opts, waitMs: 20 });
+	assert.equal(kept.revision, 116);
+	assert.equal(kept.stale, true);
+
+	answer();
+	await saved;
+	const fresh = await fetchSuonasiCatalog(opts);
+	assert.equal(fresh.revision, 117);
+	assert.equal(fresh.stale, undefined);
+	assert.deepEqual(ttls, [30 * 24 * HOUR]);
+});
+
+test("without a saved catalog a failure is an error, and an empty answer never replaces a saved one", async () => {
+	resetSuonasiCacheForTest();
+	const store = memStore();
+	await store.set("phi:suonasiBotToken:v1", storedToken());
+	const failing = {
+		fetchFn: (async () => new Response("", { status: 504 })) as typeof fetch,
+		store,
+		env: TEST_ENV,
+	};
+	await assert.rejects(fetchSuonasiCatalog(failing), {
+		name: "SuonasiApiError",
+		code: "unavailable",
+	});
+	await assert.rejects(
+		fetchSuonasiCatalog({
+			...failing,
+			fetchFn: () => new Promise<Response>(() => {}),
+			waitMs: 20,
+		}),
+		{ name: "SuonasiApiError", code: "unavailable" },
+	);
+
+	const old = savedCatalog(2 * HOUR);
+	await store.set(CATALOG_KEY, JSON.stringify(old));
+	const kept = await fetchSuonasiCatalog({
+		...failing,
+		fetchFn: async () => Response.json(catalogPage(118, 0)),
+	});
+	assert.equal(kept.stale, true);
+	assert.deepEqual(JSON.parse((await store.get(CATALOG_KEY)) ?? ""), old);
+});
+
+test("while Suonasi is down a server asks again every few minutes, not on every page", async (t) => {
+	resetSuonasiCacheForTest();
+	const store = memStore();
+	const g = globalThis as Record<string, unknown>;
+	const prevHost = Object.getOwnPropertyDescriptor(g, "__phiDataHost");
+	g.__phiDataHost = Promise.resolve({ store });
+	const prevEnv = { ...process.env };
+
+	let requests = 0;
+	let reply: (res: ServerResponse) => void = () => {};
+	const down = (res: ServerResponse) => {
+		res.statusCode = 504;
+		res.end("<!DOCTYPE html>");
+	};
+	const server = createServer((_req, res) => {
+		requests += 1;
+		reply(res);
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as { port: number };
+	Object.assign(process.env, TEST_ENV, {
+		SUONASI_API_URL: `http://127.0.0.1:${port}`,
+	});
+
+	try {
+		const start = Date.now();
+		t.mock.timers.enable({ apis: ["Date"], now: start });
+		await store.set("phi:suonasiBotToken:v1", storedToken());
+
+		reply = down;
+		await assert.rejects(fetchSuonasiCatalog(), { code: "unavailable" });
+		const first = requests;
+		assert.ok(first > 0);
+		await assert.rejects(fetchSuonasiCatalog(), { code: "unavailable" });
+		assert.equal(requests, first);
+
+		t.mock.timers.setTime(start + 2 * 60_000);
+		await store.set(CATALOG_KEY, JSON.stringify(savedCatalog(2 * HOUR)));
+		assert.equal((await fetchSuonasiCatalog()).stale, true);
+		const second = requests;
+		assert.ok(second > first);
+		assert.equal((await fetchSuonasiCatalog()).stale, true);
+		assert.equal(requests, second);
+
+		t.mock.timers.setTime(start + 8 * 60_000);
+		const waiting = new Promise<ServerResponse>((resolve) => {
+			reply = resolve;
+		});
+		const began = performance.now();
+		assert.equal((await fetchSuonasiCatalog()).stale, true);
+		assert.ok(performance.now() - began < 1_000);
+
+		const back = await waiting;
+		back.setHeader("Content-Type", "application/json");
+		back.end(JSON.stringify(catalogPage(119)));
+		for (let i = 0; i < 200; i++) {
+			if ((await fetchSuonasiCatalog()).revision === 119) break;
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		}
+		const recovered = await fetchSuonasiCatalog();
+		assert.equal(recovered.revision, 119);
+		assert.equal(recovered.stale, undefined);
+		assert.equal(requests, second + 1);
+	} finally {
+		t.mock.timers.reset();
+		process.env = prevEnv;
+		if (prevHost) Object.defineProperty(g, "__phiDataHost", prevHost);
+		else delete g.__phiDataHost;
+		server.closeAllConnections();
+		await new Promise((resolve) => server.close(resolve));
+		resetSuonasiCacheForTest();
+	}
 });

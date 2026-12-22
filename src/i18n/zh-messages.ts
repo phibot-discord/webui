@@ -186,6 +186,10 @@ export const zh: ClientMessages = {
 				name: "多人游戏服务器",
 				blurb: "PhiBot 自己运行的 Phira 多人游戏服务器",
 			},
+			suonasi: {
+				name: "Suonasi API",
+				blurb: "提供 Phira 社区定数和离线谱的外部服务",
+			},
 		},
 		states: {
 			up: "正常",
@@ -417,6 +421,8 @@ export const zh: ClientMessages = {
 		offlinePreparing: "正在准备…",
 		offlineLoading: "正在加载社区离线谱…",
 		offlineFailed: "暂时无法加载社区离线谱列表。",
+		offlineSaved:
+			"Suonasi 暂时没有响应，这份列表保存于 {time}。在它恢复之前，部分谱面可能无法下载。",
 		offlineEmpty: "当前没有可下载的社区离线谱。",
 		offlineNoMatch: "没有匹配的离线谱面。",
 		offlineCount: "{n} 张谱面",
@@ -444,7 +450,7 @@ export const zh: ClientMessages = {
 		profileLink: "Phira #{id}",
 		openProfile: "在 Phira 查看主页",
 		unbind: "解绑 Phira",
-		unbindConfirm: "确定解绑 Phira 账号？你的 Phigros 存档不会受影响。",
+		unbindWarning: "你的 Phira 成绩历史和手动录入的社区成绩也会一并删除。",
 		unbindQuestion: "解绑 Phira？",
 		unbindHold: "按住解绑",
 		unbindYes: "解绑",
@@ -478,6 +484,8 @@ export const zh: ClientMessages = {
 		refreshing: "刷新中…",
 		refreshFailed: "刷新 Phira 社区定数成绩失败。",
 		unavailableTitle: "暂时无法读取社区定数表",
+		savedTable:
+			"Suonasi 暂时没有响应，这里的卡片使用的是 {time} 保存的定数表。",
 		syncTitle: "正在同步 Phira 社区定数成绩",
 		syncPhaseCatalog: "正在加载 Suonasi 社区定数表…",
 		syncPhaseScanning:

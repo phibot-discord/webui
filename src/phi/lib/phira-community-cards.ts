@@ -298,7 +298,10 @@ export async function buildPhiraCommunityB19Card(
 
 	const [phiraImgs, offlineImgs] = await Promise.all([
 		prefetchPhiraImages(phiraImgReqs, { ref: true }),
-		prefetchSuonasiOfflineCovers(offlineCoverUrls, { ref: true }),
+		prefetchSuonasiOfflineCovers(offlineCoverUrls, {
+			ref: true,
+			cachedOnly: suonasiCatalog.stale,
+		}),
 	]);
 	const imagesFailed =
 		phiraImgs.transientFailed + offlineImgs.transientFailed + metaFailed;

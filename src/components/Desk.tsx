@@ -3,35 +3,10 @@
 import type { ReactNode } from "react";
 import Link from "@/components/LocaleLink";
 import { RefreshButton } from "@/components/RefreshButton";
-import { useHydrated } from "@/components/Tool";
+import { SyncTime } from "@/components/SyncTime";
 import { UnbindButton } from "@/components/UnbindButton";
-import { localeTag } from "@/i18n/config";
-import { formatDateTime } from "@/i18n/datetime";
 import { useI18n } from "@/i18n/provider";
 import type { SaveSource } from "@/phi/lib/cloud-sync";
-
-export function SyncTime({ iso }: { iso: string }) {
-	const { locale, m } = useI18n();
-	const client = useHydrated();
-	const d = new Date(iso);
-	if (!Number.isFinite(d.getTime())) return <>{iso}</>;
-	if (!client) {
-		return (
-			<time dateTime={iso} title="UTC+8">
-				{formatDateTime(iso, locale)}
-			</time>
-		);
-	}
-	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	return (
-		<time dateTime={iso} title={m.me.timeZone.replaceAll("{zone}", zone)}>
-			{d.toLocaleString(localeTag(locale), {
-				dateStyle: "medium",
-				timeStyle: "short",
-			})}
-		</time>
-	);
-}
 
 export function Desk({
 	title,
@@ -53,7 +28,7 @@ export function Desk({
 	badge?: ReactNode;
 	switcher?: ReactNode;
 	publicHint?: boolean;
-	note?: string;
+	note?: ReactNode;
 	tools?: ReactNode;
 	nav?: ReactNode;
 	children?: ReactNode;

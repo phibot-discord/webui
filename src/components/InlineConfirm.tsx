@@ -17,11 +17,7 @@ import { Trash } from "@/components/icons";
 export type InlineConfirmTone = "destructive" | "default";
 export type InlineConfirmSize = "sm" | "md" | "lg";
 export type InlineConfirmStage =
-	| "rest"
-	| "asking"
-	| "working"
-	| "done"
-	| "undoing";
+	"rest" | "asking" | "working" | "done" | "undoing";
 export type MisclickReason = "appeared" | "moved" | "fast";
 
 export interface InlineConfirmProps

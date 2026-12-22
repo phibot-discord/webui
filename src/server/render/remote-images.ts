@@ -32,20 +32,7 @@ export function isEmojiImageUrl(src: unknown): src is string {
 	return typeof src === "string" && src.startsWith(EMOJI_URL_PREFIX);
 }
 
-function startsWith(bytes: Uint8Array, sig: number[], at = 0) {
-	return sig.every((v, i) => bytes[at + i] === v);
-}
-
-export function looksLikeImage(bytes: Uint8Array): boolean {
-	if (!bytes.byteLength) return false;
-	if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47])) return true;
-	if (startsWith(bytes, [0xff, 0xd8, 0xff])) return true;
-	if (startsWith(bytes, [0x47, 0x49, 0x46, 0x38])) return true;
-	if (
-		startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
-		startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
-	)
-		return true;
+export function looksLikeSvg(bytes: Uint8Array): boolean {
 	const text = new TextDecoder().decode(bytes).trim();
 	return (
 		/^<(svg[\s>]|\?xml|!--)/i.test(text) &&
@@ -129,7 +116,7 @@ export function remoteImageBytes(
 		failed: false,
 		size: 0,
 		bytes: fetchOne(url).then(
-			(bytes) => (bytes && looksLikeImage(bytes) ? bytes : undefined),
+			(bytes) => (bytes && looksLikeSvg(bytes) ? bytes : undefined),
 			() => undefined,
 		),
 	};
@@ -147,22 +134,6 @@ export function remoteImageBytes(
 	cache.set(url, entry);
 	trim();
 	return entry.bytes;
-}
-
-export function markRemoteImagesFailed(
-	urls: Iterable<string>,
-	now = Date.now(),
-) {
-	for (const url of urls) {
-		remove(url);
-		cache.set(url, {
-			at: now,
-			failed: true,
-			size: 0,
-			bytes: Promise.resolve(undefined),
-		});
-	}
-	trim();
 }
 
 export function clearRemoteImageCache() {
@@ -191,7 +162,7 @@ export function remoteImageUrls(node: Node): string[] {
 	return [...out];
 }
 
-export function dropRemoteImages(node: Node, gone: Set<string>): Node {
+function dropRemoteImages(node: Node, gone: Set<string>): Node {
 	if (node.type !== "container" || !node.children) return node;
 	return {
 		...node,

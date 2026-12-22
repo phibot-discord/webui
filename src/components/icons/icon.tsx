@@ -1,12 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 
 export type IconWeight =
-	| "thin"
-	| "light"
-	| "regular"
-	| "bold"
-	| "fill"
-	| "duotone";
+	"thin" | "light" | "regular" | "bold" | "fill" | "duotone";
 
 type IconProps = ComponentPropsWithRef<"svg"> & {
 	size?: number | string;

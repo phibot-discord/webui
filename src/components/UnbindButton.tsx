@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { InlineConfirm } from "@/components/InlineConfirm";
+import { Announce } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { persistCardReload } from "@/lib/save-refresh";
 
@@ -48,7 +49,9 @@ export function UnbindButton({
 					done: m.bind.unbindDone,
 					failed: m.bind.unbindFailed,
 				};
+	const warning = phira ? m.phiraAccount.unbindWarning : undefined;
 	const router = useRouter();
+	const [asking, setAsking] = useState(false);
 	const [waiting, setWaiting] = useState(false);
 	const [refreshing, startRefresh] = useTransition();
 	const [error, setError] = useState<string>();
@@ -111,6 +114,7 @@ export function UnbindButton({
 			className={inline ? "menu-ic-danger" : undefined}
 			onConfirm={unbind}
 			onStageChange={(next, prev) => {
+				setAsking(next === "asking" || next === "working");
 				if (next === "rest" || (prev === "rest" && next === "asking")) {
 					setError(undefined);
 				}
@@ -118,10 +122,16 @@ export function UnbindButton({
 		/>
 	);
 
+	const announced = warning ? (
+		<Announce>{asking ? warning : null}</Announce>
+	) : null;
+
 	if (inline) {
 		return (
 			<div className="menu-item">
 				{control}
+				{warning ? <p className="menu-hint">{warning}</p> : null}
+				{announced}
 				{error ? (
 					<p className="field-error unbind-wrap-error" role="alert">
 						{error}
@@ -134,6 +144,10 @@ export function UnbindButton({
 	return (
 		<div className="unbind-wrap">
 			{control}
+			{warning && asking ? (
+				<p className="menu-hint unbind-wrap-warning">{warning}</p>
+			) : null}
+			{announced}
 			{error ? (
 				<p className="field-error unbind-wrap-error" role="alert">
 					{error}

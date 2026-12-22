@@ -37,12 +37,7 @@ import {
 } from "./paint-budget";
 import { fitPaintImages } from "./paint-images";
 import { PaintMemo, paintKey } from "./paint-memo";
-import {
-	dropRemoteImages,
-	markRemoteImagesFailed,
-	mayHaveEmoji,
-	withRemoteImages,
-} from "./remote-images";
+import { mayHaveEmoji, withRemoteImages } from "./remote-images";
 
 const RENDERER_CACHE_BYTES = 160 * 1024 * 1024;
 const GLYPH_CACHE_BYTES = 32 * 1024 * 1024;
@@ -509,27 +504,10 @@ export class RenderEngine {
 				};
 			}, signal);
 
-		let painted: Awaited<ReturnType<typeof paintLocked>>;
-		try {
-			painted = await paintLocked(renderSource, [...local, ...remote.images]);
-		} catch (err) {
-			if (signal?.aborted || !remote.images.length || !("node" in remote))
-				throw err;
-			const broken = await renderLock.run(
-				() => undecodableImages(renderer, remote.images, signal),
-				signal,
-			);
-			if (!broken.length) throw err;
-			logger.warn(
-				`card ${id}: dropped undecodable remote images ${broken.join(", ")}`,
-			);
-			markRemoteImagesFailed(broken);
-			const gone = new Set(broken);
-			painted = await paintLocked(dropRemoteImages(remote.node, gone), [
-				...local,
-				...remote.images.filter((i) => !gone.has(i.src)),
-			]);
-		}
+		const painted = await paintLocked(renderSource, [
+			...local,
+			...remote.images,
+		]);
 		signal?.throwIfAborted();
 		const { ratio, measureMs, rasterMs, useNative } = painted;
 		height = painted.height;
@@ -639,32 +617,6 @@ export class RenderEngine {
 		this.fontsReady = undefined;
 		this.fontQueue = [...this.fonts];
 	}
-}
-
-async function undecodableImages(
-	renderer: Renderer,
-	images: ImageSource[],
-	signal?: AbortSignal,
-): Promise<string[]> {
-	const out: string[] = [];
-	for (const image of images) {
-		signal?.throwIfAborted();
-		try {
-			await renderer.render(
-				{ type: "image", src: image.src, width: 1, height: 1 },
-				{
-					width: 1,
-					height: 1,
-					format: "raw",
-					images: [{ ...image, cache: "none" }],
-					signal,
-				},
-			);
-		} catch {
-			out.push(image.src);
-		}
-	}
-	return out;
 }
 
 type PixmapSize = { width: number; height: number };

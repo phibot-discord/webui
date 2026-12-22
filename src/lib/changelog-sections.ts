@@ -2,6 +2,37 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-22",
+		sections: [
+			{
+				heading: {
+					en: "Phira Community",
+					zh: "Phira 社区定数",
+					ja: "Phira コミュニティ定数",
+				},
+				items: [
+					{
+						en: "Community cards and the offline chart list now keep working when Suonasi, the outside service they come from, stops responding. They use the last copy PhiBot saved, and the page tells you when that was.",
+						zh: "社区定数卡片和离线谱列表的数据来自外部服务 Suonasi。现在它没有响应时也能继续使用：页面会改用 PhiBot 上次保存的数据，并注明保存时间。",
+						ja: "コミュニティ定数カードとオフライン譜面の一覧は、外部サービスの Suonasi のデータを使っています。Suonasi が応答しないときも、PhiBot が最後に保存したデータで表示し、その日時を示すようになりました。",
+						href: "/me/phira-community/b30",
+					},
+					{
+						en: "When Suonasi is slow to answer, these pages wait about 5 seconds and then show the saved copy. Before, they could take 20 seconds and end in an error.",
+						zh: "Suonasi 响应缓慢时，页面等待约 5 秒后就会显示已保存的数据。以前可能要等 20 秒，最后还会报错。",
+						ja: "Suonasi の応答が遅いときは、5 秒ほど待ってから保存済みのデータを表示します。これまでは 20 秒かかったうえにエラーになることがありました。",
+					},
+					{
+						en: "Unbinding Phira now tells you first that your Phira score history and the community scores you entered by hand are deleted too.",
+						zh: "解绑 Phira 前，现在会先说明你的 Phira 成绩历史和手动录入的社区成绩也会一并删除。",
+						ja: "Phira の連携を解除する前に、Phira のスコア履歴と手動入力したコミュニティスコアも削除されることを表示するようになりました。",
+						href: "/account",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-21",
 		sections: [
 			{

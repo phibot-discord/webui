@@ -223,6 +223,11 @@ export const ja: ClientMessages = {
 				name: "マルチプレイサーバー",
 				blurb: "PhiBot 独自の Phira マルチプレイサーバー。",
 			},
+			suonasi: {
+				name: "Suonasi API",
+				blurb:
+					"Phira のコミュニティ定数とオフライン譜面を提供する外部サービス。",
+			},
 		},
 		states: {
 			up: "正常",
@@ -462,6 +467,8 @@ export const ja: ClientMessages = {
 		offlinePreparing: "準備中…",
 		offlineLoading: "コミュニティオフライン譜面を読み込み中…",
 		offlineFailed: "コミュニティオフライン譜面一覧を読み込めませんでした。",
+		offlineSaved:
+			"Suonasi が現在応答していないため、{time} 時点の一覧を表示しています。復旧するまで、一部の譜面はダウンロードできないことがあります。",
 		offlineEmpty: "現在ダウンロード可能なオフライン譜面はありません。",
 		offlineNoMatch: "一致するオフライン譜面がありません。",
 		offlineCount: "{n} 譜面",
@@ -490,8 +497,8 @@ export const ja: ClientMessages = {
 		profileLink: "Phira #{id}",
 		openProfile: "Phira で開く",
 		unbind: "Phira の連携を解除",
-		unbindConfirm:
-			"Phira アカウントの連携を解除しますか？Phigros のセーブデータには影響しません。",
+		unbindWarning:
+			"Phira のスコア履歴と、手動入力したコミュニティスコアも削除されます。",
 		unbindQuestion: "Phira を解除？",
 		unbindHold: "長押しで解除",
 		unbindYes: "解除",
@@ -526,6 +533,8 @@ export const ja: ClientMessages = {
 		refreshing: "更新中…",
 		refreshFailed: "Phira コミュニティ定数のスコアを更新できませんでした。",
 		unavailableTitle: "コミュニティ定数表を読み込めません",
+		savedTable:
+			"Suonasi が現在応答していないため、{time} 時点の定数表でカードを表示しています。",
 		syncTitle: "Phira コミュニティ譜面のスコアを同期中",
 		syncPhaseCatalog: "Suonasi コミュニティ定数表を読み込み中…",
 		syncPhaseScanning:

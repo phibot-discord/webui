@@ -56,7 +56,8 @@ export function sanitizeErrorDetail(raw: string): string | undefined {
 		.split(/\r?\n/, 1)[0]
 		?.replace(/https?:\/\/\S+/gi, "[redacted-url]")
 		.trim()
-		.slice(0, 160);
+		.slice(0, 160)
+		.replace(/[\s:,"'(]*<[!/a-z].*$/i, "");
 	return cleaned || undefined;
 }
 

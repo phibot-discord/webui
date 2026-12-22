@@ -28,9 +28,7 @@ const SOLO =
 	/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u;
 
 export type TextQuery =
-	| { kind: "ok"; q: string }
-	| { kind: "short" }
-	| { kind: "long" };
+	{ kind: "ok"; q: string } | { kind: "short" } | { kind: "long" };
 
 export function textQuery(raw: string | null | undefined): TextQuery {
 	const q = (raw ?? "").replace(/\s+/g, " ").trim();

@@ -1,4 +1,10 @@
-export const STATUS_TARGETS = ["workers", "kv", "assets", "phira"] as const;
+export const STATUS_TARGETS = [
+	"workers",
+	"kv",
+	"assets",
+	"phira",
+	"suonasi",
+] as const;
 type StatusTargetId = (typeof STATUS_TARGETS)[number];
 export type StatusState = "up" | "degraded" | "down" | "unknown";
 

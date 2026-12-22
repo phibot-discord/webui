@@ -246,3 +246,187 @@ test("listSuonasiOfflinePacks and resolveSuonasiOfflinePack mirror packs into R2
 	assert.equal(missing.ok, false);
 	if (!missing.ok) assert.equal(missing.status, 404);
 });
+
+const MINUTE = 60_000;
+const iso = (agoMs: number) => new Date(Date.now() - agoMs).toISOString();
+
+function packItem(id: string, updatedAt: string, name = `Saved ${id}`) {
+	return {
+		id,
+		number: -Number(id),
+		name,
+		difficulty: 18,
+		badge: "AT Lv.18",
+		rank: "AT" as const,
+		filename: `${name}.zip`,
+		size: 1_000,
+		hasCover: false,
+		downloadPath: `/api/bot/v1/offline-charts/${id}/download`,
+		coverPath: null,
+		updatedAt,
+	};
+}
+
+async function offlineStore(opts: {
+	ids: string[];
+	catalogAge: number;
+	list?: { age: number; items: ReturnType<typeof packItem>[] };
+}) {
+	const store = memStore();
+	await store.set(
+		"phi:suonasiBotToken:v1",
+		JSON.stringify({
+			botId: TEST_ENV.SUONASI_BOT_ID,
+			accessToken: "skbot_tok",
+			expiresAtMs: Date.now() + 60 * MINUTE,
+			renewalToken: "skbr_tok",
+			renewalExpiresAtMs: Date.now() + 600 * MINUTE,
+		}),
+	);
+	await store.set(
+		"phi:suonasiCatalog:v1",
+		JSON.stringify({
+			revision: 116,
+			version: "v1.10.1",
+			total: opts.ids.length,
+			charts: opts.ids.map((id) => ({
+				id,
+				name: `Chart ${id}`,
+				difficulty: 18,
+				badge: "AT Lv.18",
+				coverUrl: `/api/bot/v1/offline-charts/${id}/cover`,
+				onlineChartId: null,
+				isOffline: true,
+				updatedAt: "2026-12-01T00:00:00Z",
+			})),
+			fetchedAt: iso(opts.catalogAge),
+		}),
+	);
+	if (opts.list) {
+		await store.set(
+			"phi:suonasiOfflineList:v1",
+			JSON.stringify({
+				version: "v1.10.1",
+				revision: 116,
+				charts: opts.list.items,
+				fetchedAt: iso(opts.list.age),
+			}),
+		);
+	}
+	return store;
+}
+
+function offlineApi(failing: (id: string) => boolean) {
+	const asked: string[] = [];
+	const fetchFn: typeof fetch = async (input) => {
+		const url = new URL(String(input));
+		const id = /offline-charts\/(-\d+)$/.exec(url.pathname)?.[1];
+		if (!id) return new Response("<!DOCTYPE html>", { status: 504 });
+		asked.push(id);
+		if (failing(id)) return new Response("/_guard/html.js", { status: 456 });
+		return Response.json({
+			chart: {
+				id,
+				name: `Fresh ${id}`,
+				difficulty: 18,
+				badge: "AT Lv.18",
+				cover_url: `/api/bot/v1/offline-charts/${id}/cover`,
+				updated_at: "2026-12-01T00:00:00Z",
+			},
+			number: 1,
+			filename: `Fresh ${id}.zip`,
+			size: 2_000,
+			download_url: `/api/bot/v1/offline-charts/${id}/download`,
+			cover_url: `/api/bot/v1/offline-charts/${id}/cover`,
+		});
+	};
+	return { asked, fetchFn };
+}
+
+test("while Suonasi is down the saved offline list is served, dated, and mirrored packs still download", async () => {
+	resetSuonasiCacheForTest();
+	resetSuonasiOfflinePacksForTest();
+	const item = packItem("-66", "2026-12-01T00:00:00Z");
+	const store = await offlineStore({
+		ids: ["-66"],
+		catalogAge: 90 * MINUTE,
+		list: { age: 90 * MINUTE, items: [item] },
+	});
+	const api = offlineApi(() => true);
+	const opts = { store, fetchFn: api.fetchFn, env: TEST_ENV };
+
+	const list = await listSuonasiOfflinePacks(opts);
+	assert.equal(list.stale, true);
+	assert.deepEqual(list.charts, [item]);
+	assert.deepEqual(api.asked, []);
+
+	const r2: OfflinePackR2Ops = {
+		writable: true,
+		publicUrl: (key) => `https://cdn.phibot.dev/${key}`,
+		head: async () => true,
+		put: async () => {},
+	};
+	const pack = await resolveSuonasiOfflinePack("-66", { ...opts, r2 });
+	assert.equal(pack.ok, true);
+
+	const none = await offlineStore({ ids: ["-66"], catalogAge: 90 * MINUTE });
+	await assert.rejects(listSuonasiOfflinePacks({ ...opts, store: none }), {
+		code: "unavailable",
+	});
+	assert.deepEqual(api.asked, []);
+});
+
+test("a chart Suonasi would not describe is filled in from the saved offline list", async () => {
+	resetSuonasiCacheForTest();
+	resetSuonasiOfflinePacksForTest();
+	const listKey = "phi:suonasiOfflineList:v1";
+	const names = (list: { charts: { name: string }[] }) =>
+		list.charts.map((c) => c.name).sort();
+	const current = "2026-12-01T00:00:00Z";
+
+	const same = await offlineStore({
+		ids: ["-50", "-66"],
+		catalogAge: MINUTE,
+		list: { age: 20 * MINUTE, items: [packItem("-66", current)] },
+	});
+	const api = offlineApi((id) => id === "-66");
+	const opts = { fetchFn: api.fetchFn, env: TEST_ENV };
+	const full = await listSuonasiOfflinePacks({ ...opts, store: same });
+	assert.deepEqual(names(full), ["Fresh -50", "Saved -66"]);
+	assert.equal(full.stale, undefined);
+	assert.deepEqual(JSON.parse((await same.get(listKey)) ?? ""), full);
+
+	const older = await offlineStore({
+		ids: ["-50", "-66"],
+		catalogAge: MINUTE,
+		list: { age: 20 * MINUTE, items: [packItem("-66", "2026-11-01")] },
+	});
+	const before = await older.get(listKey);
+	const mixed = await listSuonasiOfflinePacks({ ...opts, store: older });
+	assert.deepEqual(names(mixed), ["Fresh -50", "Saved -66"]);
+	assert.equal(await older.get(listKey), before);
+});
+
+test("when every chart fails the offline list gives up early instead of coming back empty", async () => {
+	resetSuonasiCacheForTest();
+	resetSuonasiOfflinePacksForTest();
+	const ids = Array.from({ length: 40 }, (_, i) => String(-100 - i));
+	const api = offlineApi(() => true);
+	const opts = { fetchFn: api.fetchFn, env: TEST_ENV };
+
+	const bare = await offlineStore({ ids, catalogAge: MINUTE });
+	await assert.rejects(listSuonasiOfflinePacks({ ...opts, store: bare }), {
+		code: "unavailable",
+	});
+	assert.ok(api.asked.length <= 11, `${api.asked.length} calls`);
+
+	const items = ids.map((id) => packItem(id, "2026-12-01T00:00:00Z"));
+	const kept = await offlineStore({
+		ids,
+		catalogAge: MINUTE,
+		list: { age: 20 * MINUTE, items },
+	});
+	const list = await listSuonasiOfflinePacks({ ...opts, store: kept });
+	assert.equal(list.charts.length, ids.length);
+	assert.equal(list.stale, undefined);
+});

@@ -30,7 +30,12 @@ export async function GET(request: Request) {
 			hasCover: c.hasCover,
 		}));
 		return Response.json(
-			{ version: list.version, revision: list.revision, charts },
+			{
+				version: list.version,
+				revision: list.revision,
+				charts,
+				...(list.stale ? { savedAt: list.fetchedAt } : {}),
+			},
 			{ headers: { "Cache-Control": CACHE } },
 		);
 	} catch {

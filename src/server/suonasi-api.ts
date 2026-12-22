@@ -12,6 +12,7 @@ import {
 } from "@/lib/phira-community";
 import { kvKey } from "@/phi/lib/const";
 import { evictOldest } from "@/phi/lib/lru";
+import { runInBackground } from "./background";
 import { getDataHost } from "./data-host";
 import type { KvStore } from "./kv";
 import { logger } from "./logger";
@@ -38,6 +39,7 @@ import {
 } from "./phira-r2-cache";
 import { poolAll } from "./pool";
 import { registerMemImage, resetMemImagesForTest } from "./render/mem-images";
+import { withTimeout } from "./render-lock";
 
 const DEFAULT_SUONASI_API = "https://suonasios-api.07210700.xyz";
 const FETCH_TIMEOUT_MS = 20_000;
@@ -46,7 +48,12 @@ const RETRYABLE_STATUS = new Set([502, 503, 504]);
 const ACCESS_REFRESH_BUFFER_MS = 2 * 60 * 1000;
 const RENEWAL_REFRESH_BUFFER_MS = 5 * 60 * 1000;
 const CATALOG_MEM_TTL_MS = 15 * 60 * 1000;
-const CATALOG_KV_TTL_MS = 60 * 60 * 1000;
+const CATALOG_FRESH_MS = 60 * 60 * 1000;
+const CATALOG_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const CATALOG_STALE_MEM_MS = 5 * 60 * 1000;
+const CATALOG_FAILED_MEM_MS = 60 * 1000;
+const CATALOG_WAIT_MS = 5_000;
+const CATALOG_LONG_WAIT_MS = 12_000;
 const COVER_MISSING_TTL_MS = 15 * 60 * 1000;
 const COVER_MISSING_MAX = 1_000;
 const PERMANENT_COVER_MISS = new Set([404, 410]);
@@ -210,6 +217,7 @@ let tokenInflightForce = false;
 
 let memCatalog: { catalog: SuonasiCatalog; expiresAt: number } | null = null;
 let catalogInflight: Promise<SuonasiCatalog> | null = null;
+let catalogFailure: { error: SuonasiApiError; until: number } | null = null;
 
 type CoverOutcome = {
 	img?: {
@@ -245,6 +253,7 @@ export function resetSuonasiCacheForTest() {
 	tokenInflightForce = false;
 	memCatalog = null;
 	catalogInflight = null;
+	catalogFailure = null;
 	coverInflight.clear();
 	missingCovers.clear();
 	resetPhiraR2MemCacheForTest();
@@ -718,6 +727,13 @@ async function loadCatalogFromApi(opts: {
 			if (!cursor) break;
 		}
 		if (conflicted) continue;
+		if (!charts.length) {
+			throw new SuonasiApiError(
+				"unavailable",
+				502,
+				"Suonasi catalog came back empty",
+			);
+		}
 
 		return {
 			revision,
@@ -734,6 +750,15 @@ async function loadCatalogFromApi(opts: {
 	);
 }
 
+async function readSavedCatalog(
+	store: KvStore | undefined,
+): Promise<SuonasiCatalog | null> {
+	const saved = await readKvJson<SuonasiCatalog>(store, suonasiCatalogKey());
+	return saved && Array.isArray(saved.charts) && saved.charts.length > 0
+		? saved
+		: null;
+}
+
 export async function fetchSuonasiCatalog(
 	opts: {
 		force?: boolean;
@@ -741,47 +766,86 @@ export async function fetchSuonasiCatalog(
 		store?: KvStore;
 		base?: string;
 		env?: Record<string, string | undefined>;
+		waitMs?: number;
 	} = {},
 ): Promise<SuonasiCatalog> {
 	const custom = Boolean(opts.fetchFn || opts.store || opts.env);
 	const now = Date.now();
-	if (!custom && !opts.force && memCatalog && memCatalog.expiresAt > now) {
-		return memCatalog.catalog;
+	if (!custom && !opts.force) {
+		if (memCatalog && memCatalog.expiresAt > now) return memCatalog.catalog;
+		if (catalogFailure && catalogFailure.until > now) {
+			throw catalogFailure.error;
+		}
 	}
 	const store = await resolveStore(opts.store, Boolean(opts.fetchFn));
-	if (!opts.force) {
-		const cached = await readKvJson<SuonasiCatalog>(store, suonasiCatalogKey());
-		if (cached && Array.isArray(cached.charts) && cached.charts.length > 0) {
-			const age = now - (Date.parse(cached.fetchedAt) || 0);
-			if (age < CATALOG_KV_TTL_MS) {
-				if (!custom) {
-					memCatalog = {
-						catalog: cached,
-						expiresAt:
-							now + Math.min(CATALOG_MEM_TTL_MS, CATALOG_KV_TTL_MS - age),
-					};
-				}
-				return cached;
+	const saved = await readSavedCatalog(store);
+	if (saved && !opts.force) {
+		const age = now - (Date.parse(saved.fetchedAt) || 0);
+		if (age < CATALOG_FRESH_MS) {
+			if (!custom) {
+				memCatalog = {
+					catalog: saved,
+					expiresAt: now + Math.min(CATALOG_MEM_TTL_MS, CATALOG_FRESH_MS - age),
+				};
 			}
+			return saved;
 		}
 	}
 
-	const fetchAndCache = async () => {
-		const catalog = await loadCatalogFromApi(opts);
+	const refresh = async () => {
+		let catalog: SuonasiCatalog;
+		try {
+			catalog = await loadCatalogFromApi(opts);
+		} catch (err) {
+			logger.warn(
+				`suonasi catalog refresh failed, ${saved ? `keeping the copy from ${saved.fetchedAt}` : "no saved copy"}: ${err instanceof Error ? err.message : err}`,
+			);
+			throw err;
+		}
+		await writeKvJson(store, suonasiCatalogKey(), catalog, CATALOG_KEEP_MS);
 		if (!custom) {
 			memCatalog = { catalog, expiresAt: Date.now() + CATALOG_MEM_TTL_MS };
 		}
-		await writeKvJson(store, suonasiCatalogKey(), catalog, CATALOG_KV_TTL_MS);
 		return catalog;
 	};
 
-	if (custom) return fetchAndCache();
-	if (!catalogInflight) {
-		catalogInflight = fetchAndCache().finally(() => {
+	let job: Promise<SuonasiCatalog>;
+	if (custom) {
+		job = refresh();
+	} else {
+		catalogInflight ??= refresh().finally(() => {
 			catalogInflight = null;
 		});
+		job = catalogInflight;
 	}
-	return catalogInflight;
+
+	const knownDown = !custom && memCatalog?.catalog.stale === true;
+	const patience =
+		opts.force || !saved
+			? CATALOG_LONG_WAIT_MS
+			: knownDown
+				? 0
+				: CATALOG_WAIT_MS;
+	try {
+		return await withTimeout(job, opts.waitMs ?? patience, "Suonasi catalog");
+	} catch (err) {
+		runInBackground(job);
+		if (saved) {
+			const catalog: SuonasiCatalog = { ...saved, stale: true };
+			if (!custom) {
+				memCatalog = { catalog, expiresAt: Date.now() + CATALOG_STALE_MEM_MS };
+			}
+			return catalog;
+		}
+		const error =
+			err instanceof SuonasiApiError
+				? err
+				: new SuonasiApiError("unavailable", 502, errChain(err));
+		if (!custom) {
+			catalogFailure = { error, until: Date.now() + CATALOG_FAILED_MEM_MS };
+		}
+		throw error;
+	}
 }
 
 export async function fetchSuonasiPlayerScores(
@@ -902,6 +966,7 @@ async function fetchSuonasiOfflineCoverOutcome(
 		base?: string;
 		env?: Record<string, string | undefined>;
 		awaitR2?: boolean;
+		cachedOnly?: boolean;
 	} = {},
 ): Promise<CoverOutcome> {
 	const path = suonasiOfflineCoverPath(rawCoverUrl);
@@ -951,6 +1016,7 @@ async function fetchSuonasiOfflineCoverOutcome(
 				};
 			}
 		}
+		if (opts.cachedOnly) return { permanent: false };
 		let res: Response;
 		try {
 			res = await suonasiGetResponse(apiPath, {
@@ -983,7 +1049,7 @@ async function fetchSuonasiOfflineCoverOutcome(
 		return { img: { bytes, ext, mime, r2Key, stored } };
 	};
 
-	if (custom || opts.awaitR2) return load();
+	if (custom || opts.awaitR2 || opts.cachedOnly) return load();
 	let job = coverInflight.get(apiPath);
 	if (!job) {
 		job = load().finally(() => coverInflight.delete(apiPath));
@@ -1001,6 +1067,7 @@ export async function fetchSuonasiOfflineCover(
 		base?: string;
 		env?: Record<string, string | undefined>;
 		awaitR2?: boolean;
+		cachedOnly?: boolean;
 	} = {},
 ): Promise<
 	| {
@@ -1135,6 +1202,7 @@ export async function prefetchSuonasiOfflineCovers(
 	opts: {
 		concurrency?: number;
 		ref?: boolean;
+		cachedOnly?: boolean;
 		fetchFn?: FetchLike;
 		store?: KvStore;
 		r2?: PhiraR2Store;

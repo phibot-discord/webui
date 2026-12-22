@@ -9,6 +9,7 @@ import {
 	WarningCircle,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
+import { TimedText } from "@/components/SyncTime";
 import { SteadyButton } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import { saveBlob } from "@/lib/apk-version";
@@ -87,7 +88,12 @@ export function PhiraOfflinePacks({
 	const aborts = useRef(new Map<string, AbortController>());
 	const [state, setState] = useState<
 		| { status: "loading" }
-		| { status: "ready"; version: string; charts: OfflinePackEntry[] }
+		| {
+				status: "ready";
+				version: string;
+				savedAt?: string;
+				charts: OfflinePackEntry[];
+		  }
 		| { status: "failed" }
 	>({ status: "loading" });
 	const [query, setQuery] = useState("");
@@ -103,11 +109,13 @@ export function PhiraOfflinePacks({
 				}
 				const body = (await res.json()) as {
 					version?: string;
+					savedAt?: string;
 					charts?: OfflinePackEntry[];
 				};
 				setState({
 					status: "ready",
 					version: String(body.version ?? ""),
+					savedAt: body.savedAt,
 					charts: Array.isArray(body.charts) ? body.charts : [],
 				});
 			})
@@ -263,6 +271,11 @@ export function PhiraOfflinePacks({
 					) : null}
 				</div>
 				<p className="phira-offline-desc">{t.offlineBody}</p>
+				{state.status === "ready" && state.savedAt ? (
+					<p className="phira-offline-desc">
+						<TimedText text={t.offlineSaved} iso={state.savedAt} />
+					</p>
+				) : null}
 				<Link
 					className="phira-mp-link"
 					href="/me/phira-community/b30"

@@ -14,7 +14,6 @@ import {
 	inGameCatalog,
 	useChartCatalog,
 } from "@/components/ChartSearch";
-import { SyncTime } from "@/components/Desk";
 import {
 	ArrowCounterClockwise,
 	ArrowsClockwise,
@@ -22,6 +21,7 @@ import {
 	X,
 } from "@/components/icons";
 import Link from "@/components/LocaleLink";
+import { SyncTime } from "@/components/SyncTime";
 import { Announce } from "@/components/Tool";
 import { useI18n } from "@/i18n/provider";
 import {

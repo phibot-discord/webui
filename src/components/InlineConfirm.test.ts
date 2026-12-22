@@ -177,5 +177,9 @@ test("UnbindButton uses InlineConfirm across all scopes, layouts, and locales", 
 		}
 		assert.doesNotMatch(html, /menu-confirm/);
 		assert.doesNotMatch(html, /tool-pop/);
+		assert.equal(
+			html.includes(c.messages.phiraAccount.unbindWarning),
+			c.props.scope === "phira" && c.fullWidth,
+		);
 	}
 });

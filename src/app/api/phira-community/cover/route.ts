@@ -22,10 +22,16 @@ export async function GET(request: Request) {
 		}
 		const catalog = await fetchSuonasiCatalog().catch(() => null);
 		const chart = catalog?.charts.find((c) => c.id === id && c.isOffline);
-		if (!chart?.coverUrl || !suonasiOfflineCoverKey(chart.coverUrl)) {
+		if (
+			!catalog ||
+			!chart?.coverUrl ||
+			!suonasiOfflineCoverKey(chart.coverUrl)
+		) {
 			return new Response("Not Found", { status: 404 });
 		}
-		const img = await fetchSuonasiOfflineCover(chart.coverUrl);
+		const img = await fetchSuonasiOfflineCover(chart.coverUrl, {
+			cachedOnly: catalog.stale,
+		});
 		if (!img) {
 			return new Response("Not Found", { status: 404 });
 		}

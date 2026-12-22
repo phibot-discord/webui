@@ -1390,3 +1390,8 @@ main:has(> .files-skeleton) {
 .unbind-wrap-error {
 	margin: 0;
 }
+
+.unbind-wrap-warning {
+	width: 0;
+	min-width: 100%;
+}

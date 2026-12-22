@@ -7,8 +7,7 @@ import { fromHtml } from "takumi-js/helpers/html";
 import {
 	clearRemoteImageCache,
 	fetchImage,
-	looksLikeImage,
-	markRemoteImagesFailed,
+	looksLikeSvg,
 	mayHaveEmoji,
 	remoteImageBytes,
 	remoteImageCacheSize,
@@ -124,27 +123,23 @@ test("arbitrary remote image URLs are dropped and never fetched", async () => {
 
 const text = (s: string) => new TextEncoder().encode(s);
 
-test("only image bytes count as an image", () => {
-	assert.equal(looksLikeImage(SVG), true);
+test("only a whole SVG counts as an emoji image", () => {
+	assert.equal(looksLikeSvg(SVG), true);
 	assert.equal(
-		looksLikeImage(
+		looksLikeSvg(
 			text(`\uFEFF<?xml version="1.0"?>\n<svg viewBox="0 0 1 1"></svg>\n`),
 		),
 		true,
 	);
-	assert.equal(looksLikeImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), true);
-	assert.equal(looksLikeImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), true);
-	assert.equal(looksLikeImage(text("GIF89a")), true);
-	assert.equal(looksLikeImage(text("RIFF\0\0\0\0WEBPVP8 ")), true);
+	assert.equal(looksLikeSvg(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), false);
+	assert.equal(looksLikeSvg(text("GIF89a")), false);
 	assert.equal(
-		looksLikeImage(
-			text("<!DOCTYPE html><html><body>Bad gateway</body></html>"),
-		),
+		looksLikeSvg(text("<!DOCTYPE html><html><body>Bad gateway</body></html>")),
 		false,
 	);
-	assert.equal(looksLikeImage(text(`<svg width="16"><rect width="16"`)), false);
-	assert.equal(looksLikeImage(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])), false);
-	assert.equal(looksLikeImage(new Uint8Array()), false);
+	assert.equal(looksLikeSvg(text(`<svg width="16"><rect width="16"`)), false);
+	assert.equal(looksLikeSvg(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])), false);
+	assert.equal(looksLikeSvg(new Uint8Array()), false);
 });
 
 test("bytes that are not an image are a failed fetch, not a cached image", async () => {
@@ -167,41 +162,17 @@ test("bytes that are not an image are a failed fetch, not a cached image", async
 	assert.equal(remoteImageCacheSize().bytes, 0);
 });
 
-test("a URL marked failed is skipped until the retry window passes", async () => {
-	clearRemoteImageCache();
-	let calls = 0;
-	const ok = async () => {
-		calls += 1;
-		return SVG;
-	};
-	const t0 = 1_000_000;
-	assert.equal(await remoteImageBytes("https://x.test/d.svg", ok, t0), SVG);
-	markRemoteImagesFailed(["https://x.test/d.svg"], t0);
-	assert.equal(
-		await remoteImageBytes("https://x.test/d.svg", ok, t0 + 60_000),
-		undefined,
-	);
-	assert.equal(calls, 1);
-	assert.equal(remoteImageCacheSize().bytes, 0);
-	assert.equal(
-		await remoteImageBytes("https://x.test/d.svg", ok, t0 + 11 * 60_000),
-		SVG,
-	);
-	assert.equal(calls, 2);
-});
-
 test("the cache keeps a byte budget, dropping the oldest images", async () => {
 	clearRemoteImageCache();
-	const big = new Uint8Array(100 * 1024);
-	big.set([0x89, 0x50, 0x4e, 0x47]);
+	const big = text(`<svg>${" ".repeat(100 * 1024)}</svg>`);
 	for (let i = 0; i < 120; i++)
-		await remoteImageBytes(`https://x.test/big-${i}.png`, async () => big);
+		await remoteImageBytes(`https://x.test/big-${i}.svg`, async () => big);
 	const { entries, bytes } = remoteImageCacheSize();
 	assert.ok(bytes <= 8 * 1024 * 1024, `${bytes}`);
 	assert.ok(entries < 120);
 	assert.equal(bytes, entries * big.byteLength);
 	let calls = 0;
-	await remoteImageBytes("https://x.test/big-119.png", async () => {
+	await remoteImageBytes("https://x.test/big-119.svg", async () => {
 		calls += 1;
 		return big;
 	});
