@@ -42,6 +42,7 @@ import { registerMemImage, resetMemImagesForTest } from "./render/mem-images";
 import { withTimeout } from "./render-lock";
 
 const DEFAULT_SUONASI_API = "https://suonasios-api.07210700.xyz";
+const CLIENT_HEADER = "X-Request-SuonasiAPI-Client";
 const FETCH_TIMEOUT_MS = 20_000;
 const API_MAX_ATTEMPTS = 2;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
@@ -323,11 +324,17 @@ async function rawFetch(
 	opts: { timeoutMs?: number; dispatcher?: typeof suonasiAgent } = {},
 ): Promise<Response> {
 	const signal = AbortSignal.timeout(opts.timeoutMs ?? FETCH_TIMEOUT_MS);
+	const client = process.env.SUONASI_CLIENT_HEADER?.trim();
+	const headers = {
+		...init.headers,
+		...(client ? { [CLIENT_HEADER]: client } : {}),
+	};
 	if (fetchFn) {
-		return fetchFn(url, { ...init, signal });
+		return fetchFn(url, { ...init, headers, signal });
 	}
 	return outgoingFetch(url, {
 		...init,
+		headers,
 		redirect: "manual",
 		signal,
 		dispatcher: opts.dispatcher ?? suonasiAgent,

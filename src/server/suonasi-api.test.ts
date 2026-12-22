@@ -176,6 +176,40 @@ test("Suonasi auth caches token in KV, renews when expiring, and falls back to m
 	assert.equal(calls[1], "https://suonasi.test/api/bot/v1/auth/tokens/renew");
 });
 
+test("every Suonasi request carries the client header when it is set", async (t) => {
+	const before = process.env.SUONASI_CLIENT_HEADER;
+	t.after(() => {
+		if (before === undefined) delete process.env.SUONASI_CLIENT_HEADER;
+		else process.env.SUONASI_CLIENT_HEADER = before;
+	});
+	const sent: (string | null)[] = [];
+	const fetchFn: typeof fetch = async (input, init) => {
+		sent.push(new Headers(init?.headers).get("X-Request-SuonasiAPI-Client"));
+		return String(input).includes("/auth/")
+			? Response.json({
+					access_token: "skbot_a",
+					expires_at: futureIso(HOUR),
+					renewal_token: "skbr_a",
+					renewal_expires_at: futureIso(24 * HOUR),
+				})
+			: Response.json(catalogPage(1));
+	};
+	const load = async () => {
+		resetSuonasiCacheForTest();
+		sent.length = 0;
+		await fetchSuonasiCatalog({ fetchFn, store: memStore(), env: TEST_ENV });
+	};
+
+	process.env.SUONASI_CLIENT_HEADER = "client/v1;key-test";
+	await load();
+	assert.ok(sent.length >= 2);
+	assert.ok(sent.every((v) => v === "client/v1;key-test"));
+
+	delete process.env.SUONASI_CLIENT_HEADER;
+	await load();
+	assert.ok(sent.every((v) => v === null));
+});
+
 test("fetchSuonasiCatalog paginates and retries cleanly on 409 cursor conflict", async () => {
 	resetSuonasiCacheForTest();
 	const store = memStore();
