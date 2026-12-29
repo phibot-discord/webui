@@ -230,7 +230,7 @@ export async function buildPhiraB19Card(
 	catalog: Catalog,
 	opts: {
 		nnum?: number;
-		mode?: "b30" | "x30" | "fc30" | "ct30" | "p30";
+		mode?: "b30" | "x30" | "fc30" | "ap30" | "ct30" | "p30";
 		accMin?: number;
 		locale?: PhiLocale | string;
 		notes: UserNotes;
@@ -342,11 +342,12 @@ export async function buildPhiraB19Card(
 				.filter((x) => x.acc >= opts.accMin! && x.rks > 0)
 				.sort((a, b) => b.rks - a.rks || b.record.score - a.record.score);
 			chips.push(fill(t.accLimited, { n: opts.accMin }));
-		} else if (mode === "p30") {
+		} else if (mode === "p30" || mode === "ap30") {
 			filtered = allCandidates
 				.filter((x) => x.record.score >= 1_000_000 || x.acc >= 100)
 				.sort((a, b) => b.rks - a.rks || b.diff - a.diff);
-			chips.push(t.apMode);
+			if (mode === "ap30") modeLabel = t.ap30Mode;
+			else chips.push(t.apMode);
 		} else if (mode === "fc30") {
 			filtered = allCandidates
 				.filter((x) => x.record.fullCombo && x.record.score < 1_000_000)

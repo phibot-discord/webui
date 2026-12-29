@@ -62,7 +62,7 @@ const charts = (rows: RowView[]) =>
 	rows.filter((r): r is ChartRowView => r.type === "chart");
 
 const ctx = (
-	kind: "b30" | "x30" | "fc30" | "ct30",
+	kind: "b30" | "x30" | "fc30" | "ap30" | "ct30",
 	locale: "en" | "zh" | "ja" = "en",
 ) => ({
 	kind,
@@ -949,6 +949,13 @@ test("variant.prepare merges the view into the template data", async () => {
 	>;
 	assert.equal(out.tips, "hi");
 	assert.ok(out.pv && out.vt);
+});
+
+test("buildView for ap30 has its own title and no push legend", () => {
+	const { pv, vt } = buildView({ b19_list: [] }, ctx("ap30"));
+	assert.equal(pv.title, "AP30");
+	assert.equal(pv.legendRks, vt.legendRksOnly);
+	assert.equal(pv.noChartsText, vt.noCharts);
 });
 
 test("buildRows: ct30 shows push and the gap, with no overflow cut", () => {

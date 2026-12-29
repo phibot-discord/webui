@@ -129,6 +129,16 @@ test("the classic card's mode chips are the short card titles", () => {
 	assert.equal(zh.apMode, "All Perfect 模式");
 });
 
+test("ap30 has a mode label and an empty note in every locale", () => {
+	const notes = (["en", "zh", "ja"] as const).map((locale) => {
+		const t = cardCopy(locale);
+		assert.equal(t.ap30Mode, "AP30");
+		assert.ok(t.apEmpty.trim());
+		return t.apEmpty;
+	});
+	assert.equal(new Set(notes).size, 3);
+});
+
 test("ct30 has a mode label, a count chip and an empty note in every locale", () => {
 	const expected = {
 		en: ["CT30", "4 above RKS"],

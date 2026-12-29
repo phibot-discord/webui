@@ -1078,6 +1078,7 @@ export const toolsZh: ToolsMessages = {
 			info: "玩家信息, 个人信息, 信息卡",
 			x30: "1 good, 一个 good, x30 成绩图",
 			fc30: "全连, fc, full combo, 全连成绩",
+			ap30: "ap, all perfect, phi, 全完美, ap 成绩",
 			ct30: "越级, ct30, 越级谱面",
 			song: "单曲排名, 排名, 名次, phib19",
 			profile: "玩家画像, 标签画像, 文字版 b30, 擅长, 弱项",

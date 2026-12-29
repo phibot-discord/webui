@@ -4,6 +4,7 @@ export const CARD_KINDS = [
 	"info",
 	"x30",
 	"fc30",
+	"ap30",
 	"ct30",
 	"song",
 ] as const;
@@ -20,7 +21,15 @@ export const TOOL_PAGES = [
 	{ id: "targets", href: "/targets" },
 	{ id: "tags", href: "/tags" },
 ] as const;
-const PUBLIC_KINDS = ["b30", "hisb30", "info", "x30", "fc30", "ct30"] as const;
+const PUBLIC_KINDS = [
+	"b30",
+	"hisb30",
+	"info",
+	"x30",
+	"fc30",
+	"ap30",
+	"ct30",
+] as const;
 export type PublicKind = (typeof PUBLIC_KINDS)[number];
 
 export const B30_FILTERS = ["all", "ap", "99", "98"] as const;

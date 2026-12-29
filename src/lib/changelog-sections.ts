@@ -2,6 +2,33 @@ import type { ChangeRelease } from "./changelog";
 
 export const CHANGELOG_RELEASES: ChangeRelease[] = [
 	{
+		date: "2026-12-29",
+		sections: [
+			{
+				heading: { en: "Your scores", zh: "你的成绩", ja: "あなたのスコア" },
+				items: [
+					{
+						en: "A new card, AP30, lists your 30 best All Perfect charts by RKS, as FC30 does for Full Combos. It comes in every layout, can be shared on your public link, and works for Phira and Phira Community too.",
+						zh: "新增「AP30」成绩图：按 RKS 从高到低列出你最好的 30 张 All Perfect 谱面，与 FC30 对应。支持全部版式和公开分享链接，Phira 与 Phira 社区定数也可以使用。",
+						ja: "新しいカード「AP30」を追加しました。FC30 のオールパーフェクト版で、RKS の高い順に上位 30 譜面を並べます。すべてのレイアウトと公開共有リンクに対応し、Phira と Phira コミュニティ定数でも使えます。",
+						href: "/me/ap30",
+					},
+				],
+			},
+			{
+				heading: { en: "Status", zh: "运行状态", ja: "ステータス" },
+				items: [
+					{
+						en: "Status now checks PhiBot Save too, including the relay your phone connects through. If the game stops syncing, look there first.",
+						zh: "「运行状态」现在也会检查 PhiBot Save，包括手机连接的中继。游戏无法同步时，可以先到这里查看。",
+						ja: "ステータスで PhiBot Save も確認できるようになりました。端末が接続する中継サーバーも対象です。ゲームから同期できないときは、まずここをご覧ください。",
+						href: "/status",
+					},
+				],
+			},
+		],
+	},
+	{
 		date: "2026-12-22",
 		sections: [
 			{

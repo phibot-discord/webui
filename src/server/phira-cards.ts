@@ -634,7 +634,13 @@ async function buildPhiraCardData(
 	const catalog = host.catalog;
 	const themeKey = notes.theme || "default";
 
-	if (kind === "b30" || kind === "x30" || kind === "fc30" || kind === "ct30") {
+	if (
+		kind === "b30" ||
+		kind === "x30" ||
+		kind === "fc30" ||
+		kind === "ap30" ||
+		kind === "ct30"
+	) {
 		const mode =
 			kind === "b30" && prep.b30Filter === "ap" ? ("p30" as const) : kind;
 		const accMin =

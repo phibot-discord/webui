@@ -725,6 +725,19 @@ test("prepareTable in rank mode: Rank column label, no population note", () => {
 	assert.equal(plain.hasAvg, false);
 });
 
+test("prepareTable for ap30 has its own title, no push column and no P band", () => {
+	for (const locale of ["en", "zh", "ja"] as const) {
+		const view = prepareTable(
+			{ cardKind: "ap30", b19_list: [chart(1), chart(2)] },
+			{ kind: "ap30", locale },
+		);
+		assert.equal(view.kind, "ap30");
+		assert.equal(view.title, "AP30");
+		assert.equal(view.hasPush, false);
+		assert.ok(!view.items.some((it) => it.type === "band"));
+	}
+});
+
 test("tableItems for ct30: push on, the gap in the RKS column, no cut and no fill note", () => {
 	const long = Array.from({ length: 35 }, (_, i) =>
 		chart(i, { cross: "+0.19" }),

@@ -46,6 +46,14 @@ function checkIg(save: Save) {
 	return false;
 }
 
+function byRksThenChart(a: LevelRecordInfo, b: LevelRecordInfo) {
+	return (
+		b.rks - a.rks ||
+		(a.id < b.id ? -1 : a.id > b.id ? 1 : 0) ||
+		LEVEL_NUM_SAFE(a.rank) - LEVEL_NUM_SAFE(b.rank)
+	);
+}
+
 function pushKey(id: string, rank: string) {
 	return `${rank}:${id}`;
 }
@@ -250,13 +258,7 @@ export class Save {
 
 	getB19(num: number) {
 		let sum_rks = 0;
-		const philist = this.findAccRecord(100);
-		philist.sort(
-			(a, b) =>
-				b.rks - a.rks ||
-				(a.id < b.id ? -1 : a.id > b.id ? 1 : 0) ||
-				LEVEL_NUM_SAFE(a.rank) - LEVEL_NUM_SAFE(b.rank),
-		);
+		const philist = this.findAccRecord(100).sort(byRksThenChart);
 		const phi: (LevelRecordInfo | undefined)[] = [];
 		for (let i = 0; i < 3; ++i) {
 			if (!philist[i]) {
@@ -334,6 +336,22 @@ export class Save {
 			b19_list.push(copy);
 		}
 		return { phi, b19_list, com_rks: sum_rks / 30, pushRks: push.rks };
+	}
+
+	getAllPerfect(num: number) {
+		const b19_list = this.findAccRecord(100)
+			.filter((r) => r.rks > 0)
+			.sort(byRksThenChart)
+			.slice(0, num)
+			.map(
+				(record, i): LevelRecordInfo => ({
+					...record,
+					num: i + 1,
+					suggest: pushText(null),
+					illustration: getInfo.getill(record.id, "low", record.rank),
+				}),
+			);
+		return { b19_list, pushRks: pushTargets(this.gameRecord).rks };
 	}
 
 	getCrossTier(num: number) {

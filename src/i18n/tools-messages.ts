@@ -2066,6 +2066,7 @@ export const toolsEn: ToolsMessages = {
 			info: "player info, player card, stats",
 			x30: "1 good, one good, x30 card",
 			fc30: "full combo, fc, fc 30, best full combos",
+			ap30: "all perfect, ap, ap 30, phi, best all perfects",
 			ct30: "cross tier, cross-tier, harder charts, above rks",
 			song: "chart rank, ranking, place, phib19, world rank",
 			profile:

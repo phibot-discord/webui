@@ -53,6 +53,7 @@ export const zh: ClientMessages = {
 			info: { name: "信息", blurb: "名字、RKS、玩家信息" },
 			x30: { name: "x30", blurb: "算上 1 Good 时最好的谱" },
 			fc30: { name: "fc30", blurb: "Full Combo 最好的谱" },
+			ap30: { name: "ap30", blurb: "All Perfect 最好的谱" },
 			ct30: { name: "越30", blurb: "打过但还没吃下的越级谱面" },
 			song: {
 				name: "单曲排名",
@@ -182,6 +183,10 @@ export const zh: ClientMessages = {
 			},
 			kv: { name: "KV 存储", blurb: "保存绑定、存档和设置的 Cloudflare KV" },
 			assets: { name: "资源 Worker", blurb: "运行资源处理流程的机器" },
+			save: {
+				name: "PhiBot Save",
+				blurb: "手机连接的中继，以及保存存档的服务器",
+			},
 			phira: {
 				name: "多人游戏服务器",
 				blurb: "PhiBot 自己运行的 Phira 多人游戏服务器",
@@ -209,6 +214,9 @@ export const zh: ClientMessages = {
 			network: "无法连接",
 			not_configured: "未配置",
 			http: "HTTP {code}",
+			relay_timeout: "中继没有响应",
+			relay_network: "中继没有响应",
+			save_server: "存档服务器没有响应",
 		},
 		cpu: "CPU",
 		memory: "内存",
@@ -310,6 +318,7 @@ export const zh: ClientMessages = {
 		info: "信息",
 		x30: "x30",
 		fc30: "fc30",
+		ap30: "ap30",
 		ct30: "越30",
 		song: "单曲排名",
 	},
@@ -410,7 +419,7 @@ export const zh: ClientMessages = {
 		mpCopyFailed: "复制失败，请选中地址手动复制。",
 		cardsTitle: "Phira 成绩图",
 		cardsBody:
-			"输入 Phira 用户 ID 或用户名即可绑定，生成与 Phigros 相同的 B30、历史、信息、x30、FC30、越30 和单曲成绩图。",
+			"输入 Phira 用户 ID 或用户名即可绑定，生成与 Phigros 相同的 B30、历史、信息、x30、FC30、AP30、越30 和单曲成绩图。",
 		cardsOpen: "打开 Phira 成绩图",
 		offlineTitle: "社区定数离线谱",
 		offlineBody:
@@ -1499,6 +1508,7 @@ export const zh: ClientMessages = {
 			b30: "B30",
 			x30: "x30（1 Good）",
 			fc30: "fc30（Full Combo）",
+			ap30: "ap30（All Perfect）",
 			ct30: "越30（越级）",
 			hisb30: "成绩历史",
 			info: "玩家信息",

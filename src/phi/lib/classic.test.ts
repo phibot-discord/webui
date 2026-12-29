@@ -536,6 +536,20 @@ test("line segments the old markup could not express are left out of the path", 
 	assert.match(none, /<line x1="0%" y1="0%" x2="1e-7%" y2="50%">/);
 });
 
+test("ap30 cuts at 30 like fc30 and says so when there is no all-perfect", () => {
+	const rows = Array.from({ length: 32 }, (_, i) => song({ num: i + 1 }));
+	const html = compile("b19/b19", b19({ cardKind: "ap30", b19_list: rows }));
+	assert.ok(html.includes("OVER FLOW"));
+	assert.equal((html.match(/class="song b_song"/g) ?? []).length, 30);
+	assert.ok(!html.includes("cross-empty"));
+	const empty = compile("b19/b19", b19({ cardKind: "ap30", b19_list: [] }));
+	assert.ok(
+		empty.includes(
+			`<div class="cross-empty"><p>${cardCopy("en").apEmpty}</p></div>`,
+		),
+	);
+});
+
 test("ct30 puts the gap in the rank badge, draws no overflow divider and notes an empty list", () => {
 	const rows = Array.from({ length: 32 }, (_, i) =>
 		song({ num: i + 1, cross: "+0.19" }),

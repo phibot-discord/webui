@@ -36,6 +36,7 @@ export type ClientMessages = ToolsMessages & {
 			| "info"
 			| "x30"
 			| "fc30"
+			| "ap30"
 			| "ct30"
 			| "song"
 			| "tags"
@@ -96,7 +97,7 @@ export type ClientMessages = ToolsMessages & {
 		range30d: string;
 		range24h: string;
 		targets: Record<
-			"workers" | "kv" | "assets" | "phira" | "suonasi",
+			"workers" | "kv" | "assets" | "save" | "phira" | "suonasi",
 			{ name: string; blurb: string }
 		>;
 		states: Record<"up" | "degraded" | "down" | "unknown", string>;
@@ -107,7 +108,16 @@ export type ClientMessages = ToolsMessages & {
 		p95: string;
 		checks: string;
 		noData: string;
-		errors: Record<"timeout" | "network" | "not_configured" | "http", string>;
+		errors: Record<
+			| "timeout"
+			| "network"
+			| "not_configured"
+			| "http"
+			| "relay_timeout"
+			| "relay_network"
+			| "save_server",
+			string
+		>;
 		cpu: string;
 		memory: string;
 		load: string;
@@ -206,6 +216,7 @@ export type ClientMessages = ToolsMessages & {
 		info: string;
 		x30: string;
 		fc30: string;
+		ap30: string;
 		ct30: string;
 		song: string;
 	};
@@ -1117,7 +1128,7 @@ export type ClientMessages = ToolsMessages & {
 		failed: string;
 		alt: string;
 		titles: Record<
-			"b30" | "x30" | "fc30" | "ct30" | "hisb30" | "info" | "song",
+			"b30" | "x30" | "fc30" | "ap30" | "ct30" | "hisb30" | "info" | "song",
 			string
 		>;
 		songChart: string;
@@ -1324,6 +1335,7 @@ export const en: ClientMessages = {
 			info: { name: "Info", blurb: "Name, RKS, player card." },
 			x30: { name: "x30", blurb: "Best if a 1-Good still counts." },
 			fc30: { name: "fc30", blurb: "Best Full Combo charts." },
+			ap30: { name: "ap30", blurb: "Best All Perfect charts." },
 			ct30: {
 				name: "ct30",
 				blurb:
@@ -1477,6 +1489,11 @@ export const en: ClientMessages = {
 				name: "Assets worker",
 				blurb: "The machine that runs the asset pipeline.",
 			},
+			save: {
+				name: "PhiBot Save",
+				blurb:
+					"The relay your phone connects through, and the server that keeps your saves.",
+			},
 			phira: {
 				name: "Multiplayer server",
 				blurb: "PhiBot's own Phira multiplayer server.",
@@ -1505,6 +1522,9 @@ export const en: ClientMessages = {
 			network: "Unreachable",
 			not_configured: "Not configured",
 			http: "HTTP {code}",
+			relay_timeout: "The relay isn't answering",
+			relay_network: "The relay isn't answering",
+			save_server: "The save server isn't answering",
 		},
 		cpu: "CPU",
 		memory: "Memory",
@@ -1606,6 +1626,7 @@ export const en: ClientMessages = {
 		info: "Info",
 		x30: "x30",
 		fc30: "fc30",
+		ap30: "ap30",
 		ct30: "ct30",
 		song: "Song rank",
 	},
@@ -1711,7 +1732,7 @@ export const en: ClientMessages = {
 		mpCopyFailed: "Couldn't copy. Select the address and copy it.",
 		cardsTitle: "Phira score cards",
 		cardsBody:
-			"Bind your public Phira account by user ID or username to render B30, History, Info, x30, FC30, CT30, and Song cards.",
+			"Bind your public Phira account by user ID or username to render B30, History, Info, x30, FC30, AP30, CT30, and Song cards.",
 		cardsOpen: "Open Phira cards",
 		offlineTitle: "Community offline charts",
 		offlineBody:
@@ -1765,7 +1786,7 @@ export const en: ClientMessages = {
 		accountTitle: "Phira",
 		accountBound: "Bound to {name} (#{id}) · RKS {rks}.",
 		accountUnbound:
-			"Bind a public Phira account to render B30, History, Info, x30, FC30, CT30, and Song cards.",
+			"Bind a public Phira account to render B30, History, Info, x30, FC30, AP30, CT30, and Song cards.",
 		accountOpen: "Open Phira cards",
 		accountBind: "Bind Phira account",
 		songSearchLabel: "Phira chart",
@@ -2833,6 +2854,7 @@ export const en: ClientMessages = {
 			b30: "B30",
 			x30: "x30 (1-Good)",
 			fc30: "fc30 (Full Combo)",
+			ap30: "ap30 (All Perfect)",
 			ct30: "CT30 (cross-tier)",
 			hisb30: "Score history",
 			info: "Player info",

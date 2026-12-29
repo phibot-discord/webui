@@ -152,7 +152,7 @@ function makeFixture(): {
 	return { suonasi, snapshot, manual };
 }
 
-test("buildPhiraCommunityB19Card builds P3+B27 b30, fc30, x30 strictly from Suonasi pool", async () => {
+test("buildPhiraCommunityB19Card builds P3+B27 b30, fc30, ap30, x30 strictly from Suonasi pool", async () => {
 	const { suonasi, snapshot, manual } = makeFixture();
 	const b30 = await buildPhiraCommunityB19Card(
 		TEST_RT,
@@ -216,6 +216,27 @@ test("buildPhiraCommunityB19Card builds P3+B27 b30, fc30, x30 strictly from Suon
 	);
 	assert.equal(fc30.phi, undefined);
 	assert.equal(fc30.b19_list.length, 5);
+
+	const ap30 = await buildPhiraCommunityB19Card(
+		TEST_RT,
+		suonasi,
+		snapshot,
+		TEST_CATALOG,
+		{
+			nnum: 33,
+			mode: "ap30",
+			locale: "en",
+			notes: TEST_NOTES,
+			manualStore: manual,
+		},
+	);
+	assert.equal(ap30.phi, undefined);
+	assert.equal(ap30.spInfo[0], "AP30");
+	assert.ok(ap30.b19_list.every((r) => r.score >= 1_000_000));
+	assert.deepEqual(
+		ap30.b19_list.slice(0, 3).map((r) => r.id),
+		b30.phi.map((r) => r?.id),
+	);
 
 	const x30 = await buildPhiraCommunityB19Card(
 		TEST_RT,

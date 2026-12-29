@@ -171,7 +171,7 @@ export async function buildPhiraCommunityB19Card(
 	catalog: Catalog,
 	opts: {
 		nnum?: number;
-		mode?: "b30" | "x30" | "fc30" | "p30";
+		mode?: "b30" | "x30" | "fc30" | "ap30" | "p30";
 		accMin?: number;
 		locale?: PhiLocale | string;
 		notes: UserNotes;
@@ -229,6 +229,10 @@ export async function buildPhiraCommunityB19Card(
 		phiEntries = undefined;
 		listEntries = filterCommunityFc30(allEntries).slice(0, nnum);
 		modeLabel = t.fcMode;
+	} else if (mode === "ap30") {
+		phiEntries = undefined;
+		listEntries = pool.entries.filter((e) => e.isPhi).slice(0, nnum);
+		modeLabel = t.ap30Mode;
 	} else {
 		phiEntries = undefined;
 		listEntries = filterCommunityX30(allEntries).slice(0, nnum);

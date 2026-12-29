@@ -124,12 +124,19 @@ const AVG_MIN_PX = 10;
 
 const COPY = {
 	en: {
-		title: { b30: "Best 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
+		title: {
+			b30: "Best 30",
+			x30: "x30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "CT30",
+		},
 		rksEyebrow: "Ranking score",
 		desc: {
 			b30: "3 Phi charts + Best 27 make up your RKS",
 			x30: "",
 			fc30: "",
+			ap30: "",
 			ct30: "Played charts above your RKS that are not in your B30, hardest first.",
 		},
 		saved: "Save date",
@@ -175,12 +182,19 @@ const COPY = {
 		generated: "Generated",
 	},
 	zh: {
-		title: { b30: "Best 30 成绩", x30: "性30", fc30: "FC30", ct30: "越30" },
+		title: {
+			b30: "Best 30 成绩",
+			x30: "性30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "越30",
+		},
 		rksEyebrow: "RKS",
 		desc: {
 			b30: "3 个 Phi 谱面 + 最佳 27 构成你的 RKS",
 			x30: "",
 			fc30: "",
+			ap30: "",
 			ct30: "打过、定数高于 RKS 但没进 B30 的谱面，按定数从高到低。",
 		},
 		saved: "存档时间",
@@ -226,12 +240,19 @@ const COPY = {
 		generated: "生成于",
 	},
 	ja: {
-		title: { b30: "Best 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
+		title: {
+			b30: "Best 30",
+			x30: "x30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "CT30",
+		},
 		rksEyebrow: "RKS",
 		desc: {
 			b30: "Phi 3 譜面 + Best 27 で RKS が決まります",
 			x30: "",
 			fc30: "",
+			ap30: "",
 			ct30: "プレイ済みで定数が RKS より高く、B30 に入っていない譜面。定数の高い順。",
 		},
 		saved: "保存日",
@@ -985,7 +1006,9 @@ export function eyebrow(copy: TableCopy, kind: TableKind): string {
 }
 
 function tableKind(kind: string): TableKind {
-	return kind === "x30" || kind === "fc30" || kind === "ct30" ? kind : "b30";
+	return kind === "x30" || kind === "fc30" || kind === "ap30" || kind === "ct30"
+		? kind
+		: "b30";
 }
 
 export function prepareTable(

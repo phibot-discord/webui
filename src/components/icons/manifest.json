@@ -20,7 +20,7 @@
 	"CornersIn": ["regular"],
 	"CornersOut": ["regular"],
 	"Crosshair": ["regular"],
-	"Crown": ["fill"],
+	"Crown": ["fill", "regular"],
 	"Desktop": ["regular"],
 	"DeviceMobile": ["regular"],
 	"DotsThree": ["bold"],

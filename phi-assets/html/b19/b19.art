@@ -299,7 +299,7 @@
         {{/if}}
     </div>
 
-    {{/each}}{{if cardKind == 'ct30' && !(b19_list && b19_list.length)}}<div class="cross-empty"><p>{{t.ctEmpty}}</p></div>{{/if}}
+    {{/each}}{{if (cardKind == 'ct30' || cardKind == 'ap30') && !(b19_list && b19_list.length)}}<div class="cross-empty"><p>{{cardKind == 'ap30' ? t.apEmpty : t.ctEmpty}}</p></div>{{/if}}
 
 </div>
 {{if b30Analysis}}

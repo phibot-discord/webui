@@ -2,6 +2,7 @@ export const STATUS_TARGETS = [
 	"workers",
 	"kv",
 	"assets",
+	"save",
 	"phira",
 	"suonasi",
 ] as const;

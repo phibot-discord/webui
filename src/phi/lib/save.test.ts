@@ -858,6 +858,59 @@ test("a save with no records has a header of 0", async () => {
 	});
 });
 
+test("getAllPerfect lists only all-perfects, and its first three are the P slots of getB19", () => {
+	const charts: Chart[] = [
+		["Alpha.Al.0", "IN", 16],
+		["Bravo.Br.0", "IN", 15],
+		["Delta.De.0", "IN", 14],
+		["Echo.Ec.0", "IN", 14],
+		["Charlie.Ch.0", "IN", 14],
+		["Charlie.Ch.0", "AT", 14],
+		["Foxtrot.Fo.0", "IN", 17],
+	];
+	const plays: Play[] = [
+		...charts.slice(0, 6).map(([id, rank]): Play => [id, rank, 100]),
+		["Foxtrot.Fo.0", "IN", 99.99],
+		["Unk.u.0", "IN", 100],
+	];
+	withCatalog(charts, () => {
+		const save = new Save(scoredPayload(plays));
+		const cached = save.getRecord();
+		const before = cached.map((r) => ({ ...r }));
+		const { b19_list, pushRks } = save.getAllPerfect(33);
+		assert.deepEqual(
+			b19_list.map((r) => [r.num, r.id, r.rank, r.suggest]),
+			[
+				[1, "Alpha.Al.0", "IN", "无法推分"],
+				[2, "Bravo.Br.0", "IN", "无法推分"],
+				[3, "Charlie.Ch.0", "IN", "无法推分"],
+				[4, "Charlie.Ch.0", "AT", "无法推分"],
+				[5, "Delta.De.0", "IN", "无法推分"],
+				[6, "Echo.Ec.0", "IN", "无法推分"],
+			],
+		);
+		const full = save.getB19(33);
+		assert.equal(pushRks, full.pushRks);
+		assert.deepEqual(
+			b19_list.slice(0, 3).map((r) => [r.id, r.rank]),
+			full.phi.map((r) => [r?.id, r?.rank]),
+		);
+		assert.ok(b19_list.every((r) => !cached.includes(r)));
+		assert.deepEqual(
+			cached.map((r) => ({ ...r })),
+			before,
+		);
+		assert.equal(save.getAllPerfect(2).b19_list.length, 2);
+	});
+});
+
+test("getAllPerfect is empty without an all-perfect", () => {
+	withCatalog([["Alpha.Al.0", "IN", 16]], () => {
+		const save = new Save(scoredPayload([["Alpha.Al.0", "IN", 99.9]]));
+		assert.deepEqual(save.getAllPerfect(33).b19_list, []);
+	});
+});
+
 test("getCrossTier lists charts above the RKS outside the B27, as copies of the cached records", () => {
 	const charts: Chart[] = [
 		...Array.from({ length: 27 }, (_, i): Chart => [`B${i}.b.0`, "IN", 14]),

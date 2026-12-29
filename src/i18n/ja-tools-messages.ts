@@ -1127,6 +1127,7 @@ export const toolsJa: ToolsMessages = {
 			info: "プレイヤー情報, プレイヤーカード, 情報カード",
 			x30: "1 good, good 1 個",
 			fc30: "フルコンボ, fc, フルコン",
+			ap30: "オールパーフェクト, ap, all perfect, phi",
 			ct30: "格上, ct30, 格上譜面",
 			song: "順位, ランキング, phib19",
 			profile: "タグプロフィール, 得意, 苦手, テキストの b30",

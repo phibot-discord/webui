@@ -144,7 +144,7 @@ export async function b19Card(
 	extra: {
 		nnum?: number;
 		spInfo?: string[];
-		mode?: "b30" | "x30" | "fc30" | "ct30" | "p30";
+		mode?: "b30" | "x30" | "fc30" | "ap30" | "ct30" | "p30";
 		accMin?: number;
 		locale?: PhiLocale | string;
 		showTagAnalysis?: boolean;
@@ -192,6 +192,9 @@ export async function b19Card(
 			false,
 		);
 		modeLabel = t.fcMode;
+	} else if (extra.mode === "ap30") {
+		save_b19 = save.getAllPerfect(nnum);
+		modeLabel = t.ap30Mode;
 	} else if (extra.mode === "x30") {
 		save_b19 = await save.getBestWithLimit(
 			nnum,

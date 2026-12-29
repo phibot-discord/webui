@@ -39,7 +39,7 @@ test("routeSkeletonSpec maps card, desk, and page routes to matching skeletons",
 			kind: "fc30",
 			styleParam: "portrait",
 			cardsOnly: true,
-			kinds: ["b30", "x30", "fc30"],
+			kinds: ["b30", "x30", "fc30", "ap30"],
 			game: "community",
 		},
 	);

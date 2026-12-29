@@ -68,6 +68,7 @@ export const ja: ClientMessages = {
 			info: { name: "情報", blurb: "名前、RKS、プレイヤーカード。" },
 			x30: { name: "x30", blurb: "Good 1 個までなら数える場合のベスト。" },
 			fc30: { name: "fc30", blurb: "フルコンボ譜面のベスト。" },
+			ap30: { name: "ap30", blurb: "オールパーフェクト譜面のベスト。" },
 			ct30: {
 				name: "ct30",
 				blurb: "RKS より上で、まだ B30 に届いていない譜面。",
@@ -219,6 +220,10 @@ export const ja: ClientMessages = {
 				name: "アセットワーカー",
 				blurb: "アセットパイプラインを実行するマシン。",
 			},
+			save: {
+				name: "PhiBot Save",
+				blurb: "端末が接続する中継サーバーと、セーブデータを保管するサーバー。",
+			},
 			phira: {
 				name: "マルチプレイサーバー",
 				blurb: "PhiBot 独自の Phira マルチプレイサーバー。",
@@ -247,6 +252,9 @@ export const ja: ClientMessages = {
 			network: "接続不可",
 			not_configured: "未設定",
 			http: "HTTP {code}",
+			relay_timeout: "中継サーバーが応答していません",
+			relay_network: "中継サーバーが応答していません",
+			save_server: "セーブサーバーが応答していません",
 		},
 		cpu: "CPU",
 		memory: "メモリ",
@@ -349,6 +357,7 @@ export const ja: ClientMessages = {
 		info: "情報",
 		x30: "x30",
 		fc30: "fc30",
+		ap30: "ap30",
 		ct30: "ct30",
 		song: "曲別順位",
 	},
@@ -456,7 +465,7 @@ export const ja: ClientMessages = {
 			"コピーできませんでした。アドレスを選択してコピーしてください。",
 		cardsTitle: "Phira スコアカード",
 		cardsBody:
-			"Phira のユーザー ID やユーザー名で連携し、B30・履歴・情報・x30・FC30・CT30・曲別カードを作成できます。",
+			"Phira のユーザー ID やユーザー名で連携し、B30・履歴・情報・x30・FC30・AP30・CT30・曲別カードを作成できます。",
 		cardsOpen: "Phira カードを開く",
 		offlineTitle: "コミュニティ定数オフライン譜面",
 		offlineBody:
@@ -1602,6 +1611,7 @@ export const ja: ClientMessages = {
 			b30: "B30",
 			x30: "x30（1 Good）",
 			fc30: "fc30（フルコンボ）",
+			ap30: "ap30（オールパーフェクト）",
 			ct30: "CT30（格上）",
 			hisb30: "スコア履歴",
 			info: "プレイヤー情報",

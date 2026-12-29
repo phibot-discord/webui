@@ -263,7 +263,7 @@ if (KIND === "info") {
 	data = {
 		...(await b19Card(rt, save, db, "local", catalog, {
 			nnum: Number(process.env.COUNT || 33),
-			mode: KIND as "b30" | "x30" | "fc30" | "ct30",
+			mode: KIND as "b30" | "x30" | "fc30" | "ap30" | "ct30",
 			locale,
 			showTagAnalysis: process.env.TAGS === "1",
 			notes,

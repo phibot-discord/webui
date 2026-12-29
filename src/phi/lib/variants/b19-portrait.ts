@@ -136,7 +136,13 @@ const SHARP_MAX_H = 6460;
 
 const COPY = {
 	en: {
-		kindTitle: { b30: "BEST 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
+		kindTitle: {
+			b30: "BEST 30",
+			x30: "x30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "CT30",
+		},
 		rks: "RKS",
 		rksEyebrow: "Ranking score",
 		sdB30: "B30 SD",
@@ -173,7 +179,13 @@ const COPY = {
 		tip: "TIP",
 	},
 	zh: {
-		kindTitle: { b30: "B30 成绩", x30: "性30", fc30: "FC30", ct30: "越30" },
+		kindTitle: {
+			b30: "B30 成绩",
+			x30: "性30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "越30",
+		},
 		rks: "RKS",
 		rksEyebrow: "RKS",
 		sdB30: "B30 标准差",
@@ -210,7 +222,13 @@ const COPY = {
 		tip: "提示",
 	},
 	ja: {
-		kindTitle: { b30: "BEST 30", x30: "x30", fc30: "FC30", ct30: "CT30" },
+		kindTitle: {
+			b30: "BEST 30",
+			x30: "x30",
+			fc30: "FC30",
+			ap30: "AP30",
+			ct30: "CT30",
+		},
 		rks: "RKS",
 		rksEyebrow: "RKS",
 		sdB30: "B30 SD",

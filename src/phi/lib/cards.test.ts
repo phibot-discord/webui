@@ -119,6 +119,9 @@ function fakeSave(rev: string) {
 				pushRks: 16.0412,
 			};
 		},
+		getAllPerfect(n: number) {
+			return { b19_list: copy(phiRows).slice(0, n), pushRks: 16.0412 };
+		},
 		getCrossTier(n: number) {
 			const rows = copy(bestRows.slice(30, 33)).map((row, i) => ({
 				...row,
@@ -194,7 +197,7 @@ const notes = {
 
 async function card(
 	rev: string,
-	mode: "b30" | "x30" | "fc30",
+	mode: "b30" | "x30" | "fc30" | "ap30",
 	opts: {
 		tags?: boolean;
 		locale?: "en" | "zh";
@@ -448,6 +451,21 @@ test("a stored RKS that is not a number gives the goal's RKS", async () => {
 		},
 	);
 	assert.equal(data.gameuser.rks.toFixed(4), "16.0412");
+});
+
+test("ap30 is a flat list of all-perfects, with no P slots or peer lookups", async () => {
+	await seedVotes();
+	posts.length = 0;
+	const data = await card("rev-ap30", "ap30");
+	assert.deepEqual(data.spInfo, ["AP30"]);
+	assert.deepEqual(data.chips, []);
+	assert.equal(data.phi, undefined);
+	assert.equal(data.b19_list?.length, phiRows.length);
+	const analysis = data.b30Analysis as unknown as Analysis;
+	assert.equal(analysis.histogramPhiSlots, false);
+	assert.equal(analysis.histogram.count, phiRows.length);
+	assert.equal(data.gameuser.rks.toFixed(4), "16.0412");
+	assert.deepEqual(posts, []);
 });
 
 test("ct30 lists the cross-tier rows with a count chip and no analysis or peer lookups", async () => {

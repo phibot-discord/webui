@@ -239,7 +239,8 @@ test("matching folds case, width and spaces, needs no spaces in CJK, and is neve
 
 test("name start beats word start beats a match inside a word, and at most six are shown", () => {
 	const ap = rankFeatures(everything(en), "ap").map((f) => f.feature.id);
-	assert.equal(ap[0], "progress");
+	assert.equal(ap[0], "ap30");
+	assert.equal(ap[1], "progress");
 	assert.ok(ap.indexOf("nearMisses") < ap.indexOf("taptap"), ap.join());
 	const ids = rankFeatures(everything(en), "b").map((f) => f.feature.id);
 	assert.equal(ids[0], "b30");

@@ -78,7 +78,11 @@ export default async function KindPage({
 
 		const q = await searchParams;
 		const counted =
-			kind === "b30" || kind === "x30" || kind === "fc30" || kind === "ct30";
+			kind === "b30" ||
+			kind === "x30" ||
+			kind === "fc30" ||
+			kind === "ap30" ||
+			kind === "ct30";
 		const tagged = counted && kind !== "ct30";
 		const player = desk.title;
 		const rks = desk.rks;

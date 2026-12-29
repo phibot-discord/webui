@@ -251,7 +251,7 @@ function makeFixture(): { snapshot: PhiraSnapshot; history: PhiraHistory } {
 	return { snapshot, history };
 }
 
-test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table/portrait views", async () => {
+test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ap30, ct30, and table/portrait views", async () => {
 	const { snapshot } = makeFixture();
 
 	const b30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
@@ -324,6 +324,16 @@ test("buildPhiraB19Card builds B20+R10 pool, filters, x30, fc30, ct30, and table
 	});
 	assert.equal(fc30.b19_list.length, 7);
 	assert.ok(fc30.b19_list.every((r) => r.Rating === "FC"));
+
+	const ap30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
+		mode: "ap30",
+		locale: "en",
+		notes: TEST_NOTES,
+	});
+	assert.equal(ap30.b19_list.length, 3);
+	assert.ok(ap30.b19_list.every((r) => r.score >= 1_000_000));
+	assert.equal(ap30.spInfo[0], "AP30");
+	assert.ok(!ap30.chips.includes("All Perfect Mode"));
 
 	const ct30 = await buildPhiraB19Card(TEST_RT, snapshot, TEST_CATALOG, {
 		mode: "ct30",

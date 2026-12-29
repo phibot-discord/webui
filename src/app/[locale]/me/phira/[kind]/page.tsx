@@ -63,7 +63,11 @@ export default async function PhiraKindPage({
 		const { desk, playedCharts } = loaded;
 		const q = await searchParams;
 		const counted =
-			kind === "b30" || kind === "x30" || kind === "fc30" || kind === "ct30";
+			kind === "b30" ||
+			kind === "x30" ||
+			kind === "fc30" ||
+			kind === "ap30" ||
+			kind === "ct30";
 		const cardOrigin = cardLinkOrigin();
 		if (cardOrigin) preconnect(cardOrigin, { crossOrigin: "anonymous" });
 

@@ -12,7 +12,7 @@ import {
 import { recordBeats } from "@/phi/lib/manual-score";
 import { rksGoal, roundUp } from "@/phi/lib/targets";
 
-export const PHIRA_COMMUNITY_KINDS = ["b30", "x30", "fc30"] as const;
+export const PHIRA_COMMUNITY_KINDS = ["b30", "x30", "fc30", "ap30"] as const;
 export type PhiraCommunityKind = (typeof PHIRA_COMMUNITY_KINDS)[number];
 
 export function isPhiraCommunityKind(v: string): v is PhiraCommunityKind {
