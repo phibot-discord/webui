@@ -9,7 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { mountBytes, readFileAsync, remove, rename, touch } from "./vfs";
+import {
+	mountBytes,
+	readFile,
+	readFileAsync,
+	remove,
+	rename,
+	touch,
+} from "./vfs";
 
 test("readFileAsync reads mounted bytes and disk files", async () => {
 	mountBytes("/virtual/phi/a.bin", new Uint8Array([1, 2, 3]));
@@ -18,6 +25,14 @@ test("readFileAsync reads mounted bytes and disk files", async () => {
 	writeFileSync(join(dir, "b.txt"), "disk");
 	assert.equal((await readFileAsync(join(dir, "b.txt"))).toString(), "disk");
 	await assert.rejects(readFileAsync(join(dir, "missing")));
+});
+
+test("bytes mounted by another copy of the module are readable here", async () => {
+	const spec = "./vfs.ts?copy=1";
+	const copy = (await import(spec)) as typeof import("./vfs");
+	assert.notEqual(copy.mountBytes, mountBytes);
+	copy.mountBytes("/virtual/phi/other-layer.bin", new Uint8Array([4, 5]));
+	assert.deepEqual([...readFile("/virtual/phi/other-layer.bin")], [4, 5]);
 });
 
 test("rename, touch and remove work on disk files", () => {

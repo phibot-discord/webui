@@ -10,7 +10,11 @@ import {
 } from "node:fs";
 import { readFile as fsReadAsync } from "node:fs/promises";
 
-const overlay = new Map<string, Uint8Array>();
+const g = globalThis as typeof globalThis & {
+	__phiOverlay?: Map<string, Uint8Array>;
+};
+g.__phiOverlay ??= new Map();
+const overlay = g.__phiOverlay;
 
 function norm(p: string): string {
 	let s = p.replace(/\\/g, "/");

@@ -37,6 +37,17 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 					},
 				],
 			},
+			{
+				heading: { en: "Fixes", zh: "修复", ja: "修正" },
+				items: [
+					{
+						en: "The Tags page has all its example clips again. After a site update, it and the Charts, Songs, Tiers and Versions pages could be built from an old song list, so newer songs were missing and Versions listed the wrong changes for 4.2.0.",
+						zh: "「标签」页的示例片段已全部恢复。此前网站更新后，该页以及谱面一览、歌曲、梯度表和版本变化页可能会用旧的曲目表生成，导致缺少较新的曲目，版本变化页列出的 4.2.0 改动也不正确。",
+						ja: "「タグ」ページの例のクリップがすべて表示されるようになりました。これまではサイトの更新後に、このページと「譜面ブラウザー」「曲」「ティア表」「バージョン間の変更」の各ページが古い曲リストから作られることがあり、新しい曲が抜けたり、「バージョン間の変更」に 4.2.0 の誤った内容が表示されたりしていました。",
+						href: "/tags",
+					},
+				],
+			},
 		],
 	},
 	{
