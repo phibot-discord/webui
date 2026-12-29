@@ -1270,7 +1270,8 @@ export const zh: ClientMessages = {
 		troubleTitle: "遇到问题时",
 		trouble: [
 			"出现的是 TapTap 自己的登录页，或游戏提示无法验证 token：隧道没有打开、已到期或已作废。检查 WireGuard，续期隧道或获取新的隧道，然后重新登录。",
-			"游戏完全无法联网：一条已到期的隧道还开着。请在 WireGuard 里关闭它。",
+			"点登录后打开的是 TapTap 应用，而不是 PhiBot Save 的页面：设备上装有国服 TapTap 时，游戏会把登录交给它处理，PhiBot Save 的页面就不会出现。请先卸载国服 TapTap，再从游戏里重新登录。",
+			"游戏完全无法联网：一条已到期或已作废的隧道还开着。请在 WireGuard 里关闭它。",
 			"登录页一片空白或出现安全警告：证书还没有被信任。iPhone 和 iPad 请检查“证书信任设置”。",
 			"Android 上开着隧道，游戏仍然连到 TapTap：如果“私人 DNS”设成了某个服务商的主机名，游戏的请求不会进入隧道。同步时请把 设置 → 网络 → 私人 DNS 设为“自动”或“关闭”。",
 		],

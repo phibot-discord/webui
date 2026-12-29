@@ -26,6 +26,17 @@ export const CHANGELOG_RELEASES: ChangeRelease[] = [
 					},
 				],
 			},
+			{
+				heading: { en: "PhiBot Save", zh: "PhiBot Save", ja: "PhiBot Save" },
+				items: [
+					{
+						en: "The setup guide now covers what to do when the TapTap app opens instead of the PhiBot Save login page, and says more clearly why the game may not connect at all.",
+						zh: "设置指南新增了一条说明：点登录后打开的是 TapTap 应用而不是 PhiBot Save 登录页时该怎么办。游戏完全无法联网的原因也写得更清楚了。",
+						ja: "設定ガイドに、PhiBot Save のログインページではなく TapTap アプリが開くときの対処を追加しました。ゲームがまったく接続できないときの原因も、よりわかりやすくしました。",
+						href: "/save-guide",
+					},
+				],
+			},
 		],
 	},
 	{
